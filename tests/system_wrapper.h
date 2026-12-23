@@ -1,0 +1,158 @@
+#ifndef SYSTEM_WRAPPER_H
+#define SYSTEM_WRAPPER_H
+
+#include <stdio.h>
+#include <sys/types.h>
+
+/**
+ * A path where no file is.
+ */
+#define SYSTEM_WRAPPER_MISSING_PATH "file-that-is-missing"
+
+/**
+ * The functions of the system that a test can make fail.
+ */
+enum system_call {
+
+  /**
+   * None: all of them work.
+   */
+  SYSTEM_CALL_NONE,
+
+  /**
+   * tmpfile() gives NULL.
+   */
+  SYSTEM_CALL_TMPFILE,
+
+  /**
+   * fwrite() leaves out the last element.
+   */
+  SYSTEM_CALL_FWRITE,
+
+  /**
+   * fseek() fails.
+   */
+  SYSTEM_CALL_FSEEK,
+
+  /**
+   * pipe() fails.
+   */
+  SYSTEM_CALL_PIPE,
+
+  /**
+   * write() leaves out the last byte.
+   */
+  SYSTEM_CALL_WRITE,
+
+  /**
+   * fdopen() gives NULL.
+   */
+  SYSTEM_CALL_FDOPEN,
+
+  /**
+   * fopen() opens SYSTEM_WRAPPER_MISSING_PATH in the place of its path.
+   */
+  SYSTEM_CALL_FOPEN
+};
+
+/**
+ * Let one function fail each time it is called, until this is called again.
+ *
+ * @param enum system_call call
+ *   The function; SYSTEM_CALL_NONE lets all of them work.
+ */
+void system_wrapper_fail(enum system_call call);
+
+/**
+ * Take the place of tmpfile(). The linker sends each call of it here.
+ *
+ * @return FILE*
+ *   The file; NULL when it can't be made.
+ */
+FILE *__wrap_tmpfile(void);
+
+/**
+ * Take the place of fwrite(). The linker sends each call of it here.
+ *
+ * @param const void *elements
+ *   The elements.
+ * @param size_t size
+ *   The size of one.
+ * @param size_t count
+ *   How many there are, at least 1 when it has to fail.
+ * @param FILE *stream
+ *   Where they go.
+ *
+ * @return size_t
+ *   How many were written.
+ */
+size_t __wrap_fwrite(const void *elements, size_t size, size_t count, FILE *stream);
+
+/**
+ * Take the place of fseek(). The linker sends each call of it here.
+ *
+ * @param FILE *stream
+ *   The stream.
+ * @param long offset
+ *   How far to go.
+ * @param int origin
+ *   From where.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __wrap_fseek(FILE *stream, long offset, int origin);
+
+/**
+ * Take the place of pipe(). The linker sends each call of it here.
+ *
+ * @param int ends[2]
+ *   Receives the end to read from, and the one to write to.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __wrap_pipe(int ends[2]);
+
+/**
+ * Take the place of write(). The linker sends each call of it here.
+ *
+ * @param int descriptor
+ *   Where the bytes go.
+ * @param const void *bytes
+ *   The bytes.
+ * @param size_t length
+ *   How many there are, at least 1 when it has to fail.
+ *
+ * @return ssize_t
+ *   How many were written; -1 when none could be.
+ */
+ssize_t __wrap_write(int descriptor, const void *bytes, size_t length);
+
+/**
+ * Take the place of fdopen(). The linker sends each call of it here.
+ *
+ * @param int descriptor
+ *   The open file.
+ * @param const char *mode
+ *   How the stream uses it.
+ *
+ * @return FILE*
+ *   The stream; NULL when it can't be made.
+ */
+FILE *__wrap_fdopen(int descriptor, const char *mode);
+
+/**
+ * Take the place of fopen(). The linker sends each call of it here.
+ *
+ * @param const char *path
+ *   The file.
+ * @param const char *mode
+ *   How the stream uses it.
+ *
+ * @return FILE*
+ *   The stream; NULL when it can't be opened.
+ */
+FILE *__wrap_fopen(const char *path, const char *mode);
+
+#endif // SYSTEM_WRAPPER_H

@@ -1,0 +1,166 @@
+/**
+ * It replaces functions of POSIX.
+ */
+#define _POSIX_C_SOURCE 200809L
+
+#include <stdio.h>
+#include <unistd.h>
+#include "system_wrapper.h"
+
+/**
+ * The system's tmpfile(), under the name that the linker gives it.
+ *
+ * @return FILE*
+ *   The file; NULL when it can't be made.
+ */
+FILE *__real_tmpfile(void);
+
+/**
+ * The system's fwrite(), under the name that the linker gives it.
+ *
+ * @param const void *elements
+ *   The elements.
+ * @param size_t size
+ *   The size of one.
+ * @param size_t count
+ *   How many there are.
+ * @param FILE *stream
+ *   Where they go.
+ *
+ * @return size_t
+ *   How many were written.
+ */
+size_t __real_fwrite(const void *elements, size_t size, size_t count, FILE *stream);
+
+/**
+ * The system's fseek(), under the name that the linker gives it.
+ *
+ * @param FILE *stream
+ *   The stream.
+ * @param long offset
+ *   How far to go.
+ * @param int origin
+ *   From where.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __real_fseek(FILE *stream, long offset, int origin);
+
+/**
+ * The system's pipe(), under the name that the linker gives it.
+ *
+ * @param int ends[2]
+ *   Receives the end to read from, and the one to write to.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __real_pipe(int ends[2]);
+
+/**
+ * The system's write(), under the name that the linker gives it.
+ *
+ * @param int descriptor
+ *   Where the bytes go.
+ * @param const void *bytes
+ *   The bytes.
+ * @param size_t length
+ *   How many there are.
+ *
+ * @return ssize_t
+ *   How many were written; -1 when none could be.
+ */
+ssize_t __real_write(int descriptor, const void *bytes, size_t length);
+
+/**
+ * The system's fdopen(), under the name that the linker gives it.
+ *
+ * @param int descriptor
+ *   The open file.
+ * @param const char *mode
+ *   How the stream uses it.
+ *
+ * @return FILE*
+ *   The stream; NULL when it can't be made.
+ */
+FILE *__real_fdopen(int descriptor, const char *mode);
+
+/**
+ * The system's fopen(), under the name that the linker gives it.
+ *
+ * @param const char *path
+ *   The file.
+ * @param const char *mode
+ *   How the stream uses it.
+ *
+ * @return FILE*
+ *   The stream; NULL when it can't be opened.
+ */
+FILE *__real_fopen(const char *path, const char *mode);
+
+/**
+ * The function that fails.
+ */
+static enum system_call failing_call = SYSTEM_CALL_NONE;
+
+/** {@inheritdoc} */
+void system_wrapper_fail(enum system_call call) {
+  failing_call = call;
+}
+
+/** {@inheritdoc} */
+FILE *__wrap_tmpfile(void) {
+  if (failing_call == SYSTEM_CALL_TMPFILE) {
+    return NULL;
+  }
+  return __real_tmpfile();
+}
+
+/** {@inheritdoc} */
+size_t __wrap_fwrite(const void *elements, size_t size, size_t count, FILE *stream) {
+  if (failing_call == SYSTEM_CALL_FWRITE) {
+    return __real_fwrite(elements, size, count - 1, stream);
+  }
+  return __real_fwrite(elements, size, count, stream);
+}
+
+/** {@inheritdoc} */
+int __wrap_fseek(FILE *stream, long offset, int origin) {
+  if (failing_call == SYSTEM_CALL_FSEEK) {
+    return -1;
+  }
+  return __real_fseek(stream, offset, origin);
+}
+
+/** {@inheritdoc} */
+int __wrap_pipe(int ends[2]) {
+  if (failing_call == SYSTEM_CALL_PIPE) {
+    return -1;
+  }
+  return __real_pipe(ends);
+}
+
+/** {@inheritdoc} */
+ssize_t __wrap_write(int descriptor, const void *bytes, size_t length) {
+  if (failing_call == SYSTEM_CALL_WRITE) {
+    return __real_write(descriptor, bytes, length - 1);
+  }
+  return __real_write(descriptor, bytes, length);
+}
+
+/** {@inheritdoc} */
+FILE *__wrap_fdopen(int descriptor, const char *mode) {
+  if (failing_call == SYSTEM_CALL_FDOPEN) {
+    return NULL;
+  }
+  return __real_fdopen(descriptor, mode);
+}
+
+/** {@inheritdoc} */
+FILE *__wrap_fopen(const char *path, const char *mode) {
+  if (failing_call == SYSTEM_CALL_FOPEN) {
+    return __real_fopen(SYSTEM_WRAPPER_MISSING_PATH, mode);
+  }
+  return __real_fopen(path, mode);
+}
