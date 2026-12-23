@@ -240,7 +240,8 @@ FILE *unit_test_open_pipe(const char *text, size_t length);
  * when it is flushed or closed. After setvbuf() with _IONBF, each write fails.
  *
  * @return FILE*
- *   The stream, which the caller closes; NULL when there is no such file.
+ *   The stream, which the caller closes; NULL when there is no such file. It never
+ *   makes one.
  */
 FILE *unit_test_open_full_disk(void);
 

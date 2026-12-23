@@ -87,6 +87,19 @@ ssize_t __real_write(int descriptor, const void *bytes, size_t length);
 FILE *__real_fdopen(int descriptor, const char *mode);
 
 /**
+ * The system's fopen(), under the name that the linker gives it.
+ *
+ * @param const char *path
+ *   The file.
+ * @param const char *mode
+ *   How the stream uses it.
+ *
+ * @return FILE*
+ *   The stream; NULL when it can't be opened.
+ */
+FILE *__real_fopen(const char *path, const char *mode);
+
+/**
  * The function that fails.
  */
 static enum system_call failing_call = SYSTEM_CALL_NONE;
@@ -142,4 +155,12 @@ FILE *__wrap_fdopen(int descriptor, const char *mode) {
     return NULL;
   }
   return __real_fdopen(descriptor, mode);
+}
+
+/** {@inheritdoc} */
+FILE *__wrap_fopen(const char *path, const char *mode) {
+  if (failing_call == SYSTEM_CALL_FOPEN) {
+    return __real_fopen(SYSTEM_WRAPPER_MISSING_PATH, mode);
+  }
+  return __real_fopen(path, mode);
 }

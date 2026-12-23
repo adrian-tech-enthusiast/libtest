@@ -250,6 +250,21 @@ static int check_full_disk(void) {
 }
 
 /**
+ * Check a system without the device: the answer is NULL, and no ordinary file is
+ * made in its place.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_missing_full_disk(void) {
+  system_wrapper_fail(SYSTEM_CALL_FOPEN);
+  const FILE *stream = unit_test_open_full_disk();
+  system_wrapper_fail(SYSTEM_CALL_NONE);
+  int status = remove(SYSTEM_WRAPPER_MISSING_PATH);
+  return unit_test_report("unit_test_open_full_disk()", (stream == NULL) && (status != 0), "no device gives NULL, and no file is made");
+}
+
+/**
  * Check what is compared with a missing stream, a missing text, and a stream that
  * can't be read.
  *
@@ -264,7 +279,7 @@ static int check_unreadable_streams(void) {
   failures += unit_test_report("unit_test_stream_holds()", (is_held == 0), "no expected text");
   fclose(stream);
   // Nothing comes out of it, and still it isn't an empty text.
-  stream = unit_test_open_full_disk();
+  stream = fopen("/dev/null", "wb");
   is_held = unit_test_stream_holds(stream, "", 0);
   failures += unit_test_report("unit_test_stream_holds()", (is_held == 0), "a stream that can only be written");
   fclose(stream);
@@ -278,6 +293,7 @@ int run_stream_unit_tests(void) {
   failures += check_pipe();
   failures += check_failures();
   failures += check_full_disk();
+  failures += check_missing_full_disk();
   failures += check_unreadable_streams();
   if (failures > 0) {
     printf("%d checks of the streams failed.\n", failures);

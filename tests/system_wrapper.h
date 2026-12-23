@@ -5,6 +5,11 @@
 #include <sys/types.h>
 
 /**
+ * A path where no file is.
+ */
+#define SYSTEM_WRAPPER_MISSING_PATH "file-that-is-missing"
+
+/**
  * The functions of the system that a test can make fail.
  */
 enum system_call {
@@ -42,7 +47,12 @@ enum system_call {
   /**
    * fdopen() gives NULL.
    */
-  SYSTEM_CALL_FDOPEN
+  SYSTEM_CALL_FDOPEN,
+
+  /**
+   * fopen() opens SYSTEM_WRAPPER_MISSING_PATH in the place of its path.
+   */
+  SYSTEM_CALL_FOPEN
 };
 
 /**
@@ -131,5 +141,18 @@ ssize_t __wrap_write(int descriptor, const void *bytes, size_t length);
  *   The stream; NULL when it can't be made.
  */
 FILE *__wrap_fdopen(int descriptor, const char *mode);
+
+/**
+ * Take the place of fopen(). The linker sends each call of it here.
+ *
+ * @param const char *path
+ *   The file.
+ * @param const char *mode
+ *   How the stream uses it.
+ *
+ * @return FILE*
+ *   The stream; NULL when it can't be opened.
+ */
+FILE *__wrap_fopen(const char *path, const char *mode);
 
 #endif // SYSTEM_WRAPPER_H

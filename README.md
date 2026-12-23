@@ -127,14 +127,15 @@ int main(void) {
     return EXIT_FAILURE;
   }
 
-  write_total(input, output);
-  write_total(pipe_input, output);
+  int file_status = write_total(input, output);
+  int pipe_status = write_total(pipe_input, output);
   int is_right = unit_test_stream_holds(output, "10\n10\n", 6);
-  int failures = unit_test_report("write_total()", is_right, "a file and a pipe");
+  int failures = unit_test_report("write_total()", (file_status == 0) && (pipe_status == 0), "a file and a pipe can be read");
+  failures += unit_test_report("write_total()", is_right, "both totals are written");
 
   rewind(input);
-  int status = write_total(input, full_disk);
-  failures += unit_test_report("write_total()", (status == 1), "a full disk");
+  int full_status = write_total(input, full_disk);
+  failures += unit_test_report("write_total()", (full_status == 1), "a full disk is noticed");
 
   fclose(input);
   fclose(pipe_input);
@@ -150,8 +151,9 @@ int main(void) {
 It prints:
 
 ```
-[Passed] write_total(): a file and a pipe.
-[Passed] write_total(): a full disk.
+[Passed] write_total(): a file and a pipe can be read.
+[Passed] write_total(): both totals are written.
+[Passed] write_total(): a full disk is noticed.
 ```
 
 ### Which comparison to use

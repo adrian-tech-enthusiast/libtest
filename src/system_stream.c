@@ -39,5 +39,7 @@ FILE *unit_test_open_pipe(const char *text, size_t length) {
 
 /** {@inheritdoc} */
 FILE *unit_test_open_full_disk(void) {
-  return fopen(FULL_DISK_PATH, "wb");
+  // Where the device is missing, "wb" would make an ordinary file, which takes
+  // every byte. "r+b" never makes one.
+  return fopen(FULL_DISK_PATH, "r+b");
 }
