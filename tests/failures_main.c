@@ -1,0 +1,350 @@
+#include <float.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "../include/test.h"
+
+/**
+ * The next smaller number than 0.5 for a float.
+ */
+#define BELOW_HALF (0.5F - (FLT_EPSILON / 4))
+
+/**
+ * Two numbers and a tolerance. A float holds each of them.
+ */
+struct value_case {
+
+  /**
+   * The name of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The number to check.
+   *
+   * @var float actual.
+   */
+  float actual;
+
+  /**
+   * What it has to be.
+   *
+   * @var float expected.
+   */
+  float expected;
+
+  /**
+   * The largest difference that passes.
+   *
+   * @var float tolerance.
+   */
+  float tolerance;
+};
+
+/**
+ * Two arrays, how many numbers of them are compared, and a tolerance.
+ */
+struct array_case {
+
+  /**
+   * The name of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The numbers to check.
+   *
+   * @var const double *actual.
+   */
+  const double *actual;
+
+  /**
+   * What they have to be.
+   *
+   * @var const double *expected.
+   */
+  const double *expected;
+
+  /**
+   * How many of them are compared.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+
+  /**
+   * The largest difference that passes; 0 where only the bits are compared.
+   *
+   * @var double tolerance.
+   */
+  double tolerance;
+};
+
+/**
+ * Two arrays of floats, and how many numbers of them are compared.
+ */
+struct float_array_case {
+
+  /**
+   * The name of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * One array.
+   *
+   * @var const float *first.
+   */
+  const float *first;
+
+  /**
+   * The other array.
+   *
+   * @var const float *second.
+   */
+  const float *second;
+
+  /**
+   * How many of them are compared.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+};
+
+/**
+ * The numbers for the three functions that compare one. None of them is infinite.
+ */
+static const struct value_case value_cases[] = {
+  {"the same number", 2.5F, 2.5F, 0},
+  {"the next number", 1 + FLT_EPSILON, 1, 0},
+  {"larger by the tolerance", 2.5F, 2, 0.5F},
+  {"smaller by the tolerance", 1.5F, 2, 0.5F},
+  {"larger by more than the tolerance", 2.5F, 2, BELOW_HALF},
+  {"smaller by more than the tolerance", 1.5F, 2, BELOW_HALF},
+  {"0.0 and -0.0", 0.0F, -0.0F, 0},
+  {"not a number, expected", NAN, NAN, 0},
+  {"not a number, expected with the other sign", -NAN, NAN, 0},
+  {"not a number, not expected", NAN, 1, FLT_MAX},
+  {"a number in place of not a number", 1, NAN, FLT_MAX},
+  {"a tolerance of -0.0", 2.5F, 2.5F, -0.0F},
+  {"a negative tolerance", 2.5F, 2.5F, -0.5F},
+  {"a tolerance that is not a number", 2.5F, 2.5F, NAN},
+  {NULL, 2.5F, 2.5F, 0},
+};
+
+/**
+ * The same with an infinity in each case. Every type prints the same text for them.
+ */
+static const struct value_case infinity_cases[] = {
+  {"an infinity, expected", INFINITY, INFINITY, 0},
+  {"the other infinity", INFINITY, -INFINITY, 1024},
+  {"an infinity, not expected", INFINITY, 1, 1024},
+  {"a number in place of an infinity", 1, INFINITY, 1024},
+  {"an infinite tolerance", 2.5F, 2.5F, INFINITY},
+};
+
+/**
+ * Print what a function returned, below the line that it printed.
+ *
+ * @param int result
+ *   What it returned.
+ */
+static void show(int result) {
+  printf("  %d\n", result);
+}
+
+/**
+ * Report a check that passed, one that failed, and two without a text.
+ */
+static void show_reports(void) {
+  printf("unit_test_report()\n");
+  int result = unit_test_report("example_add()", 1, "two numbers");
+  show(result);
+  result = unit_test_report("example_add()", -1, "any number but 0 has passed");
+  show(result);
+  result = unit_test_report("example_add()", 0, "a sum that is too large");
+  show(result);
+  result = unit_test_report(NULL, 1, "no subject");
+  show(result);
+  result = unit_test_report("example_add()", 1, NULL);
+  show(result);
+}
+
+/**
+ * Compare the numbers of a table as doubles.
+ *
+ * @param const struct value_case *cases
+ *   The table.
+ * @param size_t case_count
+ *   How many cases it has.
+ */
+static void show_doubles(const struct value_case *cases, size_t case_count) {
+  for (size_t i = 0; i < case_count; i++) {
+    const struct value_case *line = &cases[i];
+    int result = unit_test_value(line->name, (double)line->actual, (double)line->expected, (double)line->tolerance);
+    show(result);
+  }
+}
+
+/**
+ * Compare the numbers of a table as floats.
+ *
+ * @param const struct value_case *cases
+ *   The table.
+ * @param size_t case_count
+ *   How many cases it has.
+ */
+static void show_floats(const struct value_case *cases, size_t case_count) {
+  for (size_t i = 0; i < case_count; i++) {
+    const struct value_case *line = &cases[i];
+    int result = unit_test_valuef(line->name, line->actual, line->expected, line->tolerance);
+    show(result);
+  }
+}
+
+/**
+ * Compare the numbers of a table as long doubles.
+ *
+ * @param const struct value_case *cases
+ *   The table.
+ * @param size_t case_count
+ *   How many cases it has.
+ */
+static void show_long_doubles(const struct value_case *cases, size_t case_count) {
+  for (size_t i = 0; i < case_count; i++) {
+    const struct value_case *line = &cases[i];
+    int result = unit_test_valuel(line->name, (long double)line->actual, (long double)line->expected, (long double)line->tolerance);
+    show(result);
+  }
+}
+
+/**
+ * Compare the numbers of both tables, as each of the three types.
+ */
+static void show_values(void) {
+  size_t case_count = sizeof(value_cases) / sizeof(value_cases[0]);
+  size_t infinity_count = sizeof(infinity_cases) / sizeof(infinity_cases[0]);
+  printf("\nunit_test_value()\n");
+  show_doubles(value_cases, case_count);
+  show_doubles(infinity_cases, infinity_count);
+  int result = unit_test_value("the last digit of a double", 1 + DBL_EPSILON, 1, 0);
+  show(result);
+  result = unit_test_value("a difference that is too large for a double", DBL_MAX, -DBL_MAX, DBL_MAX);
+  show(result);
+
+  printf("\nunit_test_valuef()\n");
+  show_floats(value_cases, case_count);
+  show_floats(infinity_cases, infinity_count);
+  result = unit_test_valuef("a difference that is too large for a float", FLT_MAX, -FLT_MAX, FLT_MAX);
+  show(result);
+
+  printf("\nunit_test_valuel()\n");
+  show_long_doubles(value_cases, case_count);
+  // Valgrind has no infinite long double. A double prints the same lines there.
+  if (getenv("UNDER_VALGRIND") != NULL) {
+    show_doubles(infinity_cases, infinity_count);
+  } else {
+    show_long_doubles(infinity_cases, infinity_count);
+  }
+}
+
+/**
+ * Compare arrays with a tolerance.
+ */
+static void show_arrays(void) {
+  const double numbers[] = {1, 2, NAN};
+  const double close_numbers[] = {1.5, 1.5, NAN};
+  const double other_numbers[] = {1, 2.75, 3};
+  const double first_numbers[] = {4, 2, NAN};
+  const struct array_case cases[] = {
+    {"the same numbers", numbers, numbers, 3, 0},
+    {"each one within the tolerance", close_numbers, numbers, 3, 0.5},
+    {"the first of two differences", other_numbers, numbers, 3, 0.5},
+    {"a difference behind the end", other_numbers, numbers, 1, 0.5},
+    {"a difference in the first number", first_numbers, numbers, 3, 0.5},
+    {"a difference in the last number", numbers, other_numbers, 3, 0.75},
+    {"nothing to check", NULL, numbers, 3, 0},
+    {"nothing expected", numbers, NULL, 3, 0},
+    {"no numbers", numbers, numbers, 0, 0},
+    {"a negative tolerance", numbers, numbers, 3, -0.5},
+    {NULL, numbers, numbers, 3, 0},
+  };
+  printf("\nunit_test_array()\n");
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    int result = unit_test_array(cases[i].name, cases[i].actual, cases[i].expected, cases[i].count, cases[i].tolerance);
+    show(result);
+  }
+}
+
+/**
+ * Compare the bits of arrays of doubles.
+ */
+static void show_identical(void) {
+  const double numbers[] = {0.0, 1, NAN};
+  const double other_numbers[] = {0.0, 1 + DBL_EPSILON, 2};
+  const double signs[] = {-0.0, 1, -NAN};
+  const struct array_case cases[] = {
+    {"the same bits", numbers, numbers, 3, 0},
+    {"the first of two differences", numbers, other_numbers, 3, 0},
+    {"a difference behind the end", numbers, other_numbers, 1, 0},
+    {"0.0 and -0.0", numbers, signs, 3, 0},
+    {"not a number, with two signs", &numbers[1], &signs[1], 2, 0},
+    {"no first array", NULL, numbers, 3, 0},
+    {"no second array", numbers, NULL, 3, 0},
+    {"no numbers", numbers, numbers, 0, 0},
+    {NULL, numbers, numbers, 3, 0},
+  };
+  printf("\nunit_test_identical()\n");
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    int result = unit_test_identical(cases[i].name, cases[i].actual, cases[i].expected, cases[i].count);
+    show(result);
+  }
+}
+
+/**
+ * Compare the bits of arrays of floats.
+ */
+static void show_identical_floats(void) {
+  const float numbers[] = {0.0F, 1, NAN};
+  const float other_numbers[] = {0.0F, 1 + FLT_EPSILON, 2};
+  const float signs[] = {-0.0F, 1, -NAN};
+  const struct float_array_case cases[] = {
+    {"the same bits", numbers, numbers, 3},
+    {"the first of two differences", numbers, other_numbers, 3},
+    {"a difference behind the end", numbers, other_numbers, 1},
+    {"0.0 and -0.0", numbers, signs, 3},
+    {"not a number, with two signs", &numbers[1], &signs[1], 2},
+    {"no first array", NULL, numbers, 3},
+    {"no second array", numbers, NULL, 3},
+    {"no numbers", numbers, numbers, 0},
+    {NULL, numbers, numbers, 3},
+  };
+  printf("\nunit_test_identicalf()\n");
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    int result = unit_test_identicalf(cases[i].name, cases[i].first, cases[i].second, cases[i].count);
+    show(result);
+  }
+}
+
+/**
+ * Call every function that prints, also with what has to fail. The output is
+ * compared with expected/failures.txt.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+int main(void) {
+  show_reports();
+  show_values();
+  show_arrays();
+  show_identical();
+  show_identical_floats();
+  return EXIT_SUCCESS;
+}
