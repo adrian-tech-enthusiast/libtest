@@ -28,19 +28,28 @@ You need a C compiler, such as `gcc` or `clang`. Two functions need more than C1
 
 ## Installation
 
-There is no release yet. To build the library yourself, clone the repository, run
-`.github/build.sh`, and then `.github/build.sh install`, which writes to `/usr/local`, or to the
-folder in `PREFIX`:
+The newest version is on the
+[releases page](https://github.com/adrian-tech-enthusiast/libtest/releases). These commands install
+version 1.0.0:
 
-```bash
-git clone https://github.com/adrian-tech-enthusiast/libtest.git
-cd libtest
-.github/build.sh
-sudo .github/build.sh install
-sudo ldconfig
-```
+1. Download the library and its header:
 
-To put the library into your test program instead, link `libtest.a`.
+   ```bash
+   VERSION=v1.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libtest/releases/download/$VERSION/libtest.so -o /usr/local/lib/libtest.so
+   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libtest/$VERSION/include/test.h -o /usr/local/include/test.h
+   ```
+
+2. Tell the system where it is. The second command prints the path when it is found:
+
+   ```bash
+   sudo ldconfig
+   ldconfig -p | grep libtest.so
+   ```
+
+To put the library into your test program instead, link `libtest.a` from the same release. To build both
+yourself, clone the repository, run `.github/build.sh`, and then `sudo .github/build.sh install`, which
+writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
