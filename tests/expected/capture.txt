@@ -1,0 +1,11 @@
+written before: 6
+capture without a path: 1
+capture: 0
+nothing printed: 0
+files left open: 0
+three bytes printed: 3
+three more, with a zero byte and 0xFF: 6
+count without a path: -1
+count in a folder: -1
+count in a file that is gone: -1
+capture in a folder that isn't there: 1

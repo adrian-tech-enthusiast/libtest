@@ -1,6 +1,7 @@
 /**
  * @file test.h
- * @brief Report the checks of a test, and compare numbers and arrays.
+ * @brief Report the checks of a test, compare numbers and arrays, and give a test
+ *   the streams it needs.
  *
  * Each function that checks something prints one line that starts with [Passed]
  * or [Failed]. It returns 0 when the check passed and 1 when it failed, so a test
@@ -11,11 +12,15 @@
  * infinite or not a number.
  *
  * The library allocates nothing and keeps nothing between two calls.
+ *
+ * It is plain C11, but for two functions: unit_test_open_pipe() needs POSIX, and
+ * unit_test_open_full_disk() needs Linux.
  */
 #ifndef TEST_H
 #define TEST_H
 
 #include <stddef.h>
+#include <stdio.h>
 
 /**
  * Print the result of one check, such as
@@ -192,5 +197,95 @@ int unit_test_is_same_numberf(float first, float second);
  *   1 when they are the same; otherwise 0.
  */
 int unit_test_is_same_numberl(long double first, long double second);
+
+/**
+ * Open a temporary file that holds a text, to test a function that reads.
+ *
+ * It can be read, written and wound back, and it is gone when it is closed.
+ *
+ * @param const char *text
+ *   The text. It may have zero bytes inside.
+ * @param size_t length
+ *   The length of the text; 0 for an empty file.
+ *
+ * @return FILE*
+ *   The file, at its start, which the caller closes; NULL when the text is NULL or
+ *   the file can't be made.
+ */
+FILE *unit_test_open_text(const char *text, size_t length);
+
+/**
+ * Open a stream that gives a text and can't go back, as the standard input often
+ * can't. It needs POSIX.
+ *
+ * The whole text is written before anybody reads, so it has to fit into a pipe.
+ *
+ * @param const char *text
+ *   The text. It may have zero bytes inside.
+ * @param size_t length
+ *   The length of the text, at most PIPE_BUF of <limits.h>: 4096 on Linux, and 512
+ *   or more on every system.
+ *
+ * @return FILE*
+ *   The end to read from, which the caller closes; NULL when the text is NULL or
+ *   too long, or the pipe can't be made.
+ */
+FILE *unit_test_open_pipe(const char *text, size_t length);
+
+/**
+ * Open a stream to a disk that is full, to test a function that writes. It needs
+ * the file /dev/full of Linux.
+ *
+ * The stream has a buffer, so what doesn't fit into it fails at once, and the rest
+ * when it is flushed or closed. After setvbuf() with _IONBF, each write fails.
+ *
+ * @return FILE*
+ *   The stream, which the caller closes; NULL when there is no such file.
+ */
+FILE *unit_test_open_full_disk(void);
+
+/**
+ * Tell whether a stream holds a text and nothing else, without printing anything.
+ *
+ * It reads from the start, also when the stream was just written. A stream that
+ * can't go back is read from where it is.
+ *
+ * @param FILE *stream
+ *   The stream, which can be read. It is at its end when the answer is 1.
+ * @param const char *expected
+ *   The text. It may have zero bytes inside.
+ * @param size_t length
+ *   The length of the text.
+ *
+ * @return int
+ *   1 when it does; 0 when it doesn't, can't be read, or a pointer is NULL.
+ */
+int unit_test_stream_holds(FILE *stream, const char *expected, size_t length);
+
+/**
+ * Send the standard error to a file, to show that a function prints nothing there.
+ *
+ * C11 has no way back: from here on, the program has no other standard error. So
+ * this belongs in a test program of its own.
+ *
+ * @param const char *path
+ *   The file. What it held before is lost, and the caller removes it in the end.
+ *
+ * @return int
+ *   0 on success; 1 when the path is NULL or can't be written. Then the standard
+ *   error is closed.
+ */
+int unit_test_capture_errors(const char *path);
+
+/**
+ * Count the bytes that went to the standard error since unit_test_capture_errors().
+ *
+ * @param const char *path
+ *   The file that was given there.
+ *
+ * @return long
+ *   The number of bytes; -1 when the path is NULL or can't be read.
+ */
+long unit_test_count_captured(const char *path);
 
 #endif // TEST_H

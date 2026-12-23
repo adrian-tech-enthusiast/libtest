@@ -4,8 +4,8 @@
 |---|---|
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libtest/actions/workflows/unit-tests.yml) |
 
-A C library of helpers for tests: compare numbers and arrays, and report each check. A comparison that
-can't show anything fails, so no check passes by accident.
+A C library of helpers for tests: compare numbers and arrays, give a test the streams it needs, and
+report each check. A comparison that can't show anything fails, so no check passes by accident.
 
 ## Features
 
@@ -17,11 +17,14 @@ can't show anything fails, so no check passes by accident.
 - **The same bits:** for code that has to give the same result in every run.
 - **Nothing passes by accident:** "not a number" passes only where you expect it. A tolerance that is
   negative or infinite, a missing array and an array without numbers all fail.
+- **Streams to test with:** a file that holds a text, a pipe that can't go back, and a disk that is full.
+- **What is printed as an error** can be counted, to show that a function prints nothing.
 - **No dependencies:** plain C11 and its standard library. It allocates nothing, and needs no framework.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`.
+You need a C compiler, such as `gcc` or `clang`. Two functions need more than C11:
+`unit_test_open_pipe()` needs POSIX, and `unit_test_open_full_disk()` needs Linux.
 
 ## Installation
 
@@ -94,6 +97,63 @@ When `mean()` forgets the last number, the first line is this one:
 [Failed] mean(): three prices: it is 1.25, and 3 is expected, within 0.
 ```
 
+### Example: test a function that reads and writes
+
+`write_total()` stands for a function of yours. The test gives it a file and a pipe, reads what it wrote,
+and then lets the disk be full:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <test.h>
+
+// The function to test: it adds up the digits that it reads.
+static int write_total(FILE *input, FILE *output) {
+  int total = 0;
+  for (int digit = fgetc(input); digit != EOF; digit = fgetc(input)) {
+    total += digit - '0';
+  }
+  fprintf(output, "%d\n", total);
+  return (fflush(output) == 0) ? 0 : 1;
+}
+
+int main(void) {
+  FILE *input = unit_test_open_text("1234", 4);
+  FILE *pipe_input = unit_test_open_pipe("55", 2);
+  FILE *output = unit_test_open_text("", 0);
+  FILE *full_disk = unit_test_open_full_disk();
+  if ((input == NULL) || (pipe_input == NULL) || (output == NULL) || (full_disk == NULL)) {
+    printf("The streams for the test can't be made.\n");
+    return EXIT_FAILURE;
+  }
+
+  write_total(input, output);
+  write_total(pipe_input, output);
+  int is_right = unit_test_stream_holds(output, "10\n10\n", 6);
+  int failures = unit_test_report("write_total()", is_right, "a file and a pipe");
+
+  rewind(input);
+  int status = write_total(input, full_disk);
+  failures += unit_test_report("write_total()", (status == 1), "a full disk");
+
+  fclose(input);
+  fclose(pipe_input);
+  fclose(output);
+  fclose(full_disk);
+  if (failures > 0) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```
+[Passed] write_total(): a file and a pipe.
+[Passed] write_total(): a full disk.
+```
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -103,7 +163,8 @@ When `mean()` forgets the last number, the first line is this one:
 | Are all numbers of an array right? | `unit_test_array()` |
 | Do two runs give the same result, to the last bit? | `unit_test_identical()` |
 | Is the sign of a zero right? | `unit_test_is_same_number()`, and report the answer |
-| Anything else, such as a text or a pointer | your own comparison, with `unit_test_report()` |
+| Did a function write the right text? | `unit_test_stream_holds()`, and report the answer |
+| Anything else, such as a pointer | your own comparison, with `unit_test_report()` |
 
 ### Compiling
 
@@ -125,6 +186,9 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_array()` | compares two arrays of `double` with a tolerance |
 | `unit_test_identical()`, `unit_test_identicalf()` | compare the bits of two arrays of `double` or `float` |
 | `unit_test_is_same_number()`, `unit_test_is_same_numberf()`, `unit_test_is_same_numberl()` | tell whether two numbers have the same value and the same sign, and print nothing |
+| `unit_test_open_text()`, `unit_test_open_pipe()`, `unit_test_open_full_disk()` | open a file with a text, a pipe with a text, and a disk that is full |
+| `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
+| `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
 
 ## Contributing
 
