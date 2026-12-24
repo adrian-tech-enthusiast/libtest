@@ -4,6 +4,7 @@
  */
 #define _POSIX_C_SOURCE 200809L
 
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -33,24 +34,42 @@ static int way_back = NO_WAY_BACK;
 static int replaced_number = -1;
 
 /** {@inheritdoc} */
-FILE *unit_test_open_pipe(const char *text, size_t length) {
+FILE *unit_test_open_unfinished_pipe(const char *text, size_t length, int *writing_end) {
+  if ((text == NULL) || (writing_end == NULL)) {
+    return NULL;
+  }
   // An empty pipe takes PIPE_BUF bytes at once. With more, write() could wait for a
   // reader forever.
-  if ((text == NULL) || (length > PIPE_BUF)) {
+  if (length > PIPE_BUF) {
     return NULL;
   }
   int ends[2];
   if (pipe(ends) != 0) {
     return NULL;
   }
+  // A read that finds no text fails then, and doesn't wait for more.
+  int flag_status = fcntl(ends[0], F_SETFL, O_NONBLOCK);
   ssize_t written_length = write(ends[1], text, length);
-  close(ends[1]);
   FILE *stream = NULL;
-  if (written_length == (ssize_t)length) {
+  if ((flag_status != -1) && (written_length == (ssize_t)length)) {
     stream = fdopen(ends[0], "rb");
   }
   if (stream == NULL) {
     close(ends[0]);
+    close(ends[1]);
+    return NULL;
+  }
+  *writing_end = ends[1];
+  return stream;
+}
+
+/** {@inheritdoc} */
+FILE *unit_test_open_pipe(const char *text, size_t length) {
+  int writing_end = -1;
+  FILE *stream = unit_test_open_unfinished_pipe(text, length, &writing_end);
+  if (stream != NULL) {
+    // Nobody can write any more, so the text has an end.
+    close(writing_end);
   }
   return stream;
 }

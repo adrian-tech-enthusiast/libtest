@@ -17,7 +17,8 @@ report each check. A comparison that can't show anything fails, so no check pass
 - **The same bits:** for code that has to give the same result in every run.
 - **Nothing passes by accident:** "not a number" passes only where you expect it. A tolerance that is
   negative or infinite, a missing array and an array without numbers all fail.
-- **Streams to test with:** a file that holds a text, a pipe that can't go back, a disk that is full, and
+- **Streams to test with:** a file that holds a text, a pipe that can't go back, a pipe whose read fails after
+  its text, a disk that is full, and
   one that fills up in the middle of a file.
 - **The message of one call:** a test can read what a single call writes to the standard error.
 - **What is printed as an error** can be counted, to show that a whole program prints nothing.
@@ -25,10 +26,12 @@ report each check. A comparison that can't show anything fails, so no check pass
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Five functions need more than C11:
-`unit_test_open_pipe()`, `unit_test_keep_errors()` and `unit_test_take_errors()` need POSIX,
-`unit_test_open_full_disk()` needs Linux, and `unit_test_open_nearly_full_disk()` needs Linux with glibc,
-its usual C library.
+You need a C compiler, such as `gcc` or `clang`. Six functions need more than C11:
+
+- `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()` and
+  `unit_test_take_errors()` need POSIX.
+- `unit_test_open_full_disk()` needs Linux.
+- `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 
 ## Installation
 
@@ -390,6 +393,7 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_identical()`, `unit_test_identicalf()` | compare the bits of two arrays of `double` or `float` |
 | `unit_test_is_same_number()`, `unit_test_is_same_numberf()`, `unit_test_is_same_numberl()` | tell whether two numbers have the same value and the same sign, and print nothing |
 | `unit_test_open_text()`, `unit_test_open_pipe()`, `unit_test_open_full_disk()` | open a file with a text, a pipe with a text, and a disk that is full |
+| `unit_test_open_unfinished_pipe()` | open a pipe that gives a text, and whose next read fails |
 | `unit_test_open_nearly_full_disk()` | opens a disk that takes some bytes and is full then |
 | `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
 | `unit_test_text()` | compare two texts |

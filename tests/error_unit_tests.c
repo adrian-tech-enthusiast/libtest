@@ -4,7 +4,6 @@
  */
 #define _POSIX_C_SOURCE 200809L
 
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +11,7 @@
 #include <unistd.h>
 #include "../include/test.h"
 #include "error_unit_tests.h"
+#include "open_files.h"
 #include "system_wrapper.h"
 
 /**
@@ -24,11 +24,6 @@
  * A path in a folder that isn't there.
  */
 #define PATH_WITHOUT_FOLDER "/tmp/no/such/folder/errors.txt"
-
-/**
- * More numbers than the tests have open files.
- */
-#define DESCRIPTOR_LIMIT 64
 
 /**
  * The room for a text, unless a test needs another one.
@@ -99,22 +94,6 @@ static const struct room_case room_cases[] = {
   {"room for two letters", 3, "Er"},
   {"room for the zero byte only", 1, ""},
 };
-
-/**
- * Count the open files of the program. The lowest free number isn't enough here,
- * because a file with a higher one could stay open behind it.
- *
- * @return int
- *   How many there are.
- */
-static int count_open_files(void) {
-  int count = 0;
-  for (int descriptor = 0; descriptor < DESCRIPTOR_LIMIT; descriptor++) {
-    int flags = fcntl(descriptor, F_GETFD);
-    count += (flags != -1);
-  }
-  return count;
-}
 
 /**
  * Make the two files, and put one in the place of the standard error.
@@ -382,17 +361,42 @@ static int check_refused_ends(void) {
   remove(files.kept_path);
   length = unit_test_take_errors(files.kept_path, text, sizeof(text));
   failures += unit_test_report(TAKE, (length == -1) && (text[0] == '\0'), "a file that is gone");
+  fputs("back", stderr);
+  failures += close_error_files(&files, "back", "the standard error is back after a -1");
+  return failures;
+}
+
+/**
+ * Check files that can be opened and not read: one fails at once, and one in the
+ * middle.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_unreadable_files(void) {
+  struct error_files files;
+  if (open_error_files(&files) != 0) {
+    return 1;
+  }
   // A folder can be opened, and fails only when it is read.
   int open_count = count_open_files();
+  char text[TEXT_SIZE] = "not empty";
   unit_test_keep_errors(files.kept_path);
   remove(files.kept_path);
   int folder_status = mkdir(files.kept_path, S_IRWXU);
+  long length = unit_test_take_errors(files.kept_path, text, sizeof(text));
+  int failures = unit_test_report(TAKE, (folder_status == 0) && (length == -1) && (text[0] == '\0'), "a file that can't be read");
+
+  int writing_end = -1;
+  FILE *unfinished = unit_test_open_unfinished_pipe("half", 4, &writing_end);
+  unit_test_keep_errors(files.kept_path);
+  system_wrapper_give(unfinished);
   length = unit_test_take_errors(files.kept_path, text, sizeof(text));
+  failures += unit_test_report(TAKE, (unfinished != NULL) && (length == -1) && (text[0] == '\0'), "a file that fails in the middle leaves no text");
+  close(writing_end);
   int next_count = count_open_files();
-  failures += unit_test_report(TAKE, (folder_status == 0) && (length == -1) && (text[0] == '\0'), "a file that can't be read");
   failures += unit_test_report(TAKE, (next_count == open_count), "nothing stays open after a file that can't be read");
-  fputs("back", stderr);
-  failures += close_error_files(&files, "back", "the standard error is back after a -1");
+  failures += close_error_files(&files, "", "nothing of it reaches the standard error");
   return failures;
 }
 
@@ -451,6 +455,7 @@ int run_error_unit_tests(void) {
   failures += check_order();
   failures += check_refused_starts();
   failures += check_refused_ends();
+  failures += check_unreadable_files();
   failures += check_system_failures();
   if (failures > 0) {
     printf("%d checks of the errors failed.\n", failures);

@@ -72,7 +72,12 @@ enum system_call {
   /**
    * dup2() fails.
    */
-  SYSTEM_CALL_DUP2
+  SYSTEM_CALL_DUP2,
+
+  /**
+   * fcntl() can't set a flag.
+   */
+  SYSTEM_CALL_FCNTL
 };
 
 /**
@@ -82,6 +87,14 @@ enum system_call {
  *   The function; SYSTEM_CALL_NONE lets all of them work.
  */
 void system_wrapper_fail(enum system_call call);
+
+/**
+ * Let the next fopen() give a stream that the test has opened, whatever its path is.
+ *
+ * @param FILE *stream
+ *   The stream. Whoever called fopen() closes it.
+ */
+void system_wrapper_give(FILE *stream);
 
 /**
  * Take the place of tmpfile(). The linker sends each call of it here.
@@ -226,5 +239,20 @@ int __wrap_dup(int descriptor);
  *   The second number; -1 when it can't have it.
  */
 int __wrap_dup2(int descriptor, int second_descriptor);
+
+/**
+ * Take the place of fcntl(). The linker sends each call of it here.
+ *
+ * @param int descriptor
+ *   The open file.
+ * @param int command
+ *   F_SETFL or F_GETFD.
+ * @param ...
+ *   The flags as one int, for F_SETFL.
+ *
+ * @return int
+ *   What the command gives; -1 when it fails.
+ */
+int __wrap_fcntl(int descriptor, int command, ...);
 
 #endif // SYSTEM_WRAPPER_H

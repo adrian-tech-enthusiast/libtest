@@ -1,14 +1,16 @@
 /**
- * The tests look at the numbers of open files, which C11 doesn't have.
+ * The tests write to one end of a pipe, which C11 doesn't have.
  */
 #define _POSIX_C_SOURCE 200809L
 
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "open_files.h"
 #include "stream_unit_tests.h"
 #include "system_wrapper.h"
 
@@ -16,6 +18,11 @@
  * One more than a pipe takes.
  */
 #define LONG_LENGTH (PIPE_BUF + 1)
+
+/**
+ * What the lines of the unfinished pipe start with.
+ */
+#define UNFINISHED "unit_test_open_unfinished_pipe()"
 
 /**
  * The largest buffer of a nearly full disk that is tried. glibc changes its way at
@@ -118,31 +125,6 @@ static const struct holds_case holds_cases[] = {
 };
 
 /**
- * The failures of the system.
- */
-static const struct failure_case failure_cases[] = {
-  {"unit_test_open_text(): no temporary file", unit_test_open_text, SYSTEM_CALL_TMPFILE},
-  {"unit_test_open_text(): a text that is not written whole", unit_test_open_text, SYSTEM_CALL_FWRITE},
-  {"unit_test_open_text(): no way back to the start", unit_test_open_text, SYSTEM_CALL_FSEEK},
-  {"unit_test_open_pipe(): no pipe", unit_test_open_pipe, SYSTEM_CALL_PIPE},
-  {"unit_test_open_pipe(): a text that is not written whole", unit_test_open_pipe, SYSTEM_CALL_WRITE},
-  {"unit_test_open_pipe(): no stream for the pipe", unit_test_open_pipe, SYSTEM_CALL_FDOPEN},
-};
-
-/**
- * Find the number that the next open file would get. It is the same again when
- * everything that was opened since is closed.
- *
- * @return int
- *   The number.
- */
-static int find_next_descriptor(void) {
-  int descriptor = dup(STDOUT_FILENO);
-  close(descriptor);
-  return descriptor;
-}
-
-/**
  * Check the texts of the table, in a file and in a pipe.
  *
  * @return int
@@ -216,6 +198,107 @@ static int check_pipe(void) {
 }
 
 /**
+ * Check a pipe whose text is unfinished: the read after it fails, the stream goes on
+ * when more was written, and it ends when the other end is closed.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_unfinished_pipe(void) {
+  int writing_end = -1;
+  FILE *stream = unit_test_open_unfinished_pipe("a\0", 2, &writing_end);
+  int first = fgetc(stream);
+  int second = fgetc(stream);
+  int failures = unit_test_report(UNFINISHED, (first == 'a') && (second == 0), "the text comes first");
+  errno = 0;
+  int third = fgetc(stream);
+  int error_number = errno;
+  int has_error = ferror(stream);
+  int is_at_end = feof(stream);
+  failures += unit_test_report(UNFINISHED, (third == EOF) && (error_number == EAGAIN), "the read after the text fails with EAGAIN");
+  failures += unit_test_report(UNFINISHED, (has_error != 0) && (is_at_end == 0), "it is an error, and not an end");
+
+  ssize_t written_length = write(writing_end, "b", 1);
+  clearerr(stream);
+  third = fgetc(stream);
+  failures += unit_test_report(UNFINISHED, (written_length == 1) && (third == 'b'), "the stream goes on when more was written");
+  close(writing_end);
+  third = fgetc(stream);
+  has_error = ferror(stream);
+  failures += unit_test_report(UNFINISHED, (third == EOF) && (has_error == 0), "it ends when the other end is closed");
+  fclose(stream);
+  return failures;
+}
+
+/**
+ * Check the shortest and the longest text of an unfinished pipe, and what it
+ * refuses.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_unfinished_lengths(void) {
+  int writing_end = -1;
+  FILE *stream = unit_test_open_unfinished_pipe("", 0, &writing_end);
+  int first = fgetc(stream);
+  int has_error = ferror(stream);
+  int failures = unit_test_report(UNFINISHED, (first == EOF) && (has_error != 0), "with an empty text, the first read fails");
+  fclose(stream);
+  close(writing_end);
+
+  char text[LONG_LENGTH];
+  memset(text, 'a', sizeof(text));
+  stream = unit_test_open_unfinished_pipe(text, PIPE_BUF, &writing_end);
+  size_t read_length = fread(text, 1, sizeof(text), stream);
+  has_error = ferror(stream);
+  failures += unit_test_report(UNFINISHED, (read_length == PIPE_BUF) && (has_error != 0), "the longest text, and then the error");
+  fclose(stream);
+  close(writing_end);
+
+  writing_end = -7;
+  const FILE *nothing = unit_test_open_unfinished_pipe(text, LONG_LENGTH, &writing_end);
+  failures += unit_test_report(UNFINISHED, (nothing == NULL) && (writing_end == -7), "one byte more than a pipe takes");
+  nothing = unit_test_open_unfinished_pipe(NULL, 0, &writing_end);
+  failures += unit_test_report(UNFINISHED, (nothing == NULL) && (writing_end == -7), "no text");
+  nothing = unit_test_open_unfinished_pipe("a", 1, NULL);
+  failures += unit_test_report(UNFINISHED, (nothing == NULL), "nowhere to put the other end");
+  return failures;
+}
+
+/**
+ * Open an unfinished pipe, for the table of the failures. When it can be opened, the
+ * other end stays open.
+ *
+ * @param const char *text
+ *   The text.
+ * @param size_t length
+ *   The length of the text.
+ *
+ * @return FILE*
+ *   The stream; NULL when it can't be opened.
+ */
+static FILE *open_unfinished_pipe(const char *text, size_t length) {
+  int writing_end = -1;
+  return unit_test_open_unfinished_pipe(text, length, &writing_end);
+}
+
+/**
+ * The failures of the system.
+ */
+static const struct failure_case failure_cases[] = {
+  {"unit_test_open_text(): no temporary file", unit_test_open_text, SYSTEM_CALL_TMPFILE},
+  {"unit_test_open_text(): a text that is not written whole", unit_test_open_text, SYSTEM_CALL_FWRITE},
+  {"unit_test_open_text(): no way back to the start", unit_test_open_text, SYSTEM_CALL_FSEEK},
+  {"unit_test_open_pipe(): no pipe", unit_test_open_pipe, SYSTEM_CALL_PIPE},
+  {"unit_test_open_pipe(): a text that is not written whole", unit_test_open_pipe, SYSTEM_CALL_WRITE},
+  {"unit_test_open_pipe(): no stream for the pipe", unit_test_open_pipe, SYSTEM_CALL_FDOPEN},
+  {UNFINISHED ": no pipe", open_unfinished_pipe, SYSTEM_CALL_PIPE},
+  {UNFINISHED ": a pipe that would wait", open_unfinished_pipe, SYSTEM_CALL_FCNTL},
+  {UNFINISHED ": a text that is not written whole", open_unfinished_pipe, SYSTEM_CALL_WRITE},
+  {UNFINISHED ": no stream for the pipe", open_unfinished_pipe, SYSTEM_CALL_FDOPEN},
+};
+
+/**
  * Check that a failure of the system gives NULL, and leaves nothing open.
  *
  * @return int
@@ -225,12 +308,12 @@ static int check_failures(void) {
   int failures = 0;
   for (size_t i = 0; i < sizeof(failure_cases) / sizeof(failure_cases[0]); i++) {
     const struct failure_case *line = &failure_cases[i];
-    int descriptor = find_next_descriptor();
+    int open_count = count_open_files();
     system_wrapper_fail(line->call);
     const FILE *stream = line->open_stream("abc", 3);
     system_wrapper_fail(SYSTEM_CALL_NONE);
-    int next_descriptor = find_next_descriptor();
-    failures += unit_test_report(line->name, (stream == NULL) && (next_descriptor == descriptor), "NULL, and nothing stays open");
+    int next_count = count_open_files();
+    failures += unit_test_report(line->name, (stream == NULL) && (next_count == open_count), "NULL, and nothing stays open");
   }
   return failures;
 }
@@ -362,12 +445,12 @@ static int check_nearly_full_disk(void) {
   stream = unit_test_open_nearly_full_disk(buffer, 0, 0);
   failures += unit_test_report(subject, (stream == NULL), "a buffer of 0 bytes");
 
-  int descriptor = find_next_descriptor();
+  int open_count = count_open_files();
   system_wrapper_fail(SYSTEM_CALL_SETVBUF);
   stream = unit_test_open_nearly_full_disk(buffer, 8, 3);
   system_wrapper_fail(SYSTEM_CALL_NONE);
-  int next_descriptor = find_next_descriptor();
-  failures += unit_test_report(subject, (stream == NULL) && (next_descriptor == descriptor), "the buffer can't be set: NULL, and nothing stays open");
+  int next_count = count_open_files();
+  failures += unit_test_report(subject, (stream == NULL) && (next_count == open_count), "the buffer can't be set: NULL, and nothing stays open");
   return failures;
 }
 
@@ -398,6 +481,8 @@ int run_stream_unit_tests(void) {
   int failures = check_texts();
   failures += check_file();
   failures += check_pipe();
+  failures += check_unfinished_pipe();
+  failures += check_unfinished_lengths();
   failures += check_failures();
   failures += check_full_disk();
   failures += check_nearly_full_disk();

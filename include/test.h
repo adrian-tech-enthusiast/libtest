@@ -15,10 +15,10 @@
  * The library allocates nothing. It keeps nothing between two calls either, but for
  * unit_test_keep_errors(), which keeps the way back to the standard error.
  *
- * It is plain C11, but for five functions: unit_test_open_pipe(),
- * unit_test_keep_errors() and unit_test_take_errors() need POSIX,
- * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk()
- * needs Linux with glibc.
+ * It is plain C11, but for six functions: unit_test_open_pipe(),
+ * unit_test_open_unfinished_pipe(), unit_test_keep_errors() and
+ * unit_test_take_errors() need POSIX, unit_test_open_full_disk() needs Linux, and
+ * unit_test_open_nearly_full_disk() needs Linux with glibc.
  */
 #ifndef TEST_H
 #define TEST_H
@@ -262,6 +262,29 @@ FILE *unit_test_open_text(const char *text, size_t length);
 FILE *unit_test_open_pipe(const char *text, size_t length);
 
 /**
+ * Open a stream that gives a text and then fails, to test a function that has to
+ * tell a read error from the end of a file. It needs POSIX.
+ *
+ * It is a pipe whose writing end stays open: the read after the text fails with
+ * EAGAIN, and finds no end. When clearerr() was called and more text was written to
+ * the other end, the stream goes on with that.
+ *
+ * @param const char *text
+ *   The text. It may have zero bytes inside.
+ * @param size_t length
+ *   The length of the text, at most PIPE_BUF of <limits.h>. With 0, the first read
+ *   fails.
+ * @param int *writing_end
+ *   Receives the end to write to. The caller closes it with close(), after the stream:
+ *   when it is closed before, the text has an ordinary end.
+ *
+ * @return FILE*
+ *   The end to read from, which the caller closes; NULL when a pointer is NULL, the
+ *   text is too long, or the pipe can't be made. Nothing is open then.
+ */
+FILE *unit_test_open_unfinished_pipe(const char *text, size_t length, int *writing_end);
+
+/**
  * Open a stream to a disk that is full, to test a function that writes. It needs
  * the file /dev/full of Linux.
  *
@@ -328,7 +351,7 @@ int unit_test_stream_holds(FILE *stream, const char *expected, size_t length);
  *   [Failed] two runs: at index 3, the first stream has "<0a>", and the second has "7".
  *
  * Two streams with nothing left to read are a failure: a test that wrote nothing
- * would pass otherwise.
+ * would pass otherwise. So is the same stream given twice.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -339,7 +362,7 @@ int unit_test_stream_holds(FILE *stream, const char *expected, size_t length);
  *
  * @return int
  *   0 when both hold the same bytes. 1 when they differ, there is nothing to compare,
- *   a stream can't be read to its end, or a pointer is NULL.
+ *   both are one stream, a stream can't be read to its end, or a pointer is NULL.
  */
 int unit_test_streams(const char *name, FILE *first, FILE *second);
 
