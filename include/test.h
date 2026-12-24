@@ -11,9 +11,11 @@
  * is NULL, when there is nothing to compare, or when a tolerance is negative,
  * infinite or not a number.
  *
- * The library allocates nothing and keeps nothing between two calls.
+ * The library allocates nothing. It keeps nothing between two calls either, but for
+ * unit_test_keep_errors(), which keeps the way back to the standard error.
  *
- * It is plain C11, but for three functions: unit_test_open_pipe() needs POSIX,
+ * It is plain C11, but for five functions: unit_test_open_pipe(),
+ * unit_test_keep_errors() and unit_test_take_errors() need POSIX,
  * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk()
  * needs Linux with glibc.
  */
@@ -294,7 +296,8 @@ int unit_test_stream_holds(FILE *stream, const char *expected, size_t length);
  * Send the standard error to a file, to show that a function prints nothing there.
  *
  * C11 has no way back: from here on, the program has no other standard error. So
- * this belongs in a test program of its own.
+ * this belongs in a test program of its own, whose whole output is compared. To look
+ * at the errors of one call, take unit_test_keep_errors().
  *
  * @param const char *path
  *   The file. What it held before is lost, and the caller removes it in the end.
@@ -315,5 +318,50 @@ int unit_test_capture_errors(const char *path);
  *   The number of bytes; -1 when the path is NULL or can't be read.
  */
 long unit_test_count_captured(const char *path);
+
+/**
+ * Keep what the program writes to the standard error from here on, to test the
+ * message of one call. unit_test_take_errors() gives it, and brings the standard
+ * error back. Both need POSIX.
+ *
+ * To show that a whole program prints nothing, or on a system without POSIX, take
+ * unit_test_capture_errors().
+ *
+ * - **What was printed before,** and still waits in a buffer, goes to the standard
+ *   error first.
+ * - **When the program ends in between,** as after a crash, the file stays. The
+ *   report of a sanitizer stands in it then, and not on the screen.
+ * - **No other thread may write errors** in between: they would land in the file too.
+ *
+ * @param const char *path
+ *   The file for the errors: one in the folder of the build, because it is
+ *   overwritten here and removed by unit_test_take_errors().
+ *
+ * @return int
+ *   0 on success. 1 when the path is NULL, the file can't be made, the standard error
+ *   is closed, or errors are kept already. Nothing has changed then.
+ */
+int unit_test_keep_errors(const char *path);
+
+/**
+ * Bring the standard error back, and give what was written to it since
+ * unit_test_keep_errors(). It isn't shown again: a test prints the text when it isn't
+ * the right one.
+ *
+ * @param const char *path
+ *   The file that was given there. It is removed.
+ * @param char *text
+ *   Receives as much of the errors as it has room for. It always ends with a zero
+ *   byte, and it is empty after a -1.
+ * @param size_t size
+ *   The room of the text, with its zero byte: at least 1.
+ *
+ * @return long
+ *   How many bytes were written. When that is size or more, the text is cut. -1 when
+ *   nothing is kept, a pointer is NULL, the size is 0, or the file can't be written
+ *   and read to its end. The standard error is back then too, unless the system
+ *   refuses it: in that case the errors are still kept.
+ */
+long unit_test_take_errors(const char *path, char *text, size_t size);
 
 #endif // TEST_H

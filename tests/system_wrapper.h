@@ -57,7 +57,22 @@ enum system_call {
   /**
    * setvbuf() fails.
    */
-  SYSTEM_CALL_SETVBUF
+  SYSTEM_CALL_SETVBUF,
+
+  /**
+   * fflush() fails, and writes nothing.
+   */
+  SYSTEM_CALL_FFLUSH,
+
+  /**
+   * dup() fails.
+   */
+  SYSTEM_CALL_DUP,
+
+  /**
+   * dup2() fails.
+   */
+  SYSTEM_CALL_DUP2
 };
 
 /**
@@ -176,5 +191,40 @@ FILE *__wrap_fopen(const char *path, const char *mode);
  *   0 on success; otherwise -1.
  */
 int __wrap_setvbuf(FILE *stream, char *buffer, int mode, size_t size);
+
+/**
+ * Take the place of fflush(). The linker sends each call of it here.
+ *
+ * @param FILE *stream
+ *   The stream whose buffer is written.
+ *
+ * @return int
+ *   0 on success; EOF otherwise.
+ */
+int __wrap_fflush(FILE *stream);
+
+/**
+ * Take the place of dup(). The linker sends each call of it here.
+ *
+ * @param int descriptor
+ *   The open file.
+ *
+ * @return int
+ *   Its second number; -1 when there is none.
+ */
+int __wrap_dup(int descriptor);
+
+/**
+ * Take the place of dup2(). The linker sends each call of it here.
+ *
+ * @param int descriptor
+ *   The open file.
+ * @param int second_descriptor
+ *   The second number for it.
+ *
+ * @return int
+ *   The second number; -1 when it can't have it.
+ */
+int __wrap_dup2(int descriptor, int second_descriptor);
 
 #endif // SYSTEM_WRAPPER_H

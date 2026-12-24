@@ -19,14 +19,16 @@ report each check. A comparison that can't show anything fails, so no check pass
   negative or infinite, a missing array and an array without numbers all fail.
 - **Streams to test with:** a file that holds a text, a pipe that can't go back, a disk that is full, and
   one that fills up in the middle of a file.
-- **What is printed as an error** can be counted, to show that a function prints nothing.
+- **The message of one call:** a test can read what a single call writes to the standard error.
+- **What is printed as an error** can be counted, to show that a whole program prints nothing.
 - **No dependencies:** plain C11 and its standard library. It allocates nothing, and needs no framework.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Three functions need more than C11:
-`unit_test_open_pipe()` needs POSIX, `unit_test_open_full_disk()` needs Linux, and
-`unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
+You need a C compiler, such as `gcc` or `clang`. Five functions need more than C11:
+`unit_test_open_pipe()`, `unit_test_keep_errors()` and `unit_test_take_errors()` need POSIX,
+`unit_test_open_full_disk()` needs Linux, and `unit_test_open_nearly_full_disk()` needs Linux with glibc,
+its usual C library.
 
 ## Installation
 
@@ -223,6 +225,54 @@ It prints:
 - **The buffer has to be larger than the room.** Nothing reaches the disk, so `fflush()` and `fclose()`
   fail too, also with room for the whole table.
 
+### Example: test the message of a refusal
+
+Many refusals have the same result, and only the message tells them apart. Two calls around the one that you
+test give you its message:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <test.h>
+
+// The function to test: it refuses a price below 0.
+static int check_price(double price) {
+  if (price < 0) {
+    fprintf(stderr, "Error: the price %.2f is below 0.\n", price);
+    return 1;
+  }
+  return 0;
+}
+
+int main(void) {
+  char text[100];
+  unit_test_keep_errors("errors.txt");
+  int status = check_price(-2.5);
+  long length = unit_test_take_errors("errors.txt", text, sizeof(text));
+  int is_right = (length > 0) && (strcmp(text, "Error: the price -2.50 is below 0.\n") == 0);
+  int failures = unit_test_report("check_price()", (status == 1) && is_right, "a price below 0 is refused, and the message names it");
+
+  unit_test_keep_errors("errors.txt");
+  status = check_price(2.5);
+  length = unit_test_take_errors("errors.txt", text, sizeof(text));
+  failures += unit_test_report("check_price()", (status == 0) && (length == 0), "a good price gives no message");
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+[Passed] check_price(): a price below 0 is refused, and the message names it.
+[Passed] check_price(): a good price gives no message.
+```
+
+- **The errors go to the file in between,** which `unit_test_take_errors()` removes. Take one in the folder of
+  your build.
+- **The result is the number of bytes.** When it is as large as the room or larger, the text is cut.
+- **When the program crashes in between,** the file stays, with everything that was written to it.
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -258,6 +308,7 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_open_text()`, `unit_test_open_pipe()`, `unit_test_open_full_disk()` | open a file with a text, a pipe with a text, and a disk that is full |
 | `unit_test_open_nearly_full_disk()` | opens a disk that takes some bytes and is full then |
 | `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
+| `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
 
 ## Contributing

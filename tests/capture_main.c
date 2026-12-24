@@ -76,7 +76,14 @@ int main(void) {
   remove(path);
   count = unit_test_count_captured(path);
   show("count in a file that is gone", count);
-  // This closes the standard error, so it comes last.
+
+  // A standard error that is closed has no way back. The file doesn't take its place.
+  close(STDERR_FILENO);
+  status = unit_test_keep_errors(path);
+  show("keep without a standard error", status);
+  count = unit_test_count_captured(path);
+  show("the file was not made", count);
+  // This closes the stream too, so it comes last.
   status = unit_test_capture_errors("/tmp/no/such/folder/errors.txt");
   show("capture in a folder that isn't there", status);
   return EXIT_SUCCESS;
