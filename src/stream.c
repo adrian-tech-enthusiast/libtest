@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include "../include/test.h"
+#include "text.h"
+#include "value.h"
 
 /** {@inheritdoc} */
 FILE *unit_test_open_text(const char *text, size_t length) {
@@ -66,4 +68,76 @@ long unit_test_count_captured(const char *path) {
   int has_error = ferror(stream);
   fclose(stream);
   return (has_error == 0) ? count : -1;
+}
+
+/**
+ * Print a byte of a stream between quotes, or that the stream ends.
+ *
+ * @param const char *subject
+ *   Which stream it is.
+ * @param int character
+ *   What fgetc() gave: the byte, or EOF at the end.
+ */
+static void print_character(const char *subject, int character) {
+  if (character == EOF) {
+    printf("%s ends", subject);
+    return;
+  }
+  printf("%s has \"", subject);
+  unit_test_print_byte((unsigned char)character);
+  printf("\"");
+}
+
+/**
+ * Tell whether a stream stopped at a read error, and not at its end.
+ *
+ * @param FILE *stream
+ *   The stream.
+ * @param int character
+ *   What fgetc() gave.
+ *
+ * @return int
+ *   1 when it did; otherwise 0.
+ */
+static int is_read_error(FILE *stream, int character) {
+  return (character == EOF) && (ferror(stream) != 0);
+}
+
+/** {@inheritdoc} */
+int unit_test_streams(const char *name, FILE *first, FILE *second) {
+  if (unit_test_refuse(name, 0) != 0) {
+    return 1;
+  }
+  if ((first == NULL) || (second == NULL)) {
+    printf("[Failed] %s: the %s stream is missing.\n", name, (first == NULL) ? "first" : "second");
+    return 1;
+  }
+  size_t index = 0;
+  int first_character = fgetc(first);
+  int second_character = fgetc(second);
+  while ((first_character == second_character) && (first_character != EOF)) {
+    index++;
+    first_character = fgetc(first);
+    second_character = fgetc(second);
+  }
+
+  int has_first_error = is_read_error(first, first_character);
+  int has_second_error = is_read_error(second, second_character);
+  if ((has_first_error != 0) || (has_second_error != 0)) {
+    printf("[Failed] %s: at index %zu, the %s stream can't be read.\n", name, index, (has_first_error != 0) ? "first" : "second");
+    return 1;
+  }
+  if (first_character != second_character) {
+    printf("[Failed] %s: at index %zu, ", name, index);
+    print_character("the first stream", first_character);
+    print_character(", and the second", second_character);
+    printf(".\n");
+    return 1;
+  }
+  if (index == 0) {
+    printf("[Failed] %s: there is nothing to compare.\n", name);
+    return 1;
+  }
+  printf("[Passed] %s.\n", name);
+  return 0;
 }

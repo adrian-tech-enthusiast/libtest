@@ -319,6 +319,31 @@ FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t r
 int unit_test_stream_holds(FILE *stream, const char *expected, size_t length);
 
 /**
+ * Compare two streams from where they stand to their ends, such as the results of
+ * two runs. Go back to the start with rewind() first when a stream was just written.
+ *
+ * The line of a failure shows the first difference, as two bytes or as the end of
+ * one stream. The index counts from where the first read began:
+ *
+ *   [Failed] two runs: at index 3, the first stream has "<0a>", and the second has "7".
+ *
+ * Two streams with nothing left to read are a failure: a test that wrote nothing
+ * would pass otherwise.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param FILE *first
+ *   One stream, which can be read. It is at its end when the check passes.
+ * @param FILE *second
+ *   The other one.
+ *
+ * @return int
+ *   0 when both hold the same bytes. 1 when they differ, there is nothing to compare,
+ *   a stream can't be read to its end, or a pointer is NULL.
+ */
+int unit_test_streams(const char *name, FILE *first, FILE *second);
+
+/**
  * Send the standard error to a file, to show that a function prints nothing there.
  *
  * C11 has no way back: from here on, the program has no other standard error. So
