@@ -8,4 +8,6 @@ three more, with a zero byte and 0xFF: 6
 count without a path: -1
 count in a folder: -1
 count in a file that is gone: -1
+keep without a standard error: 1
+the file was not made: -1
 capture in a folder that isn't there: 1

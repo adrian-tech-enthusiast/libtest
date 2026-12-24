@@ -117,6 +117,41 @@ FILE *__real_fopen(const char *path, const char *mode);
 int __real_setvbuf(FILE *stream, char *buffer, int mode, size_t size);
 
 /**
+ * The system's fflush(), under the name that the linker gives it.
+ *
+ * @param FILE *stream
+ *   The stream whose buffer is written.
+ *
+ * @return int
+ *   0 on success; EOF otherwise.
+ */
+int __real_fflush(FILE *stream);
+
+/**
+ * The system's dup(), under the name that the linker gives it.
+ *
+ * @param int descriptor
+ *   The open file.
+ *
+ * @return int
+ *   Its second number; -1 when there is none.
+ */
+int __real_dup(int descriptor);
+
+/**
+ * The system's dup2(), under the name that the linker gives it.
+ *
+ * @param int descriptor
+ *   The open file.
+ * @param int second_descriptor
+ *   The second number for it.
+ *
+ * @return int
+ *   The second number; -1 when it can't have it.
+ */
+int __real_dup2(int descriptor, int second_descriptor);
+
+/**
  * The function that fails.
  */
 static enum system_call failing_call = SYSTEM_CALL_NONE;
@@ -188,4 +223,28 @@ int __wrap_setvbuf(FILE *stream, char *buffer, int mode, size_t size) {
     return -1;
   }
   return __real_setvbuf(stream, buffer, mode, size);
+}
+
+/** {@inheritdoc} */
+int __wrap_fflush(FILE *stream) {
+  if (failing_call == SYSTEM_CALL_FFLUSH) {
+    return EOF;
+  }
+  return __real_fflush(stream);
+}
+
+/** {@inheritdoc} */
+int __wrap_dup(int descriptor) {
+  if (failing_call == SYSTEM_CALL_DUP) {
+    return -1;
+  }
+  return __real_dup(descriptor);
+}
+
+/** {@inheritdoc} */
+int __wrap_dup2(int descriptor, int second_descriptor) {
+  if (failing_call == SYSTEM_CALL_DUP2) {
+    return -1;
+  }
+  return __real_dup2(descriptor, second_descriptor);
 }
