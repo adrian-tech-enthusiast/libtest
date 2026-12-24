@@ -306,6 +306,55 @@ With a comma in the place of the semicolon, the line shows where the first diffe
 - **When one text is longer than 60 bytes,** both start 20 bytes before the difference and show 60 at most.
 - **NULL is a text of its own here:** the check passes when both are NULL, and the line shows it without quotes.
 
+### Example: compare two streams
+
+`unit_test_streams()` reads two streams from where they stand to their ends, and passes when they hold the
+same bytes:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <test.h>
+
+// The function to test: it writes the numbers from 1 to a last one.
+static void write_numbers(FILE *file, int last) {
+  for (int i = 1; i <= last; i++) {
+    fprintf(file, "%d\n", i);
+  }
+}
+
+int main(void) {
+  FILE *first = tmpfile();
+  FILE *second = tmpfile();
+  if ((first == NULL) || (second == NULL)) {
+    return EXIT_FAILURE;
+  }
+  write_numbers(first, 3);
+  write_numbers(second, 3);
+  // Both were just written, so they go back to their start.
+  rewind(first);
+  rewind(second);
+  int failures = unit_test_streams("two runs write the same", first, second);
+  fclose(first);
+  fclose(second);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+[Passed] two runs write the same.
+```
+
+If the second run stopped at 2, the line would show where:
+
+```
+[Failed] two runs write the same: at index 4, the first stream has "3", and the second ends.
+```
+
+Two streams with nothing left to read are a failure too: a test that wrote nothing would pass otherwise.
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -317,6 +366,7 @@ With a comma in the place of the semicolon, the line shows where the first diffe
 | Is the sign of a zero right? | `unit_test_is_same_number()`, and report the answer |
 | Is a text the right one? | `unit_test_text()` |
 | Did a function write the right text to a file? | `unit_test_stream_holds()`, and report the answer |
+| Did two runs write the same file? | `unit_test_streams()` |
 | Anything else, such as a pointer | your own comparison, with `unit_test_report()` |
 
 ### Compiling
@@ -343,6 +393,7 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_open_nearly_full_disk()` | opens a disk that takes some bytes and is full then |
 | `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
 | `unit_test_text()` | compare two texts |
+| `unit_test_streams()` | compare two streams from where they stand |
 | `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
 

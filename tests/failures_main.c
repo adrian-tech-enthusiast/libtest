@@ -146,6 +146,47 @@ struct text_case {
 };
 
 /**
+ * What two streams hold.
+ */
+struct stream_case {
+
+  /**
+   * The name of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The bytes of the first stream.
+   *
+   * @var const char *first.
+   */
+  const char *first;
+
+  /**
+   * How many they are.
+   *
+   * @var size_t first_length.
+   */
+  size_t first_length;
+
+  /**
+   * The bytes of the second stream.
+   *
+   * @var const char *second.
+   */
+  const char *second;
+
+  /**
+   * How many they are.
+   *
+   * @var size_t second_length.
+   */
+  size_t second_length;
+};
+
+/**
  * The numbers for the three functions that compare one. None of them is infinite.
  */
 static const struct value_case value_cases[] = {
@@ -401,6 +442,74 @@ static void show_texts(void) {
 }
 
 /**
+ * Compare streams.
+ */
+static void show_streams(void) {
+  const struct stream_case cases[] = {
+    {"the same bytes", "id\n1\n", 5, "id\n1\n", 5},
+    {"the same single byte", "a", 1, "a", 1},
+    {"a zero byte and the byte 0xFF inside", "a\0\xFF" "b", 4, "a\0\xFF" "b", 4},
+    {"the first byte differs", "abc", 3, "xbc", 3},
+    {"the last byte differs", "abc", 3, "ab\n", 3},
+    {"a difference after a zero byte", "a\0b", 3, "a\0c", 3},
+    {"a zero byte against an end", "a\0", 2, "a", 1},
+    {"the byte 0xFF is not the end", "\xFF", 1, "", 0},
+    {"the first stream ends first", "ab", 2, "abc", 3},
+    {"the second stream ends first", "ab c", 4, "ab", 2},
+    {"both are empty", "", 0, "", 0},
+  };
+  printf("\nunit_test_streams()\n");
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    FILE *first = unit_test_open_text(cases[i].first, cases[i].first_length);
+    FILE *second = unit_test_open_text(cases[i].second, cases[i].second_length);
+    int result = unit_test_streams(cases[i].name, first, second);
+    show(result);
+    fclose(first);
+    fclose(second);
+  }
+}
+
+/**
+ * Compare streams that don't start at their first byte, that can't be read, or that
+ * are missing.
+ */
+static void show_refused_streams(void) {
+  FILE *first = unit_test_open_text("xxabc", 5);
+  FILE *second = unit_test_open_text("yabd", 4);
+  fgetc(first);
+  fgetc(first);
+  fgetc(second);
+  int result = unit_test_streams("from where they stand, up to c and d", first, second);
+  show(result);
+  result = unit_test_streams("both are at their end now", first, second);
+  show(result);
+
+  // A folder can be opened, and fails when it is read.
+  FILE *folder = fopen("/", "rb");
+  rewind(first);
+  result = unit_test_streams("the first is a folder", folder, first);
+  show(result);
+  rewind(first);
+  result = unit_test_streams("the second is a folder", first, folder);
+  show(result);
+  FILE *empty = unit_test_open_text("", 0);
+  result = unit_test_streams("a folder and an empty file", folder, empty);
+  show(result);
+  result = unit_test_streams("no first stream", NULL, first);
+  show(result);
+  result = unit_test_streams("no second stream", first, NULL);
+  show(result);
+  rewind(first);
+  rewind(second);
+  result = unit_test_streams(NULL, first, second);
+  show(result);
+  fclose(first);
+  fclose(second);
+  fclose(folder);
+  fclose(empty);
+}
+
+/**
  * Call every function that prints, also with what has to fail. The output is
  * compared with expected/failures.txt.
  *
@@ -414,5 +523,7 @@ int main(void) {
   show_identical();
   show_identical_floats();
   show_texts();
+  show_streams();
+  show_refused_streams();
   return EXIT_SUCCESS;
 }

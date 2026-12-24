@@ -247,3 +247,43 @@ unit_test_text()
   1
 [Failed] a check has no name.
   1
+
+unit_test_streams()
+[Passed] the same bytes.
+  0
+[Passed] the same single byte.
+  0
+[Passed] a zero byte and the byte 0xFF inside.
+  0
+[Failed] the first byte differs: at index 0, the first stream has "a", and the second has "x".
+  1
+[Failed] the last byte differs: at index 2, the first stream has "c", and the second has "<0a>".
+  1
+[Failed] a difference after a zero byte: at index 2, the first stream has "b", and the second has "c".
+  1
+[Failed] a zero byte against an end: at index 1, the first stream has "<00>", and the second ends.
+  1
+[Failed] the byte 0xFF is not the end: at index 0, the first stream has "<ff>", and the second ends.
+  1
+[Failed] the first stream ends first: at index 2, the first stream ends, and the second has "c".
+  1
+[Failed] the second stream ends first: at index 2, the first stream has " ", and the second ends.
+  1
+[Failed] both are empty: there is nothing to compare.
+  1
+[Failed] from where they stand, up to c and d: at index 2, the first stream has "c", and the second has "d".
+  1
+[Failed] both are at their end now: there is nothing to compare.
+  1
+[Failed] the first is a folder: at index 0, the first stream can't be read.
+  1
+[Failed] the second is a folder: at index 0, the second stream can't be read.
+  1
+[Failed] a folder and an empty file: at index 0, the first stream can't be read.
+  1
+[Failed] no first stream: the first stream is missing.
+  1
+[Failed] no second stream: the second stream is missing.
+  1
+[Failed] a check has no name.
+  1
