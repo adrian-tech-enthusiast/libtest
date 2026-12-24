@@ -289,3 +289,46 @@ unit_test_streams()
   1
 [Failed] a check has no name.
   1
+
+unit_test_run_groups()
+A good group runs.
+[Passed] the first good group: every check passed.
+A good group runs.
+[Passed] the second good group: every check passed.
+  0
+A good group runs.
+[Passed] the first good group: every check passed; blocks left: 0.
+A good group runs.
+[Passed] the second good group: every check passed; blocks left: 0.
+  0
+A good group runs.
+[Passed] the first good group: every check passed.
+  0
+A failing group runs.
+[Failed] it fails: a check failed; blocks left: 0.
+[Failed] it leaves two blocks: every check passed; blocks left: 2.
+A good group runs.
+[Passed] it is good: every check passed; blocks left: 0.
+[Failed] it fails and leaves one: a check failed; blocks left: 1.
+[Failed] it frees three: every check passed; blocks freed that it didn't take: 3.
+A good group runs.
+[Passed] it is good again: every check passed; blocks left: 0.
+  1
+[Passed] it leaves two blocks: every check passed.
+A good group runs.
+[Passed] it is good: every check passed.
+  0
+A good group runs.
+[Passed] it is good: every check passed.
+A failing group runs.
+[Failed] the last one fails: a check failed.
+  1
+[Failed] unit_test_run_groups(): there is no group to run.
+  1
+[Failed] unit_test_run_groups(): there is no group to run.
+  1
+[Failed] unit_test_run_groups(): a group has no name or no function.
+[Failed] unit_test_run_groups(): a group has no name or no function.
+A good group runs.
+[Passed] it is good: every check passed.
+  1

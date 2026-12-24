@@ -18,10 +18,11 @@ report each check. A comparison that can't show anything fails, so no check pass
 - **Nothing passes by accident:** "not a number" passes only where you expect it. A tolerance that is
   negative or infinite, a missing array and an array without numbers all fail.
 - **Streams to test with:** a file that holds a text, a pipe that can't go back, a pipe whose read fails after
-  its text, a disk that is full, and
-  one that fills up in the middle of a file.
+  its text, a disk that is full, and one that fills up in the middle of a file.
 - **The message of one call:** a test can read what a single call writes to the standard error.
 - **What is printed as an error** can be counted, to show that a whole program prints nothing.
+- **The groups of a test program:** one call runs them all, and names each one that fails or leaves a block of
+  memory behind.
 - **No dependencies:** plain C11 and its standard library. It allocates nothing, and needs no framework.
 
 ## Requirements
@@ -358,6 +359,67 @@ If the second run stopped at 2, the line would show where:
 
 Two streams with nothing left to read are a failure too: a test that wrote nothing would pass otherwise.
 
+### Example: run the groups of a test program
+
+`unit_test_run_groups()` runs one group of tests after the other, and prints a line for each. With a
+function that counts the blocks of memory in use, it also finds the group that leaves one behind:
+
+```c
+#include <stdlib.h>
+#include <test.h>
+
+// The program counts its own blocks here. A counter of liballocator does it for you.
+static size_t used_blocks = 0;
+
+static size_t count_blocks(const void *context) {
+  const size_t *block_count = context;
+  return *block_count;
+}
+
+static int run_sum_unit_tests(void) {
+  int failures = unit_test_value("2 + 2", 2 + 2, 4, 0);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+static int run_list_unit_tests(void) {
+  used_blocks++;  // It takes a block, and forgets to free it.
+  int failures = unit_test_report("list_create()", used_blocks == 1, "a new list");
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+int main(void) {
+  const struct unit_test_group groups[] = {
+    {"the sums", run_sum_unit_tests},
+    {"the lists", run_list_unit_tests}
+  };
+  int status = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
+  // A real test program returns this status. Here, it has to be a failure.
+  return (status == EXIT_FAILURE) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+[Passed] 2 + 2.
+[Passed] the sums: every check passed; blocks left: 0.
+[Passed] list_create(): a new list.
+[Failed] the lists: every check passed; blocks left: 1.
+```
+
+- **All groups run,** also after one that fails. The blocks that it leaves don't count for the others.
+- **With [liballocator](https://github.com/adrian-tech-enthusiast/liballocator),** the function asks its
+  counter, and `&counter` stands in the place of `&used_blocks`:
+
+  ```c
+  static size_t count_blocks(const void *context) {
+    const struct allocator_counter *counter = context;
+    return allocator_counter_blocks(counter);
+  }
+  ```
+
+- **Without a count,** give `NULL` twice. Then only the checks decide.
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -398,6 +460,7 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
 | `unit_test_text()` | compare two texts |
 | `unit_test_streams()` | compare two streams from where they stand |
+| `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails or leaves a block |
 | `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
 
