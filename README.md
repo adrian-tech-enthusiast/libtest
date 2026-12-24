@@ -17,14 +17,16 @@ report each check. A comparison that can't show anything fails, so no check pass
 - **The same bits:** for code that has to give the same result in every run.
 - **Nothing passes by accident:** "not a number" passes only where you expect it. A tolerance that is
   negative or infinite, a missing array and an array without numbers all fail.
-- **Streams to test with:** a file that holds a text, a pipe that can't go back, and a disk that is full.
+- **Streams to test with:** a file that holds a text, a pipe that can't go back, a disk that is full, and
+  one that fills up in the middle of a file.
 - **What is printed as an error** can be counted, to show that a function prints nothing.
 - **No dependencies:** plain C11 and its standard library. It allocates nothing, and needs no framework.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Two functions need more than C11:
-`unit_test_open_pipe()` needs POSIX, and `unit_test_open_full_disk()` needs Linux.
+You need a C compiler, such as `gcc` or `clang`. Three functions need more than C11:
+`unit_test_open_pipe()` needs POSIX, `unit_test_open_full_disk()` needs Linux, and
+`unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 
 ## Installation
 
@@ -165,6 +167,62 @@ It prints:
 [Passed] write_total(): a full disk is noticed.
 ```
 
+### Example: a disk that fills up in the middle of a table
+
+A function that writes a header and then rows can fail at each of them, and has to look at every result.
+`unit_test_open_nearly_full_disk()` gives a disk that takes some bytes and then fails. This test tries it
+with every number of bytes that is too small for the table:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <test.h>
+
+// The function to test: a header, and one row for each price.
+static int write_prices(FILE *output, const double *prices, size_t count) {
+  if (fputs("price\n", output) == EOF) {
+    return 1;
+  }
+  for (size_t i = 0; i < count; i++) {
+    if (fprintf(output, "%.2f\n", prices[i]) < 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+int main(void) {
+  const double prices[] = {1.25, 2.5};
+  // The header has 6 bytes, and each of the two rows 5.
+  size_t table_size = 16;
+  size_t noticed_count = 0;
+  for (size_t room = 0; room < table_size; room++) {
+    char buffer[64];
+    FILE *disk = unit_test_open_nearly_full_disk(buffer, sizeof(buffer), room);
+    if (disk == NULL) {
+      printf("The disk for the test can't be made.\n");
+      return EXIT_FAILURE;
+    }
+    int status = write_prices(disk, prices, 2);
+    noticed_count += (status == 1);
+    fclose(disk);
+  }
+  int failures = unit_test_report("write_prices()", (noticed_count == table_size), "a disk that is full at any byte");
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+[Passed] write_prices(): a disk that is full at any byte.
+```
+
+- **With room for 6 bytes, the header fits,** and the first row fails. When the function doesn't look at
+  the result of a row, the test fails.
+- **The buffer has to be larger than the room.** Nothing reaches the disk, so `fflush()` and `fclose()`
+  fail too, also with room for the whole table.
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -198,6 +256,7 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_identical()`, `unit_test_identicalf()` | compare the bits of two arrays of `double` or `float` |
 | `unit_test_is_same_number()`, `unit_test_is_same_numberf()`, `unit_test_is_same_numberl()` | tell whether two numbers have the same value and the same sign, and print nothing |
 | `unit_test_open_text()`, `unit_test_open_pipe()`, `unit_test_open_full_disk()` | open a file with a text, a pipe with a text, and a disk that is full |
+| `unit_test_open_nearly_full_disk()` | opens a disk that takes some bytes and is full then |
 | `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
 | `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
 

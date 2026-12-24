@@ -43,3 +43,26 @@ FILE *unit_test_open_full_disk(void) {
   // every byte. "r+b" never makes one.
   return fopen(FULL_DISK_PATH, "r+b");
 }
+
+/** {@inheritdoc} */
+FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t room) {
+  // With nothing in the buffer yet, glibc sends a write around it that is as large
+  // as the buffer, or any write when the buffer is small. So one byte at least has
+  // to be in it.
+  if ((buffer == NULL) || (room >= buffer_size)) {
+    return NULL;
+  }
+  FILE *stream = unit_test_open_full_disk();
+  if (stream == NULL) {
+    return NULL;
+  }
+  if (setvbuf(stream, buffer, _IOFBF, buffer_size) != 0) {
+    fclose(stream);
+    return NULL;
+  }
+  // One by one: a first write of several bytes could go around the buffer, too.
+  for (size_t i = room; i < buffer_size; i++) {
+    fputc('x', stream);
+  }
+  return stream;
+}

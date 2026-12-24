@@ -100,6 +100,23 @@ FILE *__real_fdopen(int descriptor, const char *mode);
 FILE *__real_fopen(const char *path, const char *mode);
 
 /**
+ * The system's setvbuf(), under the name that the linker gives it.
+ *
+ * @param FILE *stream
+ *   The stream.
+ * @param char *buffer
+ *   The memory for its buffer.
+ * @param int mode
+ *   When the buffer is written.
+ * @param size_t size
+ *   The size of the buffer.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __real_setvbuf(FILE *stream, char *buffer, int mode, size_t size);
+
+/**
  * The function that fails.
  */
 static enum system_call failing_call = SYSTEM_CALL_NONE;
@@ -163,4 +180,12 @@ FILE *__wrap_fopen(const char *path, const char *mode) {
     return __real_fopen(SYSTEM_WRAPPER_MISSING_PATH, mode);
   }
   return __real_fopen(path, mode);
+}
+
+/** {@inheritdoc} */
+int __wrap_setvbuf(FILE *stream, char *buffer, int mode, size_t size) {
+  if (failing_call == SYSTEM_CALL_SETVBUF) {
+    return -1;
+  }
+  return __real_setvbuf(stream, buffer, mode, size);
 }

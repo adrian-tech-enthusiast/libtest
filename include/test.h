@@ -13,8 +13,9 @@
  *
  * The library allocates nothing and keeps nothing between two calls.
  *
- * It is plain C11, but for two functions: unit_test_open_pipe() needs POSIX, and
- * unit_test_open_full_disk() needs Linux.
+ * It is plain C11, but for three functions: unit_test_open_pipe() needs POSIX,
+ * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk()
+ * needs Linux with glibc.
  */
 #ifndef TEST_H
 #define TEST_H
@@ -244,6 +245,32 @@ FILE *unit_test_open_pipe(const char *text, size_t length);
  *   makes one.
  */
 FILE *unit_test_open_full_disk(void);
+
+/**
+ * Open a stream to a disk that fills up in the middle of a file, to test a function
+ * that writes several parts, such as a header and then rows. It needs the file
+ * /dev/full of Linux, and the buffer of glibc.
+ *
+ * - **The stream takes as many bytes as it has room for,** in one write or in many,
+ *   and the first write that needs more fails.
+ * - **Nothing reaches the disk.** So fflush() and fclose() fail too, also when there
+ *   was room for everything.
+ * - **After a failure, the buffer is empty,** and the stream takes buffer_size bytes
+ *   again, which are lost. So a function that forgets to look at one result can get
+ *   good ones after it. ferror() still tells the failure.
+ *
+ * @param char *buffer
+ *   The memory for the buffer. The stream uses it until it is closed.
+ * @param size_t buffer_size
+ *   Its size, which has to be larger than room.
+ * @param size_t room
+ *   How many bytes the stream takes. With 0, the first byte fails.
+ *
+ * @return FILE*
+ *   The stream, which the caller closes; NULL when the buffer is NULL or not larger
+ *   than room, or there is no such file. It never makes one.
+ */
+FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t room);
 
 /**
  * Tell whether a stream holds a text and nothing else, without printing anything.
