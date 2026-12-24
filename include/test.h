@@ -1,7 +1,7 @@
 /**
  * @file test.h
- * @brief Report the checks of a test, compare numbers, arrays and texts, and give a
- *   test the streams it needs.
+ * @brief Report the checks of a test, compare numbers, arrays and texts, give a test
+ *   the streams it needs, and run the groups of a test program.
  *
  * Each function that checks something prints one line that starts with [Passed]
  * or [Failed]. It returns 0 when the check passed and 1 when it failed, so a test
@@ -439,5 +439,72 @@ int unit_test_keep_errors(const char *path);
  *   refuses it: in that case the errors are still kept.
  */
 long unit_test_take_errors(const char *path, char *text, size_t size);
+
+/**
+ * A function that runs one group of tests, such as run_parser_unit_tests().
+ *
+ * @return int
+ *   EXIT_SUCCESS when every check passed; any other number when one failed.
+ */
+typedef int (*unit_test_group_function)(void);
+
+/**
+ * A function that says how many blocks of memory are in use.
+ *
+ * @param const void *context
+ *   What unit_test_run_groups() got for it, such as a counter.
+ *
+ * @return size_t
+ *   The number of blocks.
+ */
+typedef size_t (*unit_test_block_counter)(const void *context);
+
+/**
+ * A group of tests.
+ */
+struct unit_test_group {
+
+  /**
+   * What the group tests, without a full stop.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The function that runs it.
+   *
+   * @var unit_test_group_function run.
+   */
+  unit_test_group_function run;
+};
+
+/**
+ * Run the groups of a test program one after the other, and print a line for each
+ * after its own checks.
+ *
+ * A group fails when a check of it failed, or when it leaves another number of blocks
+ * in use than there were before it. The line says how many:
+ *
+ *   [Failed] the parser: every check passed; blocks left: 2.
+ *
+ * The other groups run too, so that one run shows every group that has a mistake. The
+ * blocks that one leaves don't count for those after it.
+ *
+ * @param const struct unit_test_group *groups
+ *   The groups, in the order in which they run.
+ * @param size_t group_count
+ *   How many there are.
+ * @param unit_test_block_counter count_blocks
+ *   The function that counts the blocks in use, such as one that asks a counter of
+ *   liballocator. NULL when only the checks count.
+ * @param const void *context
+ *   What that function gets; may be NULL.
+ *
+ * @return int
+ *   EXIT_SUCCESS when every group passed. EXIT_FAILURE when one failed, has no name or
+ *   no function, or when there is no group. main() can return it.
+ */
+int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter count_blocks, const void *context);
 
 #endif // TEST_H

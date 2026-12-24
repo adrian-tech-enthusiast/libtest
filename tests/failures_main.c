@@ -516,6 +516,134 @@ static void show_refused_streams(void) {
 }
 
 /**
+ * The blocks that the groups of show_groups() say are in use.
+ */
+static size_t used_blocks = 5;
+
+/**
+ * A group whose checks pass, and that gives every block back.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+static int run_good_group(void) {
+  printf("A good group runs.\n");
+  return EXIT_SUCCESS;
+}
+
+/**
+ * A group with a check that fails. It returns another number than EXIT_FAILURE.
+ *
+ * @return int
+ *   -1.
+ */
+static int run_failing_group(void) {
+  printf("A failing group runs.\n");
+  return -1;
+}
+
+/**
+ * A group that leaves two blocks.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+static int run_leaking_group(void) {
+  used_blocks += 2;
+  return EXIT_SUCCESS;
+}
+
+/**
+ * A group with a check that fails, and that leaves a block.
+ *
+ * @return int
+ *   EXIT_FAILURE.
+ */
+static int run_failing_and_leaking_group(void) {
+  used_blocks++;
+  return EXIT_FAILURE;
+}
+
+/**
+ * A group that frees three blocks of somebody else.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+static int run_freeing_group(void) {
+  used_blocks -= 3;
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Give the number that the caller keeps.
+ *
+ * @param const void *context
+ *   The number, a size_t.
+ *
+ * @return size_t
+ *   The number.
+ */
+static size_t count_blocks(const void *context) {
+  const size_t *block_count = context;
+  return *block_count;
+}
+
+/**
+ * Run groups that pass and groups that fail, with and without a count of the blocks.
+ */
+static void show_groups(void) {
+  printf("\nunit_test_run_groups()\n");
+  const struct unit_test_group good_groups[] = {
+    {"the first good group", run_good_group},
+    {"the second good group", run_good_group}
+  };
+  int result = unit_test_run_groups(good_groups, 2, NULL, NULL);
+  show(result);
+  result = unit_test_run_groups(good_groups, 2, count_blocks, &used_blocks);
+  show(result);
+  result = unit_test_run_groups(good_groups, 1, NULL, NULL);
+  show(result);
+
+  // Each one behind a bad group still runs, and has only its own mistakes.
+  const struct unit_test_group bad_groups[] = {
+    {"it fails", run_failing_group},
+    {"it leaves two blocks", run_leaking_group},
+    {"it is good", run_good_group},
+    {"it fails and leaves one", run_failing_and_leaking_group},
+    {"it frees three", run_freeing_group},
+    {"it is good again", run_good_group}
+  };
+  result = unit_test_run_groups(bad_groups, 6, count_blocks, &used_blocks);
+  show(result);
+  result = unit_test_run_groups(&bad_groups[1], 2, NULL, NULL);
+  show(result);
+  const struct unit_test_group last_groups[] = {
+    {"it is good", run_good_group},
+    {"the last one fails", run_failing_group}
+  };
+  result = unit_test_run_groups(last_groups, 2, NULL, NULL);
+  show(result);
+}
+
+/**
+ * Run groups that are missing, or miss a part.
+ */
+static void show_refused_groups(void) {
+  const struct unit_test_group groups[] = {
+    {NULL, run_good_group},
+    {"it has no function", NULL},
+    {"it is good", run_good_group}
+  };
+  int result = unit_test_run_groups(NULL, 1, NULL, NULL);
+  show(result);
+  result = unit_test_run_groups(groups, 0, NULL, NULL);
+  show(result);
+  result = unit_test_run_groups(groups, 3, NULL, NULL);
+  show(result);
+}
+
+/**
  * Call every function that prints, also with what has to fail. The output is
  * compared with expected/failures.txt.
  *
@@ -531,5 +659,7 @@ int main(void) {
   show_texts();
   show_streams();
   show_refused_streams();
+  show_groups();
+  show_refused_groups();
   return EXIT_SUCCESS;
 }
