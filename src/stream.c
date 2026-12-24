@@ -112,6 +112,12 @@ int unit_test_streams(const char *name, FILE *first, FILE *second) {
     printf("[Failed] %s: the %s stream is missing.\n", name, (first == NULL) ? "first" : "second");
     return 1;
   }
+
+  // It would give its bytes in turns, and "aabb" would pass.
+  if (first == second) {
+    printf("[Failed] %s: both are the same stream, so there is nothing to compare.\n", name);
+    return 1;
+  }
   size_t index = 0;
   int first_character = fgetc(first);
   int second_character = fgetc(second);

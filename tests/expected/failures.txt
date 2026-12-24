@@ -285,5 +285,7 @@ unit_test_streams()
   1
 [Failed] no second stream: the second stream is missing.
   1
+[Failed] the same stream twice: both are the same stream, so there is nothing to compare.
+  1
 [Failed] a check has no name.
   1

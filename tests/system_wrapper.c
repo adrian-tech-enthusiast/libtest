@@ -3,6 +3,8 @@
  */
 #define _POSIX_C_SOURCE 200809L
 
+#include <fcntl.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <unistd.h>
 #include "system_wrapper.h"
@@ -152,13 +154,38 @@ int __real_dup(int descriptor);
 int __real_dup2(int descriptor, int second_descriptor);
 
 /**
+ * The system's fcntl(), under the name that the linker gives it.
+ *
+ * @param int descriptor
+ *   The open file.
+ * @param int command
+ *   F_SETFL or F_GETFD.
+ * @param ...
+ *   The flags as one int, for F_SETFL.
+ *
+ * @return int
+ *   What the command gives; -1 when it fails.
+ */
+int __real_fcntl(int descriptor, int command, ...);
+
+/**
  * The function that fails.
  */
 static enum system_call failing_call = SYSTEM_CALL_NONE;
 
+/**
+ * What the next fopen() gives; NULL when it opens its path.
+ */
+static FILE *given_stream = NULL;
+
 /** {@inheritdoc} */
 void system_wrapper_fail(enum system_call call) {
   failing_call = call;
+}
+
+/** {@inheritdoc} */
+void system_wrapper_give(FILE *stream) {
+  given_stream = stream;
 }
 
 /** {@inheritdoc} */
@@ -211,6 +238,11 @@ FILE *__wrap_fdopen(int descriptor, const char *mode) {
 
 /** {@inheritdoc} */
 FILE *__wrap_fopen(const char *path, const char *mode) {
+  if (given_stream != NULL) {
+    FILE *stream = given_stream;
+    given_stream = NULL;
+    return stream;
+  }
   if (failing_call == SYSTEM_CALL_FOPEN) {
     return __real_fopen(SYSTEM_WRAPPER_MISSING_PATH, mode);
   }
@@ -247,4 +279,19 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
     return -1;
   }
   return __real_dup2(descriptor, second_descriptor);
+}
+
+/** {@inheritdoc} */
+int __wrap_fcntl(int descriptor, int command, ...) {
+  if (command != F_SETFL) {
+    return __real_fcntl(descriptor, command);
+  }
+  if (failing_call == SYSTEM_CALL_FCNTL) {
+    return -1;
+  }
+  va_list arguments;
+  va_start(arguments, command);
+  int flags = va_arg(arguments, int);
+  va_end(arguments);
+  return __real_fcntl(descriptor, command, flags);
 }

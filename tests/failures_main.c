@@ -499,6 +499,11 @@ static void show_refused_streams(void) {
   show(result);
   result = unit_test_streams("no second stream", first, NULL);
   show(result);
+
+  // Read in turns, its bytes would be two times "ab".
+  FILE *twice = unit_test_open_text("aabb", 4);
+  result = unit_test_streams("the same stream twice", twice, twice);
+  show(result);
   rewind(first);
   rewind(second);
   result = unit_test_streams(NULL, first, second);
@@ -507,6 +512,7 @@ static void show_refused_streams(void) {
   fclose(second);
   fclose(folder);
   fclose(empty);
+  fclose(twice);
 }
 
 /**
