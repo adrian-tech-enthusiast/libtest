@@ -18,6 +18,12 @@
 #define LONG_LENGTH (PIPE_BUF + 1)
 
 /**
+ * The largest buffer of a nearly full disk that is tried. glibc changes its way at
+ * 128 bytes.
+ */
+#define LARGEST_BUFFER 200
+
+/**
  * What a stream holds, what is expected, and whether that is the same.
  */
 struct holds_case {
@@ -259,9 +265,110 @@ static int check_full_disk(void) {
 static int check_missing_full_disk(void) {
   system_wrapper_fail(SYSTEM_CALL_FOPEN);
   const FILE *stream = unit_test_open_full_disk();
+  char buffer[8];
+  const FILE *nearly_full = unit_test_open_nearly_full_disk(buffer, 8, 3);
   system_wrapper_fail(SYSTEM_CALL_NONE);
   int status = remove(SYSTEM_WRAPPER_MISSING_PATH);
-  return unit_test_report("unit_test_open_full_disk()", (stream == NULL) && (status != 0), "no device gives NULL, and no file is made");
+  int failures = unit_test_report("unit_test_open_full_disk()", (stream == NULL) && (status != 0), "no device gives NULL, and no file is made");
+  failures += unit_test_report("unit_test_open_nearly_full_disk()", (nearly_full == NULL), "no device gives NULL");
+  return failures;
+}
+
+/**
+ * Write one line break after the other, until one fails. A line break also shows
+ * that the stream doesn't write its buffer at the end of a line.
+ *
+ * @param FILE *stream
+ *   The stream.
+ *
+ * @return size_t
+ *   How many bytes it took.
+ */
+static size_t write_until_failure(FILE *stream) {
+  size_t count = 0;
+  int written = fputc('\n', stream);
+  while (written != EOF) {
+    count++;
+    written = fputc('\n', stream);
+  }
+  return count;
+}
+
+/**
+ * Try one nearly full disk with single bytes, with one write that has room, and
+ * with one that is a byte too long.
+ *
+ * @param size_t buffer_size
+ *   The size of its buffer, at most LARGEST_BUFFER.
+ * @param size_t room
+ *   How many bytes it has to take.
+ *
+ * @return size_t
+ *   How many of the results are wrong.
+ */
+static size_t count_wrong_results(size_t buffer_size, size_t room) {
+  char buffer[LARGEST_BUFFER];
+  char text[LARGEST_BUFFER];
+  memset(text, '\n', sizeof(text));
+
+  // Single bytes: after the failure, the whole buffer is there for the next ones.
+  FILE *stream = unit_test_open_nearly_full_disk(buffer, buffer_size, room);
+  size_t taken_count = write_until_failure(stream);
+  size_t wrong_count = taken_count != room;
+  taken_count = write_until_failure(stream);
+  wrong_count += taken_count != buffer_size;
+  wrong_count += ferror(stream) == 0;
+  fclose(stream);
+
+  // As much as there is room for: only the close fails.
+  stream = unit_test_open_nearly_full_disk(buffer, buffer_size, room);
+  taken_count = fwrite(text, 1, room, stream);
+  wrong_count += taken_count != room;
+  wrong_count += ferror(stream) != 0;
+  int close_status = fclose(stream);
+  wrong_count += close_status != EOF;
+
+  stream = unit_test_open_nearly_full_disk(buffer, buffer_size, room);
+  taken_count = fwrite(text, 1, room + 1, stream);
+  wrong_count += taken_count > room;
+  fclose(stream);
+  return wrong_count;
+}
+
+/**
+ * Check a nearly full disk: every size of its buffer with every room that is
+ * smaller, and what it refuses.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_nearly_full_disk(void) {
+  size_t wrong_count = 0;
+  for (size_t buffer_size = 1; buffer_size <= LARGEST_BUFFER; buffer_size++) {
+    for (size_t room = 0; room < buffer_size; room++) {
+      wrong_count += count_wrong_results(buffer_size, room);
+    }
+  }
+  const char *subject = "unit_test_open_nearly_full_disk()";
+  int failures = unit_test_report(subject, (wrong_count == 0), "each room is exact, with buffers from 1 to 200 bytes");
+
+  char buffer[8];
+  const FILE *stream = unit_test_open_nearly_full_disk(NULL, 8, 3);
+  failures += unit_test_report(subject, (stream == NULL), "no buffer");
+  stream = unit_test_open_nearly_full_disk(buffer, 8, 8);
+  failures += unit_test_report(subject, (stream == NULL), "as much room as the buffer has");
+  stream = unit_test_open_nearly_full_disk(buffer, 8, 9);
+  failures += unit_test_report(subject, (stream == NULL), "more room than the buffer has");
+  stream = unit_test_open_nearly_full_disk(buffer, 0, 0);
+  failures += unit_test_report(subject, (stream == NULL), "a buffer of 0 bytes");
+
+  int descriptor = find_next_descriptor();
+  system_wrapper_fail(SYSTEM_CALL_SETVBUF);
+  stream = unit_test_open_nearly_full_disk(buffer, 8, 3);
+  system_wrapper_fail(SYSTEM_CALL_NONE);
+  int next_descriptor = find_next_descriptor();
+  failures += unit_test_report(subject, (stream == NULL) && (next_descriptor == descriptor), "the buffer can't be set: NULL, and nothing stays open");
+  return failures;
 }
 
 /**
@@ -293,6 +400,7 @@ int run_stream_unit_tests(void) {
   failures += check_pipe();
   failures += check_failures();
   failures += check_full_disk();
+  failures += check_nearly_full_disk();
   failures += check_missing_full_disk();
   failures += check_unreadable_streams();
   if (failures > 0) {

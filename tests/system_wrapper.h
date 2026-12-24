@@ -52,7 +52,12 @@ enum system_call {
   /**
    * fopen() opens SYSTEM_WRAPPER_MISSING_PATH in the place of its path.
    */
-  SYSTEM_CALL_FOPEN
+  SYSTEM_CALL_FOPEN,
+
+  /**
+   * setvbuf() fails.
+   */
+  SYSTEM_CALL_SETVBUF
 };
 
 /**
@@ -154,5 +159,22 @@ FILE *__wrap_fdopen(int descriptor, const char *mode);
  *   The stream; NULL when it can't be opened.
  */
 FILE *__wrap_fopen(const char *path, const char *mode);
+
+/**
+ * Take the place of setvbuf(). The linker sends each call of it here.
+ *
+ * @param FILE *stream
+ *   The stream.
+ * @param char *buffer
+ *   The memory for its buffer.
+ * @param int mode
+ *   When the buffer is written.
+ * @param size_t size
+ *   The size of the buffer.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __wrap_setvbuf(FILE *stream, char *buffer, int mode, size_t size);
 
 #endif // SYSTEM_WRAPPER_H
