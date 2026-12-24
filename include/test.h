@@ -1,7 +1,7 @@
 /**
  * @file test.h
- * @brief Report the checks of a test, compare numbers and arrays, and give a test
- *   the streams it needs.
+ * @brief Report the checks of a test, compare numbers, arrays and texts, and give a
+ *   test the streams it needs.
  *
  * Each function that checks something prints one line that starts with [Passed]
  * or [Failed]. It returns 0 when the check passed and 1 when it failed, so a test
@@ -9,7 +9,8 @@
  *
  * Nothing passes by accident. A check fails, and its line says why, when a pointer
  * is NULL, when there is nothing to compare, or when a tolerance is negative,
- * infinite or not a number.
+ * infinite or not a number. Only unit_test_text() takes a NULL as something to
+ * compare.
  *
  * The library allocates nothing. It keeps nothing between two calls either, but for
  * unit_test_keep_errors(), which keeps the way back to the standard error.
@@ -202,6 +203,31 @@ int unit_test_is_same_numberf(float first, float second);
 int unit_test_is_same_numberl(long double first, long double second);
 
 /**
+ * Compare a text with the one that is expected.
+ *
+ * The line of a failure shows both, and the index of the first byte that differs:
+ *
+ *   [Failed] the header: at index 3, it is "id,name<0a>", and "id;name<0a>" is expected.
+ *
+ * - **A byte that isn't printable ASCII** stands there as <0a>, with its two
+ *   hexadecimal digits. So the line of a failure is always one line.
+ * - **When one of the two is longer than 60 bytes,** both start 20 bytes before the
+ *   difference and show 60 at most, with three dots where something is left out.
+ * - **NULL stands without quotes,** so it can't be taken for the text "NULL".
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param const char *actual
+ *   The text to check, or NULL.
+ * @param const char *expected
+ *   What it has to be. With NULL, the check passes when there is no text.
+ *
+ * @return int
+ *   0 when both are the same text, or both are NULL; otherwise 1.
+ */
+int unit_test_text(const char *name, const char *actual, const char *expected);
+
+/**
  * Open a temporary file that holds a text, to test a function that reads.
  *
  * It can be read, written and wound back, and it is gone when it is closed.
@@ -338,8 +364,10 @@ long unit_test_count_captured(const char *path);
  *   overwritten here and removed by unit_test_take_errors().
  *
  * @return int
- *   0 on success. 1 when the path is NULL, the file can't be made, the standard error
- *   is closed, or errors are kept already. Nothing has changed then.
+ *   0 on success. 1 when the path is NULL, errors are kept already, the standard error
+ *   is closed, what waits in its buffer can't be written, the file can't be made, or
+ *   the system refuses to put it in the place of the standard error. The standard
+ *   error stays as it is then; the file can have been made.
  */
 int unit_test_keep_errors(const char *path);
 
