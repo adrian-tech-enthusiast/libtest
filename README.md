@@ -273,6 +273,39 @@ It prints:
 - **The result is the number of bytes.** When it is as large as the room or larger, the text is cut.
 - **When the program crashes in between,** the file stays, with everything that was written to it.
 
+### Example: compare a text
+
+`unit_test_text()` compares the text that you got with the one that you expect, and shows both when they differ:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <test.h>
+
+int main(void) {
+  char header[50];
+  snprintf(header, sizeof(header), "%s;%s\n", "id", "price");
+  int failures = unit_test_text("the header has both columns", header, "id;price\n");
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+[Passed] the header has both columns.
+```
+
+With a comma in the place of the semicolon, the line shows where the first difference is:
+
+```
+[Failed] the header has both columns: at index 2, it is "id,price<0a>", and "id;price<0a>" is expected.
+```
+
+- **A byte that isn't printable ASCII** is shown as its two hexadecimal digits: `<0a>` is a line feed.
+- **When one text is longer than 60 bytes,** both start 20 bytes before the difference and show 60 at most.
+- **NULL is a text of its own here:** the check passes when both are NULL, and the line shows it without quotes.
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -282,7 +315,8 @@ It prints:
 | Are all numbers of an array right? | `unit_test_array()` |
 | Do two runs give the same result, to the last bit? | `unit_test_identical()` |
 | Is the sign of a zero right? | `unit_test_is_same_number()`, and report the answer |
-| Did a function write the right text? | `unit_test_stream_holds()`, and report the answer |
+| Is a text the right one? | `unit_test_text()` |
+| Did a function write the right text to a file? | `unit_test_stream_holds()`, and report the answer |
 | Anything else, such as a pointer | your own comparison, with `unit_test_report()` |
 
 ### Compiling
@@ -308,6 +342,7 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_open_text()`, `unit_test_open_pipe()`, `unit_test_open_full_disk()` | open a file with a text, a pipe with a text, and a disk that is full |
 | `unit_test_open_nearly_full_disk()` | opens a disk that takes some bytes and is full then |
 | `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
+| `unit_test_text()` | compare two texts |
 | `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
 

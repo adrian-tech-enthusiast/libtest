@@ -119,6 +119,33 @@ struct float_array_case {
 };
 
 /**
+ * Two texts.
+ */
+struct text_case {
+
+  /**
+   * The name of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The text to check, or NULL.
+   *
+   * @var const char *actual.
+   */
+  const char *actual;
+
+  /**
+   * What it has to be, or NULL.
+   *
+   * @var const char *expected.
+   */
+  const char *expected;
+};
+
+/**
  * The numbers for the three functions that compare one. None of them is infinite.
  */
 static const struct value_case value_cases[] = {
@@ -334,6 +361,46 @@ static void show_identical_floats(void) {
 }
 
 /**
+ * Compare texts.
+ */
+static void show_texts(void) {
+  // Each group of ten has its own first letter: index 25 is the 5 of c.
+  const char *exact = "a123456789b123456789c123456789d123456789e123456789f123456789";
+  const char *one_more = "a123456789b123456789c123456789d123456789e123456789f123456789g";
+  const char *early = "a123456789b123456789!123456789d123456789e123456789f123456789g123456789";
+  const char *late = "a123456789b123456789c!23456789d123456789e123456789f123456789g123456789";
+  const char *whole = "a123456789b123456789c123456789d123456789e123456789f123456789g123456789";
+  const char *longer = "a123456789b123456789c123456789d123456789e123456789f123456789g123456789h123456789i123456789";
+  const struct text_case cases[] = {
+    {"the same text", "id,name", "id,name"},
+    {"two empty texts", "", ""},
+    {"no text, as expected", NULL, NULL},
+    {"the first byte differs", "Id", "id"},
+    {"the last byte differs", "id,name", "id,namf"},
+    {"the text is longer", "id,name", "id"},
+    {"the text is shorter", "id", "id,name"},
+    {"an empty text", "", "id"},
+    {"nothing was expected", "id", ""},
+    {"no text", NULL, "NULL"},
+    {"a text where none was expected", "NULL", NULL},
+    {"bytes that can't be printed", "a\r\n\t\x1F\x7F\xC3\xBC ~", "a\n"},
+    {"a line of 60 bytes is whole", exact, "a123456789b123456789c123456789d123456789e123456789f12345678"},
+    {"one byte more is cut", one_more, "a"},
+    {"a difference at index 20: both from their start", whole, early},
+    {"a difference at index 21: both from index 1", whole, late},
+    {"a long text that ends too early", whole, longer},
+    {"a long text was expected", "a123456789b123456789c123456789", whole},
+    {"a long text where a short one was expected", whole, "a123456789b123456789c123456789"},
+    {NULL, "id", "id"},
+  };
+  printf("\nunit_test_text()\n");
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    int result = unit_test_text(cases[i].name, cases[i].actual, cases[i].expected);
+    show(result);
+  }
+}
+
+/**
  * Call every function that prints, also with what has to fail. The output is
  * compared with expected/failures.txt.
  *
@@ -346,5 +413,6 @@ int main(void) {
   show_arrays();
   show_identical();
   show_identical_floats();
+  show_texts();
   return EXIT_SUCCESS;
 }

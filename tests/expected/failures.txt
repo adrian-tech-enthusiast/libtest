@@ -205,3 +205,45 @@ unit_test_identicalf()
   1
 [Failed] a check has no name.
   1
+
+unit_test_text()
+[Passed] the same text.
+  0
+[Passed] two empty texts.
+  0
+[Passed] no text, as expected.
+  0
+[Failed] the first byte differs: at index 0, it is "Id", and "id" is expected.
+  1
+[Failed] the last byte differs: at index 6, it is "id,name", and "id,namf" is expected.
+  1
+[Failed] the text is longer: at index 2, it is "id,name", and "id" is expected.
+  1
+[Failed] the text is shorter: at index 2, it is "id", and "id,name" is expected.
+  1
+[Failed] an empty text: at index 0, it is "", and "id" is expected.
+  1
+[Failed] nothing was expected: at index 0, it is "id", and "" is expected.
+  1
+[Failed] no text: it is NULL, and "NULL" is expected.
+  1
+[Failed] a text where none was expected: it is "NULL", and NULL is expected.
+  1
+[Failed] bytes that can't be printed: at index 1, it is "a<0d><0a><09><1f><7f><c3><bc> ~", and "a<0a>" is expected.
+  1
+[Failed] a line of 60 bytes is whole: at index 59, it is "a123456789b123456789c123456789d123456789e123456789f123456789", and "a123456789b123456789c123456789d123456789e123456789f12345678" is expected.
+  1
+[Failed] one byte more is cut: at index 1, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a" is expected.
+  1
+[Failed] a difference at index 20: both from their start: at index 20, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a123456789b123456789!123456789d123456789e123456789f123456789"... is expected.
+  1
+[Failed] a difference at index 21: both from index 1: at index 21, it is ..."123456789b123456789c123456789d123456789e123456789f123456789g"..., and ..."123456789b123456789c!23456789d123456789e123456789f123456789g"... is expected.
+  1
+[Failed] a long text that ends too early: at index 70, it is ..."f123456789g123456789", and ..."f123456789g123456789h123456789i123456789" is expected.
+  1
+[Failed] a long text was expected: at index 30, it is ..."b123456789c123456789", and ..."b123456789c123456789d123456789e123456789f123456789g123456789" is expected.
+  1
+[Failed] a long text where a short one was expected: at index 30, it is ..."b123456789c123456789d123456789e123456789f123456789g123456789", and ..."b123456789c123456789" is expected.
+  1
+[Failed] a check has no name.
+  1

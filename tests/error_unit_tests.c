@@ -368,7 +368,8 @@ static int check_refused_ends(void) {
   unit_test_keep_errors(files.kept_path);
   long length = unit_test_take_errors(NULL, text, sizeof(text));
   int failures = unit_test_report(TAKE, (length == -1) && (text[0] == '\0'), "no path");
-  unit_test_keep_errors(files.kept_path);
+  int status = unit_test_keep_errors(files.kept_path);
+  failures += unit_test_report(TAKE, (status == 0), "without a path, the standard error comes back too");
   length = unit_test_take_errors(files.kept_path, NULL, sizeof(text));
   int is_there = file_exists(files.kept_path);
   failures += unit_test_report(TAKE, (length == -1) && (is_there == 0), "no text, and the file is removed");
