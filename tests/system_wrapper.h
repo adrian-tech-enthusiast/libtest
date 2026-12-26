@@ -131,6 +131,17 @@ void system_wrapper_open_max(long value);
 void system_wrapper_restore_open_max(void);
 
 /**
+ * Let a file seem to come and go: of the next questions about this file number, fcntl()
+ * says to the first that a file is open, to the second that none is, and so on.
+ *
+ * @param int descriptor
+ *   The file number. No file should have it.
+ * @param int question_count
+ *   How many questions get such an answer.
+ */
+void system_wrapper_flicker(int descriptor, int question_count);
+
+/**
  * Tell how many times fcntl() was called.
  *
  * @return size_t

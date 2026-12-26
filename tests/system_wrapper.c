@@ -231,6 +231,21 @@ static int open_max_is_set = 0;
  */
 static size_t fcntl_call_count = 0;
 
+/**
+ * The file number that seems to come and go.
+ */
+static int flicker_descriptor = -1;
+
+/**
+ * How many more questions about it get such an answer.
+ */
+static int flicker_count = 0;
+
+/**
+ * 1 when the next answer is that a file is open; otherwise 0.
+ */
+static int flicker_is_open = 0;
+
 /** {@inheritdoc} */
 void system_wrapper_fail(enum system_call call) {
   failing_call = call;
@@ -261,6 +276,13 @@ void system_wrapper_open_max(long value) {
 /** {@inheritdoc} */
 void system_wrapper_restore_open_max(void) {
   open_max_is_set = 0;
+}
+
+/** {@inheritdoc} */
+void system_wrapper_flicker(int descriptor, int question_count) {
+  flicker_descriptor = descriptor;
+  flicker_count = question_count;
+  flicker_is_open = 1;
 }
 
 /** {@inheritdoc} */
@@ -364,6 +386,12 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
 /** {@inheritdoc} */
 int __wrap_fcntl(int descriptor, int command, int flags) {
   fcntl_call_count++;
+  if ((flicker_count > 0) && (command == F_GETFD) && (descriptor == flicker_descriptor)) {
+    flicker_count--;
+    int is_open = flicker_is_open;
+    flicker_is_open = 1 - is_open;
+    return (is_open == 1) ? 0 : -1;
+  }
   if (command != F_SETFL) {
     // A call with two arguments: flags is not read, and 0 stands in its place for the real call.
     return __real_fcntl(descriptor, command, 0);
