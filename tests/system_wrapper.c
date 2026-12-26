@@ -4,7 +4,6 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <fcntl.h>
-#include <stdarg.h>
 #include <stdio.h>
 #include <unistd.h>
 #include "system_wrapper.h"
@@ -160,13 +159,13 @@ int __real_dup2(int descriptor, int second_descriptor);
  *   The open file.
  * @param int command
  *   F_SETFL or F_GETFD.
- * @param ...
- *   The flags as one int, for F_SETFL.
+ * @param int flags
+ *   The flag for F_SETFL; not read for another command, which is called without it.
  *
  * @return int
  *   What the command gives; -1 when it fails.
  */
-int __real_fcntl(int descriptor, int command, ...);
+int __real_fcntl(int descriptor, int command, int flags);
 
 /**
  * The function that fails.
@@ -282,16 +281,13 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
 }
 
 /** {@inheritdoc} */
-int __wrap_fcntl(int descriptor, int command, ...) {
+int __wrap_fcntl(int descriptor, int command, int flags) {
   if (command != F_SETFL) {
-    return __real_fcntl(descriptor, command);
+    // A call with two arguments: flags is not read, and 0 stands in its place for the real call.
+    return __real_fcntl(descriptor, command, 0);
   }
   if (failing_call == SYSTEM_CALL_FCNTL) {
     return -1;
   }
-  va_list arguments;
-  va_start(arguments, command);
-  int flags = va_arg(arguments, int);
-  va_end(arguments);
   return __real_fcntl(descriptor, command, flags);
 }

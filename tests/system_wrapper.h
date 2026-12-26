@@ -247,12 +247,12 @@ int __wrap_dup2(int descriptor, int second_descriptor);
  *   The open file.
  * @param int command
  *   F_SETFL or F_GETFD.
- * @param ...
- *   The flags as one int, for F_SETFL.
+ * @param int flags
+ *   The flag for F_SETFL; not read for another command, which is called without it.
  *
  * @return int
  *   What the command gives; -1 when it fails.
  */
-int __wrap_fcntl(int descriptor, int command, ...);
+int __wrap_fcntl(int descriptor, int command, int flags);
 
 #endif // SYSTEM_WRAPPER_H
