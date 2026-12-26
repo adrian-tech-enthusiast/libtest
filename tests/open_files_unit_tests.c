@@ -19,6 +19,16 @@
 #define MAX_DESCRIPTOR_LIMIT 65536
 
 /**
+ * A file number that no file of these tests has.
+ */
+#define FREE_DESCRIPTOR 200
+
+/**
+ * A limit above that number, for a test that counts the questions.
+ */
+#define SMALL_LIMIT 256
+
+/**
  * A group whose checks pass and that opens and closes nothing.
  *
  * @return int
@@ -121,7 +131,7 @@ static int check_limit(void) {
   int above = unit_test_count_open_files();
   size_t call_count = system_wrapper_fcntl_calls() - calls_before;
   system_wrapper_restore_open_max();
-  failures += unit_test_report("unit_test_count_open_files()", (above == before) && (call_count == MAX_DESCRIPTOR_LIMIT), "a limit above 65536 is cut to 65536");
+  failures += unit_test_report("unit_test_count_open_files()", (above == before) && (call_count == (size_t)2 * MAX_DESCRIPTOR_LIMIT), "a limit above 65536 is cut to 65536, and the files are counted twice");
   system_wrapper_open_max(0);
   int none = unit_test_count_open_files();
   system_wrapper_restore_open_max();
@@ -130,6 +140,33 @@ static int check_limit(void) {
   int unknown = unit_test_count_open_files();
   system_wrapper_restore_open_max();
   failures += unit_test_report("unit_test_count_open_files()", (unknown == -1), "a limit that can't be found out gives -1");
+  return failures;
+}
+
+/**
+ * Check that a file that another thread has open for a moment doesn't count.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_passing_file(void) {
+  int before = unit_test_count_open_files();
+  system_wrapper_flicker(FREE_DESCRIPTOR, 1);
+  int once = unit_test_count_open_files();
+  int failures = unit_test_report("unit_test_count_open_files()", (once == before), "a file that is open during the first count only");
+  // The eighth count and the ninth are without the file.
+  system_wrapper_flicker(FREE_DESCRIPTOR, 8);
+  int late = unit_test_count_open_files();
+  failures += unit_test_report("unit_test_count_open_files()", (late == before), "a file that comes and goes during eight counts");
+
+  system_wrapper_open_max(SMALL_LIMIT);
+  system_wrapper_flicker(FREE_DESCRIPTOR, 100);
+  size_t calls_before = system_wrapper_fcntl_calls();
+  int never = unit_test_count_open_files();
+  size_t call_count = system_wrapper_fcntl_calls() - calls_before;
+  system_wrapper_flicker(FREE_DESCRIPTOR, 0);
+  system_wrapper_restore_open_max();
+  failures += unit_test_report("unit_test_count_open_files()", (never == -1) && (call_count == (size_t)10 * SMALL_LIMIT), "ten counts that never give the same number twice in a row give -1");
   return failures;
 }
 
@@ -162,6 +199,7 @@ int run_open_files_unit_tests(void) {
   int failures = check_open_and_close();
   failures += check_close_on_exec();
   failures += check_limit();
+  failures += check_passing_file();
   failures += check_group_without_count();
   if (failures > 0) {
     printf("%d checks of the open files failed.\n", failures);
