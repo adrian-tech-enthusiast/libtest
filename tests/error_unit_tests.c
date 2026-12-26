@@ -11,7 +11,6 @@
 #include <unistd.h>
 #include "../include/test.h"
 #include "error_unit_tests.h"
-#include "open_files.h"
 #include "system_wrapper.h"
 
 /**
@@ -191,7 +190,7 @@ static int check_calls(void) {
   if (open_error_files(&files) != 0) {
     return 1;
   }
-  int open_count = count_open_files();
+  int open_count = unit_test_count_open_files();
   char text[TEXT_SIZE] = "not empty";
   fputs("before, ", stderr);
   int status = unit_test_keep_errors(files.kept_path);
@@ -201,7 +200,7 @@ static int check_calls(void) {
   int text_order = strcmp(text, "Error: no price.\n");
   failures += unit_test_report(TAKE, (length == 17) && (text_order == 0), "the message of one call, letter by letter");
   int is_there = file_exists(files.kept_path);
-  int next_count = count_open_files();
+  int next_count = unit_test_count_open_files();
   failures += unit_test_report(TAKE, (is_there == 0) && (next_count == open_count), "the file is removed, and nothing stays open");
 
   fputs("between, ", stderr);
@@ -314,7 +313,7 @@ static int check_refused_starts(void) {
   if (open_error_files(&files) != 0) {
     return 1;
   }
-  int open_count = count_open_files();
+  int open_count = unit_test_count_open_files();
   int status = unit_test_keep_errors(NULL);
   int failures = unit_test_report(KEEP, (status == 1), "no path");
   status = unit_test_keep_errors(PATH_WITHOUT_FOLDER);
@@ -329,7 +328,7 @@ static int check_refused_starts(void) {
   status = unit_test_keep_errors(files.kept_path);
   system_wrapper_fail(SYSTEM_CALL_NONE);
   failures += unit_test_report(KEEP, (status == 1), "the file can't take the place of the standard error");
-  int next_count = count_open_files();
+  int next_count = unit_test_count_open_files();
   failures += unit_test_report(KEEP, (next_count == open_count), "nothing stays open after a refusal");
   char text[TEXT_SIZE];
   long length = unit_test_take_errors(files.kept_path, text, sizeof(text));
@@ -386,7 +385,7 @@ static int check_unreadable_files(void) {
     return 1;
   }
   // A folder can be opened, and fails only when it is read.
-  int open_count = count_open_files();
+  int open_count = unit_test_count_open_files();
   char text[TEXT_SIZE] = "not empty";
   unit_test_keep_errors(files.kept_path);
   remove(files.kept_path);
@@ -401,7 +400,7 @@ static int check_unreadable_files(void) {
   length = unit_test_take_errors(files.kept_path, text, sizeof(text));
   failures += unit_test_report(TAKE, (unfinished != NULL) && (length == -1) && (text[0] == '\0'), "a file that fails in the middle leaves no text");
   close(writing_end);
-  int next_count = count_open_files();
+  int next_count = unit_test_count_open_files();
   failures += unit_test_report(TAKE, (next_count == open_count), "nothing stays open after a file that can't be read");
   failures += close_error_files(&files, "", "nothing of it reaches the standard error");
   return failures;

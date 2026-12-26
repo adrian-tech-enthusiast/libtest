@@ -21,8 +21,8 @@ report each check. A comparison that can't show anything fails, so no check pass
   its text, a disk that is full, and one that fills up in the middle of a file.
 - **The message of one call:** a test can read what a single call writes to the standard error.
 - **What is printed as an error** can be counted, to show that a whole program prints nothing.
-- **The groups of a test program:** one call runs them all, and names each one that fails or leaves a block of
-  memory behind.
+- **The groups of a test program:** one call runs them all, and names each one that fails, leaves a block of
+  memory behind, or leaves a file open.
 - **Every damaged copy of a text** for a function that reads one: cut short at each place, and with each byte
   changed, left out or doubled.
 - **No dependencies:** plain C11 and its standard library. It needs no framework, and only the damaged copies
@@ -30,10 +30,10 @@ report each check. A comparison that can't show anything fails, so no check pass
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Six functions need more than C11:
+You need a C compiler, such as `gcc` or `clang`. Seven functions need more than C11:
 
-- `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()` and
-  `unit_test_take_errors()` need POSIX.
+- `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()`,
+  `unit_test_take_errors()` and `unit_test_count_open_files()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 
@@ -410,7 +410,7 @@ It prints:
 [Failed] the lists: every check passed; blocks left: 1.
 ```
 
-- **All groups run,** also after one that fails. The blocks that it leaves don't count for the others.
+- **All groups run,** also after one that fails. The blocks and files that it leaves don't count for the others.
 - **With [liballocator](https://github.com/adrian-tech-enthusiast/liballocator),** the function asks its
   counter, and `&counter` stands in the place of `&used_blocks`:
 
@@ -421,7 +421,7 @@ It prints:
   }
   ```
 
-- **Without a count,** give `NULL` twice. Then only the checks decide.
+- **Without a block count,** give `NULL` twice. The checks and the open files still decide.
 
 ### Example: give a reader every damaged copy of a text
 
@@ -498,7 +498,8 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
 | `unit_test_text()` | compare two texts |
 | `unit_test_streams()` | compare two streams from where they stand |
-| `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails or leaves a block |
+| `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails, leaves a block, or leaves a file open |
+| `unit_test_count_open_files()` | counts how many files the process has open |
 | `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
