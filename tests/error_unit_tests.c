@@ -120,6 +120,13 @@ static int open_error_files(struct error_files *files) {
     return 1;
   }
   files->real_errors = dup(STDERR_FILENO);
+  if (files->real_errors == -1) {
+    printf("[Failed] the way back for the standard error can't be made.\n");
+    close(outer_file);
+    remove(files->outer_path);
+    remove(files->kept_path);
+    return 1;
+  }
   dup2(outer_file, STDERR_FILENO);
   close(outer_file);
   return unit_test_report(KEEP, (written_length == 17), "the file has a text of an earlier run");
