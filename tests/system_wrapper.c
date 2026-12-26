@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <fcntl.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <unistd.h>
 #include "system_wrapper.h"
@@ -168,9 +169,36 @@ int __real_dup2(int descriptor, int second_descriptor);
 int __real_fcntl(int descriptor, int command, int flags);
 
 /**
+ * The system's malloc(), under the name that the linker gives it.
+ *
+ * @param size_t size
+ *   How many bytes are wanted.
+ *
+ * @return void*
+ *   The block; NULL when the system has no memory.
+ */
+void *__real_malloc(size_t size);
+
+/**
  * The function that fails.
  */
 static enum system_call failing_call = SYSTEM_CALL_NONE;
+
+/**
+ * How many malloc() calls have been seen since the last call of
+ * system_wrapper_fail_nth_malloc().
+ */
+static size_t malloc_call_count = 0;
+
+/**
+ * Which malloc() gives NULL, counted from 1; 0 when none does.
+ */
+static size_t malloc_fail_call = 0;
+
+/**
+ * How many bytes the last malloc() asked for.
+ */
+static size_t malloc_size = 0;
 
 /**
  * What the next fopen() gives; NULL when it opens its path.
@@ -180,6 +208,17 @@ static FILE *given_stream = NULL;
 /** {@inheritdoc} */
 void system_wrapper_fail(enum system_call call) {
   failing_call = call;
+}
+
+/** {@inheritdoc} */
+void system_wrapper_fail_nth_malloc(size_t call_number) {
+  malloc_call_count = 0;
+  malloc_fail_call = call_number;
+}
+
+/** {@inheritdoc} */
+size_t system_wrapper_malloc_size(void) {
+  return malloc_size;
 }
 
 /** {@inheritdoc} */
@@ -290,4 +329,16 @@ int __wrap_fcntl(int descriptor, int command, int flags) {
     return -1;
   }
   return __real_fcntl(descriptor, command, flags);
+}
+
+/** {@inheritdoc} */
+void *__wrap_malloc(size_t size) {
+  malloc_call_count++;
+  malloc_size = size;
+  if ((malloc_fail_call != 0) && (malloc_call_count == malloc_fail_call)) {
+    // Only this call fails, so what prints after it still works.
+    malloc_fail_call = 0;
+    return NULL;
+  }
+  return __real_malloc(size);
 }

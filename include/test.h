@@ -5,15 +5,17 @@
  *
  * Each function that checks something prints one line that starts with [Passed]
  * or [Failed]. It returns 0 when the check passed and 1 when it failed, so a test
- * adds the results up and has failed when the sum isn't 0.
+ * adds the results up and has failed when the sum isn't 0. unit_test_damaged_texts()
+ * makes many checks at once, and returns how many of them failed.
  *
  * Nothing passes by accident. A check fails, and its line says why, when a pointer
  * is NULL, when there is nothing to compare, or when a tolerance is negative,
  * infinite or not a number. Only unit_test_text() takes a NULL as something to
  * compare.
  *
- * The library allocates nothing. It keeps nothing between two calls either, but for
- * unit_test_keep_errors(), which keeps the way back to the standard error.
+ * The library keeps nothing between two calls, but for unit_test_keep_errors(), which
+ * keeps the way back to the standard error. Only unit_test_damaged_texts() allocates:
+ * a block for each copy, which is freed before the next one.
  *
  * It is plain C11, but for six functions: unit_test_open_pipe(),
  * unit_test_open_unfinished_pipe(), unit_test_keep_errors() and
@@ -506,5 +508,72 @@ struct unit_test_group {
  *   no function, or when there is no group. main() can return it.
  */
 int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter count_blocks, const void *context);
+
+/**
+ * A function that takes a text, or refuses it as it should, such as a reader of a
+ * file format. It is given the text, and only the text, and must not keep it.
+ *
+ * @param const char *text
+ *   The text, in a block of exactly length bytes, with no zero byte behind it. It
+ *   may hold zero bytes inside.
+ * @param size_t length
+ *   How many bytes the text has.
+ * @param void *context
+ *   What unit_test_damaged_texts() got for it.
+ *
+ * @return int
+ *   0 when it did right: it took the text, or it refused it as it should. Any
+ *   other number is a failed check.
+ */
+typedef int (*unit_test_reader)(const char *text, size_t length, void *context);
+
+/**
+ * Give a reader every damaged copy of a text, and then the text as it is, and
+ * report each copy that it did wrong with. A damaged copy has one byte changed,
+ * missing or doubled, or the text cut short:
+ *
+ * - every shorter beginning, from no byte to all but one;
+ * - each byte replaced, one at a time, by a zero byte, a line end, a space, a
+ *   double quote, a comma, a hyphen, the digit 9 and the byte 255, never by itself;
+ * - each byte left out;
+ * - each byte twice.
+ *
+ * The reader is called once for each damaged copy, in that order, and then once
+ * for the text as it is. Each copy is a block of exactly its length in bytes,
+ * without a zero byte behind it, so a reader that looks one byte too far is seen
+ * by AddressSanitizer and Valgrind. A caller that needs a zero byte or a file
+ * has to make its own. The block is freed after the reader returns.
+ *
+ * The copy without a byte is a block of 0 bytes. C lets malloc() give NULL for it; the
+ * usual systems give a block. With a malloc() that doesn't, the check fails and says
+ * that there is no memory.
+ *
+ * A failure line names the damage and its place, such as
+ *
+ *   [Failed] a CSV table: byte 17 replaced by a zero byte.
+ *
+ * The first byte is byte 0.
+ *
+ * At most ten such lines are printed; when there are more, one line follows with
+ * their number in all. When there is no failure, one [Passed] line is printed.
+ *
+ * @param const char *label
+ *   What the check is, without a full stop, such as "a CSV table".
+ * @param const char *text
+ *   The text. It may hold zero bytes inside. It may be NULL only when length
+ *   is 0.
+ * @param size_t length
+ *   How many bytes the text has.
+ * @param unit_test_reader reader
+ *   The function that takes a text, or refuses it as it should.
+ * @param void *context
+ *   What the reader gets on every call; may be NULL.
+ *
+ * @return int
+ *   The number of failures, so 0 when every copy was taken or refused as it
+ *   should be. 1 when a pointer is NULL, or no memory was left for a copy: the
+ *   copies behind that one aren't tried.
+ */
+int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader reader, void *context);
 
 #endif // TEST_H

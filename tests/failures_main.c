@@ -644,6 +644,109 @@ static void show_refused_groups(void) {
 }
 
 /**
+ * Take every text.
+ *
+ * @param const char *text
+ *   The copy.
+ * @param size_t length
+ *   How many bytes it has.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   Always 0.
+ */
+static int accept_every_text(const char *text, size_t length, void *context) {
+  (void)text;
+  (void)length;
+  (void)context;
+  return 0;
+}
+
+/**
+ * The calls that a reader fails, counted from 1.
+ */
+struct failing_calls {
+  /**
+   * The first one.
+   *
+   * @var int first.
+   */
+  int first;
+
+  /**
+   * The last one.
+   *
+   * @var int last.
+   */
+  int last;
+
+  /**
+   * How many calls there were.
+   *
+   * @var int count.
+   */
+  int count;
+};
+
+/**
+ * Take a text, or fail it, by the number of the call.
+ *
+ * @param const char *text
+ *   The copy.
+ * @param size_t length
+ *   How many bytes it has.
+ * @param void *context
+ *   The struct failing_calls.
+ *
+ * @return int
+ *   1 for the calls that fail; otherwise 0.
+ */
+static int fail_some_calls(const char *text, size_t length, void *context) {
+  (void)text;
+  (void)length;
+  struct failing_calls *calls = context;
+  calls->count++;
+  return (calls->count >= calls->first) && (calls->count <= calls->last);
+}
+
+/**
+ * The calls that fail for the text "abc", which has 34 copies: 3 shorter beginnings,
+ * 8 replacements of each byte, 3 omissions, 3 duplications and the text as it is.
+ */
+static const struct failing_calls damaged_cases[] = {
+  {1, 1, 0},    // Cut to nothing.
+  {3, 3, 0},    // Cut to 2 bytes.
+  {4, 11, 0},   // Each replacement of the first byte.
+  {27, 27, 0},  // The last replacement of the last byte.
+  {29, 29, 0},  // The middle byte left out.
+  {33, 33, 0},  // The last byte twice.
+  {34, 34, 0},  // The text as it is.
+  {1, 10, 0},   // As many as there are lines for.
+  {1, 11, 0},   // One more.
+};
+
+/**
+ * Give a reader damaged copies of a text.
+ */
+static void show_damaged_texts(void) {
+  printf("\nunit_test_damaged_texts()\n");
+  int result = unit_test_damaged_texts("a CSV table", "id\n", 3, accept_every_text, NULL);
+  show(result);
+  for (size_t i = 0; i < sizeof(damaged_cases) / sizeof(damaged_cases[0]); i++) {
+    struct failing_calls calls = damaged_cases[i];
+    result = unit_test_damaged_texts("a CSV table", "abc", 3, fail_some_calls, &calls);
+    show(result);
+  }
+  result = unit_test_damaged_texts(NULL, "ab", 2, accept_every_text, NULL);
+  show(result);
+  result = unit_test_damaged_texts("a CSV table", "ab", 2, NULL, NULL);
+  show(result);
+  result = unit_test_damaged_texts("a CSV table", NULL, 2, accept_every_text, NULL);
+  show(result);
+}
+
+/**
  * Call every function that prints, also with what has to fail. The output is
  * compared with expected/failures.txt.
  *
@@ -661,5 +764,6 @@ int main(void) {
   show_refused_streams();
   show_groups();
   show_refused_groups();
+  show_damaged_texts();
   return EXIT_SUCCESS;
 }

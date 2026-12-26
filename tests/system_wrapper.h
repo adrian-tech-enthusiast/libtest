@@ -1,6 +1,7 @@
 #ifndef SYSTEM_WRAPPER_H
 #define SYSTEM_WRAPPER_H
 
+#include <stddef.h>
 #include <stdio.h>
 #include <sys/types.h>
 
@@ -87,6 +88,23 @@ enum system_call {
  *   The function; SYSTEM_CALL_NONE lets all of them work.
  */
 void system_wrapper_fail(enum system_call call);
+
+/**
+ * Let one of the next calls of malloc() give NULL. The count starts again each time
+ * this function is called. Only that one call fails, so what prints behind it works.
+ *
+ * @param size_t call_number
+ *   Which malloc() fails, counted from 1; 0 for none.
+ */
+void system_wrapper_fail_nth_malloc(size_t call_number);
+
+/**
+ * How large the block of the last malloc() is.
+ *
+ * @return size_t
+ *   The bytes that the call asked for; 0 before the first one.
+ */
+size_t system_wrapper_malloc_size(void);
 
 /**
  * Let the next fopen() give a stream that the test has opened, whatever its path is.
@@ -254,5 +272,17 @@ int __wrap_dup2(int descriptor, int second_descriptor);
  *   What the command gives; -1 when it fails.
  */
 int __wrap_fcntl(int descriptor, int command, int flags);
+
+/**
+ * Take the place of malloc(). The linker sends each call of it here.
+ *
+ * @param size_t size
+ *   How many bytes are wanted.
+ *
+ * @return void*
+ *   The block; NULL when the count that system_wrapper_fail_nth_malloc() set
+ *   names this call, or the system has no memory.
+ */
+void *__wrap_malloc(size_t size);
 
 #endif // SYSTEM_WRAPPER_H
