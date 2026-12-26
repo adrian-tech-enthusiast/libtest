@@ -23,7 +23,10 @@ report each check. A comparison that can't show anything fails, so no check pass
 - **What is printed as an error** can be counted, to show that a whole program prints nothing.
 - **The groups of a test program:** one call runs them all, and names each one that fails or leaves a block of
   memory behind.
-- **No dependencies:** plain C11 and its standard library. It allocates nothing, and needs no framework.
+- **Every damaged copy of a text** for a function that reads one: cut short at each place, and with each byte
+  changed, left out or doubled.
+- **No dependencies:** plain C11 and its standard library. It needs no framework, and only the damaged copies
+  take memory: each one is freed before the next.
 
 ## Requirements
 
@@ -420,6 +423,41 @@ It prints:
 
 - **Without a count,** give `NULL` twice. Then only the checks decide.
 
+### Example: give a reader every damaged copy of a text
+
+`read_table()` stands for the function that you test. It gets the text cut short at each place, with each byte
+replaced by eight others, left out and doubled, and at last the text as it is. It returns 0 when it did right:
+it took the text, or refused it as it should.
+
+```c
+#include <stdlib.h>
+#include <test.h>
+
+// The function to test: it takes every text that it is given.
+static int read_table(const char *text, size_t length, void *context) {
+  (void)text;
+  (void)length;
+  (void)context;
+  return 0;
+}
+
+int main(void) {
+  int failures = unit_test_damaged_texts("a CSV table", "id;1\n", 5, read_table, NULL);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+[Passed] a CSV table.
+```
+
+- **A failure names the damage and its place,** such as `[Failed] a CSV table: byte 17 replaced by a zero byte.`
+  At most ten are printed, and then their number. The function returns how many there are.
+- **Each copy is a block of exactly its length,** with no zero byte behind it. So AddressSanitizer and Valgrind
+  see a reader that looks one byte too far.
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -463,6 +501,7 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails or leaves a block |
 | `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
+| `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
 
 ## Contributing
 

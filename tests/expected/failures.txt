@@ -332,3 +332,57 @@ A failing group runs.
 A good group runs.
 [Passed] it is good: every check passed.
   1
+
+unit_test_damaged_texts()
+[Passed] a CSV table.
+  0
+[Failed] a CSV table: cut to a length of 0.
+  1
+[Failed] a CSV table: cut to a length of 2.
+  1
+[Failed] a CSV table: byte 0 replaced by a zero byte.
+[Failed] a CSV table: byte 0 replaced by a line end.
+[Failed] a CSV table: byte 0 replaced by a space.
+[Failed] a CSV table: byte 0 replaced by a double quote.
+[Failed] a CSV table: byte 0 replaced by a comma.
+[Failed] a CSV table: byte 0 replaced by a hyphen.
+[Failed] a CSV table: byte 0 replaced by the digit 9.
+[Failed] a CSV table: byte 0 replaced by the byte 255.
+  8
+[Failed] a CSV table: byte 2 replaced by the byte 255.
+  1
+[Failed] a CSV table: byte 1 left out.
+  1
+[Failed] a CSV table: byte 2 twice.
+  1
+[Failed] a CSV table: the text as it is.
+  1
+[Failed] a CSV table: cut to a length of 0.
+[Failed] a CSV table: cut to a length of 1.
+[Failed] a CSV table: cut to a length of 2.
+[Failed] a CSV table: byte 0 replaced by a zero byte.
+[Failed] a CSV table: byte 0 replaced by a line end.
+[Failed] a CSV table: byte 0 replaced by a space.
+[Failed] a CSV table: byte 0 replaced by a double quote.
+[Failed] a CSV table: byte 0 replaced by a comma.
+[Failed] a CSV table: byte 0 replaced by a hyphen.
+[Failed] a CSV table: byte 0 replaced by the digit 9.
+  10
+[Failed] a CSV table: cut to a length of 0.
+[Failed] a CSV table: cut to a length of 1.
+[Failed] a CSV table: cut to a length of 2.
+[Failed] a CSV table: byte 0 replaced by a zero byte.
+[Failed] a CSV table: byte 0 replaced by a line end.
+[Failed] a CSV table: byte 0 replaced by a space.
+[Failed] a CSV table: byte 0 replaced by a double quote.
+[Failed] a CSV table: byte 0 replaced by a comma.
+[Failed] a CSV table: byte 0 replaced by a hyphen.
+[Failed] a CSV table: byte 0 replaced by the digit 9.
+[Failed] a CSV table: 11 failures in all.
+  11
+[Failed] unit_test_damaged_texts(): a pointer is NULL.
+  1
+[Failed] unit_test_damaged_texts(): a pointer is NULL.
+  1
+[Failed] unit_test_damaged_texts(): a pointer is NULL.
+  1
