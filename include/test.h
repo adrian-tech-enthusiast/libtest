@@ -17,10 +17,11 @@
  * keeps the way back to the standard error. Only unit_test_damaged_texts() allocates:
  * a block for each copy, which is freed before the next one.
  *
- * It is plain C11, but for six functions: unit_test_open_pipe(),
- * unit_test_open_unfinished_pipe(), unit_test_keep_errors() and
- * unit_test_take_errors() need POSIX, unit_test_open_full_disk() needs Linux, and
- * unit_test_open_nearly_full_disk() needs Linux with glibc.
+ * It is plain C11, but for eight functions: unit_test_open_pipe(),
+ * unit_test_open_unfinished_pipe(), unit_test_keep_errors(), unit_test_take_errors(),
+ * unit_test_count_open_files() and unit_test_run_groups(), which calls it, need POSIX,
+ * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk() needs
+ * Linux with glibc.
  */
 #ifndef TEST_H
 #define TEST_H
@@ -482,16 +483,31 @@ struct unit_test_group {
 };
 
 /**
+ * Count how many files the process has open, with the three standard streams.
+ *
+ * Each file number from 0 up to the limit that sysconf(_SC_OPEN_MAX) gives, and
+ * at most 65536, is asked about with fcntl(..., F_GETFD). The lowest free number
+ * alone isn't enough: a file with a higher one could stay open behind it. It needs
+ * POSIX.
+ *
+ * @return int
+ *   How many files are open; -1 when the limit can't be found out.
+ */
+int unit_test_count_open_files(void);
+
+/**
  * Run the groups of a test program one after the other, and print a line for each
  * after its own checks.
  *
  * A group fails when a check of it failed, or when it leaves another number of blocks
- * in use than there were before it. The line says how many:
+ * in use than there were before it, or another number of files open. The line says
+ * how many:
  *
- *   [Failed] the parser: every check passed; blocks left: 2.
+ *   [Failed] the parser: every check passed; blocks left: 0; files left open: 1.
  *
  * The other groups run too, so that one run shows every group that has a mistake. The
- * blocks that one leaves don't count for those after it.
+ * blocks and files that one leaves don't count for those after it. When the number of
+ * open files can't be found out, the group fails too, because nothing is proven then.
  *
  * @param const struct unit_test_group *groups
  *   The groups, in the order in which they run.
@@ -499,7 +515,7 @@ struct unit_test_group {
  *   How many there are.
  * @param unit_test_block_counter count_blocks
  *   The function that counts the blocks in use, such as one that asks a counter of
- *   liballocator. NULL when only the checks count.
+ *   liballocator. NULL when only the checks and the open files count.
  * @param const void *context
  *   What that function gets; may be NULL.
  *

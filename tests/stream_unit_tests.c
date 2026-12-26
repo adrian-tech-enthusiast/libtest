@@ -10,7 +10,6 @@
 #include <string.h>
 #include <unistd.h>
 #include "../include/test.h"
-#include "open_files.h"
 #include "stream_unit_tests.h"
 #include "system_wrapper.h"
 
@@ -308,11 +307,11 @@ static int check_failures(void) {
   int failures = 0;
   for (size_t i = 0; i < sizeof(failure_cases) / sizeof(failure_cases[0]); i++) {
     const struct failure_case *line = &failure_cases[i];
-    int open_count = count_open_files();
+    int open_count = unit_test_count_open_files();
     system_wrapper_fail(line->call);
     const FILE *stream = line->open_stream("abc", 3);
     system_wrapper_fail(SYSTEM_CALL_NONE);
-    int next_count = count_open_files();
+    int next_count = unit_test_count_open_files();
     failures += unit_test_report(line->name, (stream == NULL) && (next_count == open_count), "NULL, and nothing stays open");
   }
   return failures;
@@ -445,11 +444,11 @@ static int check_nearly_full_disk(void) {
   stream = unit_test_open_nearly_full_disk(buffer, 0, 0);
   failures += unit_test_report(subject, (stream == NULL), "a buffer of 0 bytes");
 
-  int open_count = count_open_files();
+  int open_count = unit_test_count_open_files();
   system_wrapper_fail(SYSTEM_CALL_SETVBUF);
   stream = unit_test_open_nearly_full_disk(buffer, 8, 3);
   system_wrapper_fail(SYSTEM_CALL_NONE);
-  int next_count = count_open_files();
+  int next_count = unit_test_count_open_files();
   failures += unit_test_report(subject, (stream == NULL) && (next_count == open_count), "the buffer can't be set: NULL, and nothing stays open");
   return failures;
 }

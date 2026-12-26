@@ -576,6 +576,36 @@ static int run_freeing_group(void) {
 }
 
 /**
+ * The file that a group leaves open, or that a group closes.
+ */
+static FILE *left_open_file = NULL;
+
+/**
+ * A group that opens a file and forgets to close it.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+static int run_file_leaving_group(void) {
+  left_open_file = tmpfile();
+  return EXIT_SUCCESS;
+}
+
+/**
+ * A group that closes a file that was open before it.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+static int run_file_closing_group(void) {
+  if (left_open_file != NULL) {
+    fclose(left_open_file);
+    left_open_file = NULL;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
  * Give the number that the caller keeps.
  *
  * @param const void *context
@@ -623,6 +653,26 @@ static void show_groups(void) {
     {"the last one fails", run_failing_group}
   };
   result = unit_test_run_groups(last_groups, 2, NULL, NULL);
+  show(result);
+
+  // The file that one group leaves doesn't count for the group after it.
+  const struct unit_test_group file_groups[] = {
+    {"it leaves a file", run_file_leaving_group},
+    {"it is good after a file", run_good_group}
+  };
+  result = unit_test_run_groups(file_groups, 2, count_blocks, &used_blocks);
+  show(result);
+  if (left_open_file != NULL) {
+    fclose(left_open_file);
+    left_open_file = NULL;
+  }
+
+  // A file opened before the group is closed by it.
+  left_open_file = tmpfile();
+  const struct unit_test_group closing_groups[] = {
+    {"it closes a file", run_file_closing_group}
+  };
+  result = unit_test_run_groups(closing_groups, 1, NULL, NULL);
   show(result);
 }
 

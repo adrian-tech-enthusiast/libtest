@@ -323,6 +323,12 @@ A good group runs.
 A failing group runs.
 [Failed] the last one fails: a check failed.
   1
+[Failed] it leaves a file: every check passed; blocks left: 0; files left open: 1.
+A good group runs.
+[Passed] it is good after a file: every check passed; blocks left: 0.
+  1
+[Failed] it closes a file: every check passed; files closed that it didn't open: 1.
+  1
 [Failed] unit_test_run_groups(): there is no group to run.
   1
 [Failed] unit_test_run_groups(): there is no group to run.

@@ -169,6 +169,17 @@ int __real_dup2(int descriptor, int second_descriptor);
 int __real_fcntl(int descriptor, int command, int flags);
 
 /**
+ * The system's sysconf(), under the name that the linker gives it.
+ *
+ * @param int name
+ *   What to ask for.
+ *
+ * @return long
+ *   The answer; -1 when the system can't give one.
+ */
+long __real_sysconf(int name);
+
+/**
  * The system's malloc(), under the name that the linker gives it.
  *
  * @param size_t size
@@ -205,6 +216,21 @@ static size_t malloc_size = 0;
  */
 static FILE *given_stream = NULL;
 
+/**
+ * The value to give for _SC_OPEN_MAX while one is set.
+ */
+static long open_max_value = 0;
+
+/**
+ * 1 while sysconf() has to give open_max_value for _SC_OPEN_MAX; otherwise 0.
+ */
+static int open_max_is_set = 0;
+
+/**
+ * How many times fcntl() was called.
+ */
+static size_t fcntl_call_count = 0;
+
 /** {@inheritdoc} */
 void system_wrapper_fail(enum system_call call) {
   failing_call = call;
@@ -224,6 +250,22 @@ size_t system_wrapper_malloc_size(void) {
 /** {@inheritdoc} */
 void system_wrapper_give(FILE *stream) {
   given_stream = stream;
+}
+
+/** {@inheritdoc} */
+void system_wrapper_open_max(long value) {
+  open_max_value = value;
+  open_max_is_set = 1;
+}
+
+/** {@inheritdoc} */
+void system_wrapper_restore_open_max(void) {
+  open_max_is_set = 0;
+}
+
+/** {@inheritdoc} */
+size_t system_wrapper_fcntl_calls(void) {
+  return fcntl_call_count;
 }
 
 /** {@inheritdoc} */
@@ -321,6 +363,7 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
 
 /** {@inheritdoc} */
 int __wrap_fcntl(int descriptor, int command, int flags) {
+  fcntl_call_count++;
   if (command != F_SETFL) {
     // A call with two arguments: flags is not read, and 0 stands in its place for the real call.
     return __real_fcntl(descriptor, command, 0);
@@ -329,6 +372,14 @@ int __wrap_fcntl(int descriptor, int command, int flags) {
     return -1;
   }
   return __real_fcntl(descriptor, command, flags);
+}
+
+/** {@inheritdoc} */
+long __wrap_sysconf(int name) {
+  if ((open_max_is_set != 0) && (name == _SC_OPEN_MAX)) {
+    return open_max_value;
+  }
+  return __real_sysconf(name);
 }
 
 /** {@inheritdoc} */

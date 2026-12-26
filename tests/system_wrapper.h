@@ -115,6 +115,30 @@ size_t system_wrapper_malloc_size(void);
 void system_wrapper_give(FILE *stream);
 
 /**
+ * Let sysconf() give this value for _SC_OPEN_MAX, until
+ * system_wrapper_restore_open_max() is called. The other names keep their real
+ * answers.
+ *
+ * @param long value
+ *   The number of open files to say is the limit; -1 and 0 give a count that
+ *   can't be found out, and a number above 65,536 is cut to 65,536.
+ */
+void system_wrapper_open_max(long value);
+
+/**
+ * Let sysconf() give the real value for _SC_OPEN_MAX again.
+ */
+void system_wrapper_restore_open_max(void);
+
+/**
+ * Tell how many times fcntl() was called.
+ *
+ * @return size_t
+ *   The number of calls since the program started.
+ */
+size_t system_wrapper_fcntl_calls(void);
+
+/**
  * Take the place of tmpfile(). The linker sends each call of it here.
  *
  * @return FILE*
@@ -272,6 +296,18 @@ int __wrap_dup2(int descriptor, int second_descriptor);
  *   What the command gives; -1 when it fails.
  */
 int __wrap_fcntl(int descriptor, int command, int flags);
+
+/**
+ * Take the place of sysconf(). The linker sends each call of it here.
+ *
+ * @param int name
+ *   What to ask for.
+ *
+ * @return long
+ *   The answer, or the value that system_wrapper_open_max() set for
+ *   _SC_OPEN_MAX; -1 when the system can't give one.
+ */
+long __wrap_sysconf(int name);
 
 /**
  * Take the place of malloc(). The linker sends each call of it here.
