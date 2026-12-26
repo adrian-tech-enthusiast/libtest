@@ -1,5 +1,13 @@
+/**
+ * C11 can't open a file that a new program doesn't get, so this file asks for POSIX:
+ * open() with O_CLOEXEC, and close().
+ */
+#define _POSIX_C_SOURCE 200809L
+
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "../include/test.h"
 #include "open_files_unit_tests.h"
 #include "system_wrapper.h"
@@ -74,8 +82,25 @@ static int check_open_and_close(void) {
 }
 
 /**
+ * Check that a file counts that is closed when another program starts: fcntl() gives
+ * 1 for it, and 0 for the others.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_close_on_exec(void) {
+  int before = unit_test_count_open_files();
+  int descriptor = open("/dev/null", O_RDONLY | O_CLOEXEC);
+  int opened = unit_test_count_open_files();
+  if (descriptor != -1) {
+    close(descriptor);
+  }
+  return unit_test_report("unit_test_count_open_files()", (descriptor != -1) && (opened == before + 1), "a file that is closed when another program starts is counted");
+}
+
+/**
  * Check the count when sysconf() gives a small limit, the largest one, one
- * above it, and one that can't be found out.
+ * above it, 0, and one that can't be found out.
  *
  * @return int
  *   The number of checks that failed.
@@ -92,9 +117,15 @@ static int check_limit(void) {
   system_wrapper_restore_open_max();
   failures += unit_test_report("unit_test_count_open_files()", (exact == before), "a limit of 65536 asks about every file");
   system_wrapper_open_max(MAX_DESCRIPTOR_LIMIT + 1);
+  size_t calls_before = system_wrapper_fcntl_calls();
   int above = unit_test_count_open_files();
+  size_t call_count = system_wrapper_fcntl_calls() - calls_before;
   system_wrapper_restore_open_max();
-  failures += unit_test_report("unit_test_count_open_files()", (above == before), "a limit above 65536 is cut to 65536");
+  failures += unit_test_report("unit_test_count_open_files()", (above == before) && (call_count == MAX_DESCRIPTOR_LIMIT), "a limit above 65536 is cut to 65536");
+  system_wrapper_open_max(0);
+  int none = unit_test_count_open_files();
+  system_wrapper_restore_open_max();
+  failures += unit_test_report("unit_test_count_open_files()", (none == -1), "a limit of 0 gives -1");
   system_wrapper_open_max(-1);
   int unknown = unit_test_count_open_files();
   system_wrapper_restore_open_max();
@@ -129,6 +160,7 @@ static int check_group_without_count(void) {
 /** {@inheritdoc} */
 int run_open_files_unit_tests(void) {
   int failures = check_open_and_close();
+  failures += check_close_on_exec();
   failures += check_limit();
   failures += check_group_without_count();
   if (failures > 0) {

@@ -226,6 +226,11 @@ static long open_max_value = 0;
  */
 static int open_max_is_set = 0;
 
+/**
+ * How many times fcntl() was called.
+ */
+static size_t fcntl_call_count = 0;
+
 /** {@inheritdoc} */
 void system_wrapper_fail(enum system_call call) {
   failing_call = call;
@@ -256,6 +261,11 @@ void system_wrapper_open_max(long value) {
 /** {@inheritdoc} */
 void system_wrapper_restore_open_max(void) {
   open_max_is_set = 0;
+}
+
+/** {@inheritdoc} */
+size_t system_wrapper_fcntl_calls(void) {
+  return fcntl_call_count;
 }
 
 /** {@inheritdoc} */
@@ -353,6 +363,7 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
 
 /** {@inheritdoc} */
 int __wrap_fcntl(int descriptor, int command, int flags) {
+  fcntl_call_count++;
   if (command != F_SETFL) {
     // A call with two arguments: flags is not read, and 0 stands in its place for the real call.
     return __real_fcntl(descriptor, command, 0);

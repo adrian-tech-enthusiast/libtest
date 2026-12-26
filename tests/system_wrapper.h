@@ -131,6 +131,14 @@ void system_wrapper_open_max(long value);
 void system_wrapper_restore_open_max(void);
 
 /**
+ * Tell how many times fcntl() was called.
+ *
+ * @return size_t
+ *   The number of calls since the program started.
+ */
+size_t system_wrapper_fcntl_calls(void);
+
+/**
  * Take the place of tmpfile(). The linker sends each call of it here.
  *
  * @return FILE*

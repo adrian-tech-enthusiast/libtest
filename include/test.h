@@ -17,11 +17,11 @@
  * keeps the way back to the standard error. Only unit_test_damaged_texts() allocates:
  * a block for each copy, which is freed before the next one.
  *
- * It is plain C11, but for seven functions: unit_test_open_pipe(),
- * unit_test_open_unfinished_pipe(), unit_test_keep_errors(),
- * unit_test_take_errors() and unit_test_count_open_files() need POSIX,
- * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk()
- * needs Linux with glibc.
+ * It is plain C11, but for eight functions: unit_test_open_pipe(),
+ * unit_test_open_unfinished_pipe(), unit_test_keep_errors(), unit_test_take_errors(),
+ * unit_test_count_open_files() and unit_test_run_groups(), which calls it, need POSIX,
+ * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk() needs
+ * Linux with glibc.
  */
 #ifndef TEST_H
 #define TEST_H
@@ -487,7 +487,8 @@ struct unit_test_group {
  *
  * Each file number from 0 up to the limit that sysconf(_SC_OPEN_MAX) gives, and
  * at most 65536, is asked about with fcntl(..., F_GETFD). The lowest free number
- * alone isn't enough: a file with a higher one could stay open behind it.
+ * alone isn't enough: a file with a higher one could stay open behind it. It needs
+ * POSIX.
  *
  * @return int
  *   How many files are open; -1 when the limit can't be found out.
@@ -514,7 +515,7 @@ int unit_test_count_open_files(void);
  *   How many there are.
  * @param unit_test_block_counter count_blocks
  *   The function that counts the blocks in use, such as one that asks a counter of
- *   liballocator. NULL when only the checks count.
+ *   liballocator. NULL when only the checks and the open files count.
  * @param const void *context
  *   What that function gets; may be NULL.
  *

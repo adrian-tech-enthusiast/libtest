@@ -30,10 +30,10 @@ report each check. A comparison that can't show anything fails, so no check pass
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Seven functions need more than C11:
+You need a C compiler, such as `gcc` or `clang`. Eight functions need more than C11:
 
 - `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()`,
-  `unit_test_take_errors()` and `unit_test_count_open_files()` need POSIX.
+  `unit_test_take_errors()`, `unit_test_count_open_files()` and `unit_test_run_groups()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 
