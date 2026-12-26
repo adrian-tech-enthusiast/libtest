@@ -94,7 +94,8 @@ FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t r
     return NULL;
   }
   if (setvbuf(stream, buffer, _IOFBF, buffer_size) != 0) {
-    fclose(stream);
+    // The stream is thrown away either way, so whether the close writes anything is not used.
+    (void)fclose(stream);
     return NULL;
   }
   // One by one: a first write of several bytes could go around the buffer, too.
@@ -127,7 +128,8 @@ int unit_test_keep_errors(const char *path) {
   }
   int file_number = fileno(file);
   replaced_number = dup2(file_number, error_number);
-  fclose(file);
+  // The file is only needed for its number, which dup2() has taken, so whether the close writes anything is not used.
+  (void)fclose(file);
   if (replaced_number == -1) {
     close(kept_number);
     return 1;
@@ -166,7 +168,8 @@ static long read_file(const char *path, char *text, size_t size) {
     character = fgetc(file);
   }
   int has_error = ferror(file);
-  fclose(file);
+  // The error is already taken above, so whether the close writes anything is not used.
+  (void)fclose(file);
   if (has_error != 0) {
     text[0] = '\0';
     return -1;
@@ -205,6 +208,7 @@ long unit_test_take_errors(const char *path, char *text, size_t size) {
   if ((has_room != 0) && (has_lost_bytes == 0)) {
     length = read_file(path, text, size);
   }
-  remove(path);
+  // The length is what the call gives, whether the file is still there or not.
+  (void)remove(path);
   return length;
 }

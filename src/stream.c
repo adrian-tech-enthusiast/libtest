@@ -16,7 +16,8 @@ FILE *unit_test_open_text(const char *text, size_t length) {
   // This also writes what is still in the buffer, so a full disk is noticed here.
   int status = fseek(stream, 0, SEEK_SET);
   if ((written_length != length) || (status != 0)) {
-    fclose(stream);
+    // The stream is thrown away either way, so whether the close writes anything is not used.
+    (void)fclose(stream);
     return NULL;
   }
   return stream;
@@ -66,7 +67,8 @@ long unit_test_count_captured(const char *path) {
   }
   // A folder can be opened, and fails only here.
   int has_error = ferror(stream);
-  fclose(stream);
+  // The error is already taken above, so whether the close writes anything is not used.
+  (void)fclose(stream);
   return (has_error == 0) ? count : -1;
 }
 
