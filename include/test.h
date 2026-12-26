@@ -490,8 +490,13 @@ struct unit_test_group {
  * alone isn't enough: a file with a higher one could stay open behind it. It needs
  * POSIX.
  *
+ * Another thread can have a file open for a moment, such as the one with which
+ * AddressSanitizer watches a memory limit. So the files are counted until two counts
+ * in a row give the same number.
+ *
  * @return int
- *   How many files are open; -1 when the limit can't be found out.
+ *   How many files are open; -1 when the limit can't be found out, or when ten counts
+ *   never gave the same number twice in a row.
  */
 int unit_test_count_open_files(void);
 
