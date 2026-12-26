@@ -447,6 +447,22 @@ static int check_system_failures(void) {
   return failures;
 }
 
+/**
+ * Check that a failed dup() leaves the standard error alone.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_dup_failure(void) {
+  struct error_files files;
+  system_wrapper_fail(SYSTEM_CALL_DUP);
+  int status = open_error_files(&files);
+  system_wrapper_fail(SYSTEM_CALL_NONE);
+  int kept_is_there = file_exists(files.kept_path);
+  int outer_is_there = file_exists(files.outer_path);
+  return unit_test_report(KEEP, (status != 0) && (kept_is_there == 0) && (outer_is_there == 0), "no way back for the standard error: nothing is made");
+}
+
 /** {@inheritdoc} */
 int run_error_unit_tests(void) {
   int failures = check_calls();
@@ -457,6 +473,7 @@ int run_error_unit_tests(void) {
   failures += check_refused_ends();
   failures += check_unreadable_files();
   failures += check_system_failures();
+  failures += check_dup_failure();
   if (failures > 0) {
     printf("%d checks of the errors failed.\n", failures);
     return EXIT_FAILURE;
