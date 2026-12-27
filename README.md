@@ -31,8 +31,9 @@ passes by accident.
   block of memory behind, or leaves a file open.
 - **Every damaged copy of a text** for a function that reads one: cut short at each place, and with
   each byte changed, left out or doubled.
-- **No dependencies:** plain C11 and its standard library. It needs no framework, and only the
-  damaged copies take memory: each one is freed before the next.
+- **No dependencies:** plain C11 and its standard library, but for the ten functions under
+  [Requirements](#requirements). It needs no framework, and only the damaged copies take memory:
+  each one is freed before the next.
 
 ## Requirements
 
@@ -81,7 +82,7 @@ say whether anything failed:
 #include <stdlib.h>
 #include <test.h>
 
-// The function to test.
+/** The function to test. */
 static double mean(const double *numbers, size_t count) {
   double sum = 0;
   for (size_t i = 0; i < count; i++) {
@@ -124,6 +125,12 @@ When `mean()` forgets the last number, the first line is this one:
 [Failed] mean(): three prices: it is 1.25, and 3 is expected, within 0.
 ```
 
+- **Add up every result.** One that is left out is lost: the line says `[Failed]`, and the program
+  passes. `clang-tidy` finds such a call with its check `bugprone-unused-return-value`, when the
+  option `CheckedFunctions` of the check is `^unit_test_`.
+- **A test that expects a 0** from `unit_test_file_holds()` or `unit_test_stream_holds()` asks first
+  whether the file or the stream is there. One that is missing gives a 0 too.
+
 ### Example: test a function that reads and writes
 
 `write_total()` stands for a function of yours. The test gives it a file and a pipe, reads what it
@@ -134,7 +141,7 @@ wrote, and then lets the disk be full:
 #include <stdlib.h>
 #include <test.h>
 
-// The function to test: it adds up the digits that it reads.
+/** The function to test: it adds up the digits that it reads. */
 static int write_total(FILE *input, FILE *output) {
   int total = 0;
   for (int digit = fgetc(input); digit != EOF; digit = fgetc(input)) {
@@ -205,7 +212,7 @@ test tries it with every number of bytes that is too small for the table:
 #include <stdlib.h>
 #include <test.h>
 
-// The function to test: a header, and one row for each price.
+/** The function to test: a header, and one row for each price. */
 static int write_prices(FILE *output, const double *prices, size_t count) {
   if (fputs("price\n", output) == EOF) {
     return 1;
@@ -262,7 +269,7 @@ that you test give you its message:
 #include <string.h>
 #include <test.h>
 
-// The function to test: it refuses a price below 0.
+/** The function to test: it refuses a price below 0. */
 static int check_price(double price) {
   if (price < 0) {
     fprintf(stderr, "Error: the price %.2f is below 0.\n", price);
@@ -351,7 +358,7 @@ the same bytes:
 #include <stdlib.h>
 #include <test.h>
 
-// The function to test: it writes the numbers from 1 to a last one.
+/** The function to test: it writes the numbers from 1 to a last one. */
 static void write_numbers(FILE *file, int last) {
   for (int i = 1; i <= last; i++) {
     fprintf(file, "%d\n", i);
@@ -396,7 +403,7 @@ function that counts the blocks of memory in use, it also finds the group that l
 #include <stdlib.h>
 #include <test.h>
 
-// The program counts its own blocks here. A counter of liballocator does it for you.
+/** The program counts its own blocks here. A counter of liballocator does it for you. */
 static size_t used_blocks = 0;
 
 static size_t count_blocks(const void *context) {
@@ -452,14 +459,14 @@ It prints:
 ### Example: give a reader every damaged copy of a text
 
 `read_table()` stands for the function that you test. It gets the text cut short at each place, with
-each byte replaced by eight others, left out and doubled, and at last the text as it is. It returns
-0 when it did right: it took the text, or refused it as it should.
+each byte replaced by up to eight others, left out and doubled, and at last the text as it is. It
+returns 0 when it did right: it took the text, or refused it as it should.
 
 ```c
 #include <stdlib.h>
 #include <test.h>
 
-// The function to test: it takes every text that it is given.
+/** The function to test: it takes every text that it is given. */
 static int read_table(const char *text, size_t length, void *context) {
   (void)text;
   (void)length;
@@ -553,6 +560,9 @@ These calls have a new form:
 The compiler finds each of them, but for `unit_test_keep_errors()`. With the path of a file it
 returns 1, and nothing is kept.
 
+`unit_test_capture_errors()` and `unit_test_count_captured()` were plain C11. The two functions in
+their place need POSIX.
+
 Here the compiler finds nothing either, but a check that passed can fail now:
 
 - **An array that is compared with itself:** `unit_test_array()`, `unit_test_identical()` and
@@ -562,6 +572,8 @@ Here the compiler finds nothing either, but a check that passed can fail now:
 - **`unit_test_streams()` goes back to the start itself.** Version 1 read a file from where it was.
   Leave out the `rewind()` in front of it: it forgets that a write failed.
 - **A block counter that gives `SIZE_MAX`** says that it can't count, and the group fails.
+- **`unit_test_damaged_texts()` refuses `NULL` as the text,** also with a length of 0. Give an empty
+  text.
 
 ## Contributing
 

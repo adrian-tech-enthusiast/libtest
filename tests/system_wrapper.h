@@ -5,6 +5,7 @@
 #ifndef SYSTEM_WRAPPER_H
 #define SYSTEM_WRAPPER_H
 
+#include <poll.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <sys/types.h>
@@ -80,6 +81,11 @@ enum system_call {
   SYSTEM_CALL_FCNTL,
 
   /**
+   * poll() fails.
+   */
+  SYSTEM_CALL_POLL,
+
+  /**
    * getcwd() can't find out the folder.
    */
   SYSTEM_CALL_GETCWD,
@@ -140,23 +146,32 @@ void system_wrapper_open_max(long value);
 void system_wrapper_restore_open_max(void);
 
 /**
- * Let a file seem to come and go: of the next questions about this file number, fcntl()
+ * Let a file seem to come and go: of the next questions about this file number, poll()
  * says to the first that a file is open, to the second that none is, and so on.
  *
  * @param int descriptor
  *   The file number. No file should have it.
- * @param int question_count
+ * @param int answer_count
  *   How many questions get such an answer.
  */
-void system_wrapper_flicker(int descriptor, int question_count);
+void system_wrapper_flicker(int descriptor, int answer_count);
 
 /**
- * Tell how many times fcntl() was called.
+ * Tell how many file numbers poll() was asked about.
+ *
+ * @return size_t
+ *   Their number in all calls since the program started.
+ */
+size_t system_wrapper_question_count(void);
+
+/**
+ * Tell how many times mkdtemp() and mkstemp() were called: each time, the system is asked
+ * for a new name.
  *
  * @return size_t
  *   The number of calls since the program started.
  */
-size_t system_wrapper_fcntl_calls(void);
+size_t system_wrapper_name_count(void);
 
 /**
  * Take the place of tmpfile(). The linker sends each call of it here.
@@ -308,6 +323,21 @@ int __wrap_dup2(int descriptor, int second_descriptor);
 int __wrap_fcntl(int descriptor, int command, int number);
 
 /**
+ * Take the place of poll(). The linker sends each call of it here.
+ *
+ * @param struct pollfd *questions
+ *   The file numbers; each one gets its answer.
+ * @param nfds_t count
+ *   How many there are.
+ * @param int time
+ *   How long to wait for an event, in milliseconds.
+ *
+ * @return int
+ *   How many numbers have an answer; -1 when it fails.
+ */
+int __wrap_poll(struct pollfd *questions, nfds_t count, int time);
+
+/**
  * Take the place of sysconf(). The linker sends each call of it here.
  *
  * @param int name
@@ -354,5 +384,27 @@ char *__wrap_getcwd(char *path, size_t size);
  *   0 on success; otherwise -1.
  */
 int __wrap_chdir(const char *path);
+
+/**
+ * Take the place of mkdtemp(). The linker sends each call of it here.
+ *
+ * @param char *path
+ *   The path, which ends with XXXXXX. It gets the name of the new folder.
+ *
+ * @return char*
+ *   The path; NULL when the folder can't be made.
+ */
+char *__wrap_mkdtemp(char *path);
+
+/**
+ * Take the place of mkstemp(). The linker sends each call of it here.
+ *
+ * @param char *path
+ *   The path, which ends with XXXXXX. It gets the name of the new file.
+ *
+ * @return int
+ *   The number of the open file; -1 when it can't be made.
+ */
+int __wrap_mkstemp(char *path);
 
 #endif // SYSTEM_WRAPPER_H

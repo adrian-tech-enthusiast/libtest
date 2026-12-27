@@ -30,8 +30,9 @@ int main(void) {
     {"the open files", run_open_files_unit_tests},
     {"the output", run_output_unit_tests}
   };
-  // They need a program that is in no folder of its own.
-  int folder_status = run_folder_unit_tests();
+  // Its tests need a program that is in no folder of its own.
+  const struct unit_test_group folder_group = {"the folder", run_folder_unit_tests};
+  int folder_status = unit_test_run_groups(&folder_group, 1, NULL, NULL);
   if (unit_test_enter_folder("build") != 0) {
     return EXIT_FAILURE;
   }

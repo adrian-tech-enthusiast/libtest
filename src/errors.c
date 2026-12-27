@@ -86,8 +86,10 @@ int unit_test_keep_errors(const char *folder) {
     return 1;
   }
   // The way back comes before the file. When the standard error is closed, the file
-  // would get its number, and be taken for the standard error. A program that the test
-  // starts doesn't get the way back: it could write around the file.
+  // would get its number, and be taken for the standard error. The way back lies above the
+  // three standard streams: a program that has closed its input would read from it
+  // otherwise. A program that the test starts doesn't get the way back: it could write
+  // around the file.
   int error_number = fileno(stderr);
   int kept_number = fcntl(error_number, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
   if (kept_number == -1) {

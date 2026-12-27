@@ -229,6 +229,7 @@ static const struct value_case value_cases[] = {
   {"a tolerance of -0.0", 2.5F, 2.5F, -0.0F},
   {"a negative tolerance", 2.5F, 2.5F, -0.5F},
   {"a tolerance that is not a number", 2.5F, 2.5F, NAN},
+  {"an infinite tolerance", 2.5F, 2.5F, INFINITY},
   {NULL, 2.5F, 2.5F, 0},
 };
 
@@ -240,7 +241,6 @@ static const struct value_case infinity_cases[] = {
   {"the other infinity", INFINITY, -INFINITY, 1024},
   {"an infinity, not expected", INFINITY, 1, 1024},
   {"a number in place of an infinity", 1, INFINITY, 1024},
-  {"an infinite tolerance", 2.5F, 2.5F, INFINITY},
 };
 
 /**
@@ -421,16 +421,30 @@ static void show_unit_test_valuef(void) {
 }
 
 /**
+ * Tell whether a long double has more digits than a double here. Valgrind calculates with 64
+ * bits, and so do some machines.
+ *
+ * @return int
+ *   1 when it has; otherwise 0.
+ */
+static int has_long_digits(void) {
+  // The number comes from a text: gcc would work the sum out itself, with all digits.
+  long double one = strtold("1", NULL);
+  long double next = one + LDBL_EPSILON;
+  return next > one;
+}
+
+/**
  * Compare the numbers of both tables as long doubles.
  */
 static void show_unit_test_valuel(void) {
   printf("\nunit_test_valuel()\n");
   show_long_doubles(value_cases, VALUE_COUNT);
   // Valgrind has no infinite long double. A double prints the same lines there.
-  if (getenv("UNDER_VALGRIND") != NULL) {
-    show_doubles(infinity_cases, INFINITY_COUNT);
-  } else {
+  if (has_long_digits()) {
     show_long_doubles(infinity_cases, INFINITY_COUNT);
+  } else {
+    show_doubles(infinity_cases, INFINITY_COUNT);
   }
 }
 
@@ -446,6 +460,7 @@ static void show_arrays(void) {
   const struct array_case cases[] = {
     {"the same numbers", numbers, same_numbers, 3, 0},
     {"the same array twice", numbers, numbers, 3, 0},
+    {"the same array of one number", numbers, numbers, 1, 0},
     {"two parts of one array", numbers, &numbers[1], 1, 1},
     {"each one within the tolerance", close_numbers, numbers, 3, 0.5},
     {"the first of two differences", other_numbers, numbers, 3, 0.5},
@@ -476,6 +491,7 @@ static void show_identical(void) {
   const struct array_case cases[] = {
     {"the same bits", numbers, same_numbers, 3, 0},
     {"the same array twice", numbers, numbers, 3, 0},
+    {"the same array of one number", numbers, numbers, 1, 0},
     {"the first of two differences", numbers, other_numbers, 3, 0},
     {"a difference behind the end", numbers, other_numbers, 1, 0},
     {"0.0 and -0.0", numbers, signs, 3, 0},
@@ -503,6 +519,7 @@ static void show_identical_floats(void) {
   const struct float_array_case cases[] = {
     {"the same bits", numbers, same_numbers, 3},
     {"the same array twice", numbers, numbers, 3},
+    {"the same array of one number", numbers, numbers, 1},
     {"the first of two differences", numbers, other_numbers, 3},
     {"a difference behind the end", numbers, other_numbers, 1},
     {"0.0 and -0.0", numbers, signs, 3},
@@ -1008,6 +1025,8 @@ static void show_damaged_texts(void) {
   result = unit_test_damaged_texts("a CSV table", "ab", 2, NULL, NULL);
   show(result);
   result = unit_test_damaged_texts("a CSV table", NULL, 2, accept_every_text, NULL);
+  show(result);
+  result = unit_test_damaged_texts("a CSV table", NULL, 0, accept_every_text, NULL);
   show(result);
 }
 

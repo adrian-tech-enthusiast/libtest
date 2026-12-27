@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/resource.h>
 #include <unistd.h>
 #include "../include/test.h"
 #include "kept_output.h"
@@ -39,7 +40,13 @@
 /**
  * A limit above that number, for a test that counts the questions.
  */
-#define SMALL_LIMIT 256
+#define SMALL_LIMIT 250
+
+/**
+ * The limit for files with numbers on both sides of 256 and of 512. One call of poll() asks
+ * about 256 numbers, so the last call has one number only.
+ */
+#define EDGE_LIMIT 513
 
 /**
  * The room for the line of a group.
@@ -145,6 +152,106 @@ static int check_close_on_exec(void) {
 }
 
 /**
+ * Find how many files the system lets this program open.
+ *
+ * @return rlim_t
+ *   The limit; 0 when it can't be found out.
+ */
+static rlim_t find_system_limit(void) {
+  struct rlimit limits = {.rlim_cur = 0};
+  getrlimit(RLIMIT_NOFILE, &limits);
+  return limits.rlim_cur;
+}
+
+/**
+ * Set how many files the system lets this program open.
+ *
+ * @param rlim_t limit
+ *   The new limit.
+ */
+static void set_system_limit(rlim_t limit) {
+  struct rlimit limits = {.rlim_cur = 0};
+  getrlimit(RLIMIT_NOFILE, &limits);
+  limits.rlim_cur = limit;
+  setrlimit(RLIMIT_NOFILE, &limits);
+}
+
+/**
+ * Check a system that lets the program open fewer files than one call of poll() asks about:
+ * Linux refuses a call with more numbers than that.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_small_system_limit(void) {
+  int before = unit_test_count_open_files();
+  rlim_t earlier_limit = find_system_limit();
+  set_system_limit(SMALL_LIMIT);
+  rlim_t small_limit = find_system_limit();
+  int count = unit_test_count_open_files();
+  set_system_limit(earlier_limit);
+  return unit_test_report(COUNT, small_limit == SMALL_LIMIT && count == before, "a system that allows 250 open files");
+}
+
+/**
+ * Count the open files while there is one more, with a number that the test wants.
+ *
+ * @param int number
+ *   The number of this file. No other file has it.
+ *
+ * @return int
+ *   The count; -1 when the file can't get the number.
+ */
+static int count_with_file_at(int number) {
+  int descriptor = dup2(STDOUT_FILENO, number);
+  if (descriptor == -1) {
+    return -1;
+  }
+  int count = unit_test_count_open_files();
+  close(descriptor);
+  return count;
+}
+
+/**
+ * Check files whose numbers are the first and the last ones of a call of poll().
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_edge_numbers(void) {
+  const int numbers[] = {255, 256, 511, 512};
+  int before = unit_test_count_open_files();
+  rlim_t earlier_limit = find_system_limit();
+  set_system_limit(EDGE_LIMIT);
+  int right_count = 0;
+  for (size_t i = 0; i < 4; i++) {
+    int count = count_with_file_at(numbers[i]);
+    right_count += count == before + 1;
+  }
+  set_system_limit(earlier_limit);
+  return unit_test_report(COUNT, right_count == 4, "a file with the number 255, 256, 511 or 512");
+}
+
+/**
+ * Check one end of a pipe whose other end is closed: poll() gives an event for it that
+ * nobody asked for, and it is open all the same.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_half_pipe(void) {
+  int before = unit_test_count_open_files();
+  int ends[2];
+  if (pipe(ends) != 0) {
+    return unit_test_report(COUNT, 0, "there is a pipe");
+  }
+  close(ends[1]);
+  int count = unit_test_count_open_files();
+  close(ends[0]);
+  return unit_test_report(COUNT, count == before + 1, "a pipe whose other end is closed");
+}
+
+/**
  * Count the open files with another limit of the system.
  *
  * @param long limit
@@ -171,12 +278,13 @@ static int check_limits(void) {
   int before = unit_test_count_open_files();
   int count = count_with_limit(3);
   int failure_count = unit_test_report(COUNT, count == 3, "only the three standard streams are asked about");
-  count = count_with_limit(MAX_DESCRIPTOR_LIMIT);
-  failure_count += unit_test_report(COUNT, count == before, "a limit of 65536 asks about every file");
-  size_t calls_before = system_wrapper_fcntl_calls();
+  // Valgrind has files of its own above the limit of the system, and they are open too.
+  int most = count_with_limit(MAX_DESCRIPTOR_LIMIT);
+  failure_count += unit_test_report(COUNT, most >= before, "a limit of 65536 asks about every file");
+  size_t questions_before = system_wrapper_question_count();
   count = count_with_limit(MAX_DESCRIPTOR_LIMIT + 1);
-  size_t call_count = system_wrapper_fcntl_calls() - calls_before;
-  failure_count += unit_test_report(COUNT, count == before && call_count == (size_t)2 * MAX_DESCRIPTOR_LIMIT, "a limit above 65536 is cut to 65536, and the files are counted twice");
+  size_t question_count = system_wrapper_question_count() - questions_before;
+  failure_count += unit_test_report(COUNT, count == most && question_count == (size_t)2 * MAX_DESCRIPTOR_LIMIT, "a limit above 65536 is cut to 65536, and the files are counted twice");
   count = count_with_limit(0);
   failure_count += unit_test_report(COUNT, count == -1, "a limit of 0 gives -1");
   count = count_with_limit(-1);
@@ -200,11 +308,11 @@ static int check_passing_file(void) {
   failure_count += unit_test_report(COUNT, late == before, "a file that comes and goes during eight counts");
 
   system_wrapper_flicker(FREE_DESCRIPTOR, 100);
-  size_t calls_before = system_wrapper_fcntl_calls();
+  size_t questions_before = system_wrapper_question_count();
   int never = count_with_limit(SMALL_LIMIT);
-  size_t call_count = system_wrapper_fcntl_calls() - calls_before;
+  size_t question_count = system_wrapper_question_count() - questions_before;
   system_wrapper_flicker(FREE_DESCRIPTOR, 0);
-  failure_count += unit_test_report(COUNT, never == -1 && call_count == (size_t)10 * SMALL_LIMIT, "ten counts that never give the same number twice in a row give -1");
+  failure_count += unit_test_report(COUNT, never == -1 && question_count == (size_t)10 * SMALL_LIMIT, "ten counts that never give the same number twice in a row give -1");
   return failure_count;
 }
 
@@ -249,6 +357,22 @@ static int check_group_without_count(void) {
   failure_count += check_uncounted_files(&good_group, "a group fails when the number of open files can't be found out at all");
   system_wrapper_open_max(-1);
   return failure_count + check_uncounted_files(&repairing_group, "a group fails when the number of open files can't be found out before it");
+}
+
+/**
+ * Check a poll() that fails each time: the two counts are the same, and still nothing is
+ * known.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_failing_poll(void) {
+  const struct unit_test_group group = {"a good group without poll()", run_good_group};
+  system_wrapper_fail(SYSTEM_CALL_POLL);
+  int count = unit_test_count_open_files();
+  int failure_count = check_uncounted_files(&group, "a group fails when poll() fails before it and after it");
+  system_wrapper_fail(SYSTEM_CALL_NONE);
+  return failure_count + unit_test_report(COUNT, count == -1, "a poll() that fails gives -1");
 }
 
 /**
@@ -327,8 +451,12 @@ int run_open_files_unit_tests(void) {
   failure_count += check_two_files();
   failure_count += check_close_on_exec();
   failure_count += check_limits();
+  failure_count += check_small_system_limit();
+  failure_count += check_edge_numbers();
+  failure_count += check_half_pipe();
   failure_count += check_passing_file();
   failure_count += check_group_without_count();
+  failure_count += check_failing_poll();
   failure_count += check_group_without_blocks();
   if (failure_count > 0) {
     printf("%d checks of the open files failed.\n", failure_count);
