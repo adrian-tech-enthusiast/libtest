@@ -338,6 +338,24 @@ int __wrap_fcntl(int descriptor, int command, int number);
 int __wrap_poll(struct pollfd *questions, nfds_t count, int time);
 
 /**
+ * Take the place of __poll_chk(), and do what __wrap_poll() does. With _FORTIFY_SOURCE, gcc
+ * calls this one in place of poll() where it can't prove that the count fits.
+ *
+ * @param struct pollfd *questions
+ *   The file numbers; each one gets its answer.
+ * @param nfds_t count
+ *   How many there are.
+ * @param int time
+ *   How long to wait for an event, in milliseconds.
+ * @param size_t room
+ *   How many bytes the questions have; not used.
+ *
+ * @return int
+ *   How many numbers have an answer; -1 when it fails.
+ */
+int __wrap___poll_chk(struct pollfd *questions, nfds_t count, int time, size_t room);
+
+/**
  * Take the place of sysconf(). The linker sends each call of it here.
  *
  * @param int name
@@ -373,6 +391,22 @@ void *__wrap_malloc(size_t size);
  *   The path; NULL when it can't be found out.
  */
 char *__wrap_getcwd(char *path, size_t size);
+
+/**
+ * Take the place of __getcwd_chk(), and do what __wrap_getcwd() does. With _FORTIFY_SOURCE,
+ * gcc calls this one in place of getcwd() where it can't prove that the size fits.
+ *
+ * @param char *path
+ *   Receives the folder of the program.
+ * @param size_t size
+ *   Its room.
+ * @param size_t room
+ *   How many bytes the path has as gcc sees it; not used.
+ *
+ * @return char*
+ *   The path; NULL when it can't be found out.
+ */
+char *__wrap___getcwd_chk(char *path, size_t size, size_t room);
 
 /**
  * Take the place of chdir(). The linker sends each call of it here.
