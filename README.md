@@ -4,8 +4,8 @@
 |---|---|
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libtest/actions/workflows/unit-tests.yml) |
 
-A C library of helpers for tests: compare numbers and arrays, give a test the streams it needs, and
-report each check. A comparison that can't show anything fails, so no check passes by accident.
+A C library of helpers for tests: compare numbers, texts and streams, give a test the streams and files
+it needs, and report each check. A comparison that can't show anything fails, so no check passes by accident.
 
 ## Features
 
@@ -16,11 +16,15 @@ report each check. A comparison that can't show anything fails, so no check pass
 - **Arrays:** a failure names the first number that differs.
 - **The same bits:** for code that has to give the same result in every run.
 - **Nothing passes by accident:** "not a number" passes only where you expect it. A tolerance that is
-  negative or infinite, a missing array and an array without numbers all fail.
+  negative or infinite, a missing array, an array without numbers and an array that is compared with itself
+  all fail. So does a stream of which a write was lost.
+- **Nothing is lost in a crash:** each line is written out at once, also when the output goes through a pipe.
 - **Streams to test with:** a file that holds a text, a pipe that can't go back, a pipe whose read fails after
   its text, a disk that is full, and one that fills up in the middle of a file.
 - **The message of one call:** a test can read what a single call writes to the standard error.
-- **What is printed as an error** can be counted, to show that a whole program prints nothing.
+- **A folder for each run of the tests:** two runs at the same time don't disturb each other, and a test that
+  leaves a file behind is noticed.
+- **Planned numbers** in the place of a random generator.
 - **The groups of a test program:** one call runs them all, and names each one that fails, leaves a block of
   memory behind, or leaves a file open.
 - **Every damaged copy of a text** for a function that reads one: cut short at each place, and with each byte
@@ -30,10 +34,11 @@ report each check. A comparison that can't show anything fails, so no check pass
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Eight functions need more than C11:
+You need a C compiler, such as `gcc` or `clang`. Ten functions need more than C11:
 
 - `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()`,
-  `unit_test_take_errors()`, `unit_test_count_open_files()` and `unit_test_run_groups()` need POSIX.
+  `unit_test_take_errors()`, `unit_test_enter_folder()`, `unit_test_leave_folder()`,
+  `unit_test_count_open_files()` and `unit_test_run_groups()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 
@@ -149,11 +154,10 @@ int main(void) {
 
   int file_status = write_total(input, output);
   int pipe_status = write_total(pipe_input, output);
-  int is_right = unit_test_stream_holds(output, "10\n10\n", 6);
   int failures = unit_test_report("write_total()", (file_status == 0) && (pipe_status == 0), "a file and a pipe can be read");
-  failures += unit_test_report("write_total()", is_right, "both totals are written");
+  failures += unit_test_stream_text("write_total(): both totals are written", output, "10\n10\n", 6);
 
-  rewind(input);
+  fseek(input, 0, SEEK_SET);
   int full_status = write_total(input, full_disk);
   failures += unit_test_report("write_total()", (full_status == 1), "a full disk is noticed");
 
@@ -175,6 +179,15 @@ It prints:
 [Passed] write_total(): both totals are written.
 [Passed] write_total(): a full disk is noticed.
 ```
+
+If the second total was wrong, the line would show both texts, as `unit_test_text()` does:
+
+```
+[Failed] write_total(): both totals are written: at index 3, it is "10<0a>55<0a>", and "10<0a>10<0a>" is expected.
+```
+
+- **The comparison goes back to the start itself,** and refuses a stream of which a write was lost.
+- **Go back with `fseek()`,** as this test does with its input. `rewind()` forgets that a write failed.
 
 ### Example: a disk that fills up in the middle of a table
 
@@ -254,15 +267,15 @@ static int check_price(double price) {
 
 int main(void) {
   char text[100];
-  unit_test_keep_errors("errors.txt");
+  unit_test_keep_errors(".");
   int status = check_price(-2.5);
-  long length = unit_test_take_errors("errors.txt", text, sizeof(text));
+  long length = unit_test_take_errors(text, sizeof(text));
   int is_right = (length > 0) && (strcmp(text, "Error: the price -2.50 is below 0.\n") == 0);
   int failures = unit_test_report("check_price()", (status == 1) && is_right, "a price below 0 is refused, and the message names it");
 
-  unit_test_keep_errors("errors.txt");
+  unit_test_keep_errors(".");
   status = check_price(2.5);
-  length = unit_test_take_errors("errors.txt", text, sizeof(text));
+  length = unit_test_take_errors(text, sizeof(text));
   failures += unit_test_report("check_price()", (status == 0) && (length == 0), "a good price gives no message");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -275,8 +288,8 @@ It prints:
 [Passed] check_price(): a good price gives no message.
 ```
 
-- **The errors go to the file in between,** which `unit_test_take_errors()` removes. Take one in the folder of
-  your build.
+- **The errors go to a file in between,** such as `errors-a1b2c3` in the folder that you name. Take the folder
+  of your build. `unit_test_take_errors()` removes the file.
 - **The result is the number of bytes.** When it is as large as the room or larger, the text is cut.
 - **When the program crashes in between,** the file stays, with everything that was written to it.
 
@@ -315,8 +328,8 @@ With a comma in the place of the semicolon, the line shows where the first diffe
 
 ### Example: compare two streams
 
-`unit_test_streams()` reads two streams from where they stand to their ends, and passes when they hold the
-same bytes:
+`unit_test_streams()` reads two streams from their start to their ends, and passes when they hold the same
+bytes:
 
 ```c
 #include <stdio.h>
@@ -338,9 +351,6 @@ int main(void) {
   }
   write_numbers(first, 3);
   write_numbers(second, 3);
-  // Both were just written, so they go back to their start.
-  rewind(first);
-  rewind(second);
   int failures = unit_test_streams("two runs write the same", first, second);
   fclose(first);
   fclose(second);
@@ -360,7 +370,7 @@ If the second run stopped at 2, the line would show where:
 [Failed] two runs write the same: at index 4, the first stream has "3", and the second ends.
 ```
 
-Two streams with nothing left to read are a failure too: a test that wrote nothing would pass otherwise.
+Two streams with nothing to read are a failure too: a test that wrote nothing would pass otherwise.
 
 ### Example: run the groups of a test program
 
@@ -468,7 +478,7 @@ It prints:
 | Do two runs give the same result, to the last bit? | `unit_test_identical()` |
 | Is the sign of a zero right? | `unit_test_is_same_number()`, and report the answer |
 | Is a text the right one? | `unit_test_text()` |
-| Did a function write the right text to a file? | `unit_test_stream_holds()`, and report the answer |
+| Did a function write the right text to a file? | `unit_test_stream_text()` |
 | Did two runs write the same file? | `unit_test_streams()` |
 | Anything else, such as a pointer | your own comparison, with `unit_test_report()` |
 
@@ -496,12 +506,15 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_open_unfinished_pipe()` | open a pipe that gives a text, and whose next read fails |
 | `unit_test_open_nearly_full_disk()` | opens a disk that takes some bytes and is full then |
 | `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
-| `unit_test_text()` | compare two texts |
-| `unit_test_streams()` | compare two streams from where they stand |
+| `unit_test_text()` | compares two texts |
+| `unit_test_stream_text()` | compares what a stream holds with a text |
+| `unit_test_streams()` | compares what two streams hold |
+| `unit_test_write_file()`, `unit_test_file_holds()` | write a file, and tell whether one holds some bytes and nothing else |
 | `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails, leaves a block, or leaves a file open |
 | `unit_test_count_open_files()` | counts how many files the process has open |
 | `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
-| `unit_test_capture_errors()`, `unit_test_count_captured()` | send the standard error to a file, and count its bytes. This can't be undone, so it belongs in a test program of its own |
+| `unit_test_enter_folder()`, `unit_test_leave_folder()` | make a folder for one run of the tests and go there, and go back when nothing is left in it |
+| `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
 
 ## Contributing

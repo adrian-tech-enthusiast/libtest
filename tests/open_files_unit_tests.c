@@ -5,6 +5,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -194,6 +195,76 @@ static int check_group_without_count(void) {
   return failures;
 }
 
+/**
+ * How many blocks the next counts give, as a counter that stops working.
+ */
+struct planned_counts {
+
+  /**
+   * The count before the group.
+   *
+   * @var size_t before.
+   */
+  size_t before;
+
+  /**
+   * The count after it.
+   *
+   * @var size_t after.
+   */
+  size_t after;
+
+  /**
+   * How often it was asked for.
+   *
+   * @var int call_count.
+   */
+  int call_count;
+};
+
+/**
+ * Give the planned count of blocks.
+ *
+ * @param const void *context
+ *   The place that has the address of the counts: the counter itself may not change.
+ *
+ * @return size_t
+ *   The count before the group, and then the one after it.
+ */
+static size_t count_planned_blocks(const void *context) {
+  struct planned_counts *const *place = context;
+  struct planned_counts *counts = *place;
+  counts->call_count++;
+  return (counts->call_count == 1) ? counts->before : counts->after;
+}
+
+/**
+ * Check that a group fails when the number of blocks can't be found out: before it, after
+ * it, and both times, where the two numbers are the same.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_group_without_blocks(void) {
+  const struct unit_test_group group = {"a good group", run_good_group};
+  struct planned_counts counts[] = {
+    {.before = 3, .after = 3},
+    {.before = SIZE_MAX, .after = 3},
+    {.before = 3, .after = SIZE_MAX},
+    {.before = SIZE_MAX, .after = SIZE_MAX}
+  };
+  int results[4];
+  for (size_t i = 0; i < 4; i++) {
+    struct planned_counts *planned = &counts[i];
+    results[i] = unit_test_run_groups(&group, 1, count_planned_blocks, &planned);
+  }
+  int failures = unit_test_report("unit_test_run_groups()", results[0] == EXIT_SUCCESS, "a group passes with the same number of blocks");
+  failures += unit_test_report("unit_test_run_groups()", results[1] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out before it");
+  failures += unit_test_report("unit_test_run_groups()", results[2] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out after it");
+  failures += unit_test_report("unit_test_run_groups()", results[3] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out at all");
+  return failures;
+}
+
 /** {@inheritdoc} */
 int run_open_files_unit_tests(void) {
   int failures = check_open_and_close();
@@ -201,6 +272,7 @@ int run_open_files_unit_tests(void) {
   failures += check_limit();
   failures += check_passing_file();
   failures += check_group_without_count();
+  failures += check_group_without_blocks();
   if (failures > 0) {
     printf("%d checks of the open files failed.\n", failures);
     return EXIT_FAILURE;

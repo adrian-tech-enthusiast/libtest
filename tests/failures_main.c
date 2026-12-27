@@ -1,7 +1,10 @@
 #include <float.h>
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 #include "../include/test.h"
 
 /**
@@ -328,11 +331,14 @@ static void show_values(void) {
  */
 static void show_arrays(void) {
   const double numbers[] = {1, 2, NAN};
+  const double same_numbers[] = {1, 2, NAN};
   const double close_numbers[] = {1.5, 1.5, NAN};
   const double other_numbers[] = {1, 2.75, 3};
   const double first_numbers[] = {4, 2, NAN};
   const struct array_case cases[] = {
-    {"the same numbers", numbers, numbers, 3, 0},
+    {"the same numbers", numbers, same_numbers, 3, 0},
+    {"the same array twice", numbers, numbers, 3, 0},
+    {"two parts of one array", numbers, &numbers[1], 1, 1},
     {"each one within the tolerance", close_numbers, numbers, 3, 0.5},
     {"the first of two differences", other_numbers, numbers, 3, 0.5},
     {"a difference behind the end", other_numbers, numbers, 1, 0.5},
@@ -341,8 +347,8 @@ static void show_arrays(void) {
     {"nothing to check", NULL, numbers, 3, 0},
     {"nothing expected", numbers, NULL, 3, 0},
     {"no numbers", numbers, numbers, 0, 0},
-    {"a negative tolerance", numbers, numbers, 3, -0.5},
-    {NULL, numbers, numbers, 3, 0},
+    {"a negative tolerance", numbers, same_numbers, 3, -0.5},
+    {NULL, numbers, same_numbers, 3, 0},
   };
   printf("\nunit_test_array()\n");
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -356,10 +362,12 @@ static void show_arrays(void) {
  */
 static void show_identical(void) {
   const double numbers[] = {0.0, 1, NAN};
+  const double same_numbers[] = {0.0, 1, NAN};
   const double other_numbers[] = {0.0, 1 + DBL_EPSILON, 2};
   const double signs[] = {-0.0, 1, -NAN};
   const struct array_case cases[] = {
-    {"the same bits", numbers, numbers, 3, 0},
+    {"the same bits", numbers, same_numbers, 3, 0},
+    {"the same array twice", numbers, numbers, 3, 0},
     {"the first of two differences", numbers, other_numbers, 3, 0},
     {"a difference behind the end", numbers, other_numbers, 1, 0},
     {"0.0 and -0.0", numbers, signs, 3, 0},
@@ -367,7 +375,7 @@ static void show_identical(void) {
     {"no first array", NULL, numbers, 3, 0},
     {"no second array", numbers, NULL, 3, 0},
     {"no numbers", numbers, numbers, 0, 0},
-    {NULL, numbers, numbers, 3, 0},
+    {NULL, numbers, same_numbers, 3, 0},
   };
   printf("\nunit_test_identical()\n");
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -381,10 +389,12 @@ static void show_identical(void) {
  */
 static void show_identical_floats(void) {
   const float numbers[] = {0.0F, 1, NAN};
+  const float same_numbers[] = {0.0F, 1, NAN};
   const float other_numbers[] = {0.0F, 1 + FLT_EPSILON, 2};
   const float signs[] = {-0.0F, 1, -NAN};
   const struct float_array_case cases[] = {
-    {"the same bits", numbers, numbers, 3},
+    {"the same bits", numbers, same_numbers, 3},
+    {"the same array twice", numbers, numbers, 3},
     {"the first of two differences", numbers, other_numbers, 3},
     {"a difference behind the end", numbers, other_numbers, 1},
     {"0.0 and -0.0", numbers, signs, 3},
@@ -392,7 +402,7 @@ static void show_identical_floats(void) {
     {"no first array", NULL, numbers, 3},
     {"no second array", numbers, NULL, 3},
     {"no numbers", numbers, numbers, 0},
-    {NULL, numbers, numbers, 3},
+    {NULL, numbers, same_numbers, 3},
   };
   printf("\nunit_test_identicalf()\n");
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -402,7 +412,47 @@ static void show_identical_floats(void) {
 }
 
 /**
- * Compare texts.
+ * Compare texts with unit_test_text().
+ *
+ * @param const struct text_case *cases
+ *   The texts.
+ * @param size_t case_count
+ *   How many cases there are.
+ */
+static void show_text_lines(const struct text_case *cases, size_t case_count) {
+  printf("\nunit_test_text()\n");
+  for (size_t i = 0; i < case_count; i++) {
+    int result = unit_test_text(cases[i].name, cases[i].actual, cases[i].expected);
+    show(result);
+  }
+}
+
+/**
+ * Compare the same texts with unit_test_stream_text(). The lines are the same too, but
+ * where a text is missing.
+ *
+ * @param const struct text_case *cases
+ *   The texts.
+ * @param size_t case_count
+ *   How many cases there are.
+ */
+static void show_stream_text_lines(const struct text_case *cases, size_t case_count) {
+  printf("\nunit_test_stream_text()\n");
+  for (size_t i = 0; i < case_count; i++) {
+    const struct text_case *line = &cases[i];
+    size_t actual_length = (line->actual == NULL) ? 0 : strlen(line->actual);
+    size_t expected_length = (line->expected == NULL) ? 0 : strlen(line->expected);
+    FILE *stream = unit_test_open_text(line->actual, actual_length);
+    int result = unit_test_stream_text(line->name, stream, line->expected, expected_length);
+    show(result);
+    if (stream != NULL) {
+      fclose(stream);
+    }
+  }
+}
+
+/**
+ * Compare texts, as they are and in a stream.
  */
 static void show_texts(void) {
   // Each group of ten has its own first letter: index 25 is the 5 of c.
@@ -427,6 +477,7 @@ static void show_texts(void) {
     {"bytes that can't be printed", "a\r\n\t\x1F\x7F\xC3\xBC ~", "a\n"},
     {"a line of 60 bytes is whole", exact, "a123456789b123456789c123456789d123456789e123456789f12345678"},
     {"one byte more is cut", one_more, "a"},
+    {"the first byte of a long text differs", whole, "b"},
     {"a difference at index 20: both from their start", whole, early},
     {"a difference at index 21: both from index 1", whole, late},
     {"a long text that ends too early", whole, longer},
@@ -434,11 +485,51 @@ static void show_texts(void) {
     {"a long text where a short one was expected", whole, "a123456789b123456789c123456789"},
     {NULL, "id", "id"},
   };
-  printf("\nunit_test_text()\n");
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    int result = unit_test_text(cases[i].name, cases[i].actual, cases[i].expected);
-    show(result);
-  }
+  size_t case_count = sizeof(cases) / sizeof(cases[0]);
+  show_text_lines(cases, case_count);
+  show_stream_text_lines(cases, case_count);
+}
+
+/**
+ * Compare a text with streams that have a zero byte, that can't go back, or that can't be
+ * read.
+ */
+static void show_special_stream_texts(void) {
+  FILE *stream = unit_test_open_text("a\0b", 3);
+  int result = unit_test_stream_text("a zero byte is a byte like any other", stream, "a\0c", 3);
+  show(result);
+  result = unit_test_stream_text("the same stream again, from its start", stream, "a\0b", 3);
+  show(result);
+  result = unit_test_stream_text("only the zero byte is too much", stream, "a", 1);
+  show(result);
+  fclose(stream);
+
+  stream = unit_test_open_pipe("xabc", 4);
+  fgetc(stream);
+  result = unit_test_stream_text("a pipe is read from where it is", stream, "abd", 3);
+  show(result);
+  fclose(stream);
+
+  // The read behind the text fails, so nobody knows what the stream has there.
+  int writing_end = -1;
+  stream = unit_test_open_unfinished_pipe("abc", 3, &writing_end);
+  result = unit_test_stream_text("a read error behind the text", stream, "abc", 3);
+  show(result);
+  result = unit_test_stream_text("the stream that failed", stream, "", 0);
+  show(result);
+  fclose(stream);
+  close(writing_end);
+  stream = unit_test_open_unfinished_pipe("abc", 3, &writing_end);
+  result = unit_test_stream_text("a read error behind the difference", stream, "axc", 3);
+  show(result);
+  fclose(stream);
+  close(writing_end);
+
+  // A folder can be opened, and fails when it is read.
+  stream = fopen("/", "rb");
+  result = unit_test_stream_text("a folder", stream, "", 0);
+  show(result);
+  fclose(stream);
 }
 
 /**
@@ -470,49 +561,82 @@ static void show_streams(void) {
 }
 
 /**
- * Compare streams that don't start at their first byte, that can't be read, or that
- * are missing.
+ * Compare streams that were read before: a file goes back to its start, and a pipe goes on
+ * from where it is.
  */
-static void show_refused_streams(void) {
-  FILE *first = unit_test_open_text("xxabc", 5);
-  FILE *second = unit_test_open_text("yabd", 4);
+static void show_used_streams(void) {
+  FILE *first = unit_test_open_text("abc", 3);
+  FILE *second = unit_test_open_text("abd", 3);
+  fgetc(first);
+  fseek(second, 0, SEEK_END);
+  int result = unit_test_streams("two files, from their start up to c and d", first, second);
+  show(result);
+  result = unit_test_streams("the same two files again", first, second);
+  show(result);
+  fclose(first);
+  fclose(second);
+
+  first = unit_test_open_pipe("xxabc", 5);
+  second = unit_test_open_pipe("yabd", 4);
   fgetc(first);
   fgetc(first);
   fgetc(second);
-  int result = unit_test_streams("from where they stand, up to c and d", first, second);
+  result = unit_test_streams("two pipes, from where they are up to c and d", first, second);
   show(result);
-  result = unit_test_streams("both are at their end now", first, second);
+  result = unit_test_streams("both pipes are at their end now", first, second);
   show(result);
+  fclose(first);
+  fclose(second);
+}
 
+/**
+ * Compare streams that can't be read, that failed before, or that are missing.
+ */
+static void show_refused_streams(void) {
+  FILE *file = unit_test_open_text("abc", 3);
   // A folder can be opened, and fails when it is read.
   FILE *folder = fopen("/", "rb");
-  rewind(first);
-  result = unit_test_streams("the first is a folder", folder, first);
+  int result = unit_test_streams("the first is a folder", folder, file);
   show(result);
-  rewind(first);
-  result = unit_test_streams("the second is a folder", first, folder);
+  result = unit_test_streams("the first failed before", folder, file);
+  show(result);
+  result = unit_test_streams("the second failed before", file, folder);
+  show(result);
+  clearerr(folder);
+  result = unit_test_streams("the second is a folder", file, folder);
   show(result);
   FILE *empty = unit_test_open_text("", 0);
+  clearerr(folder);
   result = unit_test_streams("a folder and an empty file", folder, empty);
   show(result);
-  result = unit_test_streams("no first stream", NULL, first);
+  result = unit_test_streams("no first stream", NULL, file);
   show(result);
-  result = unit_test_streams("no second stream", first, NULL);
+  result = unit_test_streams("no second stream", file, NULL);
   show(result);
-
   // Read in turns, its bytes would be two times "ab".
   FILE *twice = unit_test_open_text("aabb", 4);
   result = unit_test_streams("the same stream twice", twice, twice);
   show(result);
-  rewind(first);
-  rewind(second);
-  result = unit_test_streams(NULL, first, second);
+  result = unit_test_streams(NULL, file, twice);
   show(result);
-  fclose(first);
-  fclose(second);
+  fclose(file);
   fclose(folder);
   fclose(empty);
   fclose(twice);
+}
+
+/**
+ * Count the blocks, without finding out how many there are.
+ *
+ * @param const void *context
+ *   Not used.
+ *
+ * @return size_t
+ *   Always SIZE_MAX.
+ */
+static size_t count_unknown_blocks(const void *context) {
+  (void)context;
+  return SIZE_MAX;
 }
 
 /**
@@ -674,6 +798,10 @@ static void show_groups(void) {
   };
   result = unit_test_run_groups(closing_groups, 1, NULL, NULL);
   show(result);
+
+  // The two numbers are the same, and prove nothing.
+  result = unit_test_run_groups(good_groups, 1, count_unknown_blocks, NULL);
+  show(result);
 }
 
 /**
@@ -810,7 +938,9 @@ int main(void) {
   show_identical();
   show_identical_floats();
   show_texts();
+  show_special_stream_texts();
   show_streams();
+  show_used_streams();
   show_refused_streams();
   show_groups();
   show_refused_groups();

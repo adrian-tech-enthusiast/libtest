@@ -145,6 +145,10 @@ unit_test_valuel()
 unit_test_array()
 [Passed] the same numbers.
   0
+[Failed] the same array twice: both are the same array, so there is nothing to compare.
+  1
+[Passed] two parts of one array.
+  0
 [Passed] each one within the tolerance.
   0
 [Failed] the first of two differences: at index 1, it is 2.75, and 2 is expected, within 0.5.
@@ -169,6 +173,8 @@ unit_test_array()
 unit_test_identical()
 [Passed] the same bits.
   0
+[Failed] the same array twice: both are the same array, so there is nothing to compare.
+  1
 [Failed] the first of two differences: at index 1, 1 has the bits 3ff0000000000000, and 1.0000000000000002 has 3ff0000000000001.
   1
 [Passed] a difference behind the end.
@@ -189,6 +195,8 @@ unit_test_identical()
 unit_test_identicalf()
 [Passed] the same bits.
   0
+[Failed] the same array twice: both are the same array, so there is nothing to compare.
+  1
 [Failed] the first of two differences: at index 1, 1 has the bits 3f800000, and 1.00000012 has 3f800001.
   1
 [Passed] a difference behind the end.
@@ -235,6 +243,8 @@ unit_test_text()
   1
 [Failed] one byte more is cut: at index 1, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a" is expected.
   1
+[Failed] the first byte of a long text differs: at index 0, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "b" is expected.
+  1
 [Failed] a difference at index 20: both from their start: at index 20, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a123456789b123456789!123456789d123456789e123456789f123456789"... is expected.
   1
 [Failed] a difference at index 21: both from index 1: at index 21, it is ..."123456789b123456789c123456789d123456789e123456789f123456789g"..., and ..."123456789b123456789c!23456789d123456789e123456789f123456789g"... is expected.
@@ -246,6 +256,66 @@ unit_test_text()
 [Failed] a long text where a short one was expected: at index 30, it is ..."b123456789c123456789d123456789e123456789f123456789g123456789", and ..."b123456789c123456789" is expected.
   1
 [Failed] a check has no name.
+  1
+
+unit_test_stream_text()
+[Passed] the same text.
+  0
+[Passed] two empty texts.
+  0
+[Failed] no text, as expected: the stream is missing.
+  1
+[Failed] the first byte differs: at index 0, it is "Id", and "id" is expected.
+  1
+[Failed] the last byte differs: at index 6, it is "id,name", and "id,namf" is expected.
+  1
+[Failed] the text is longer: at index 2, it is "id,name", and "id" is expected.
+  1
+[Failed] the text is shorter: at index 2, it is "id", and "id,name" is expected.
+  1
+[Failed] an empty text: at index 0, it is "", and "id" is expected.
+  1
+[Failed] nothing was expected: at index 0, it is "id", and "" is expected.
+  1
+[Failed] no text: the stream is missing.
+  1
+[Failed] a text where none was expected: the expected text is missing.
+  1
+[Failed] bytes that can't be printed: at index 1, it is "a<0d><0a><09><1f><7f><c3><bc> ~", and "a<0a>" is expected.
+  1
+[Failed] a line of 60 bytes is whole: at index 59, it is "a123456789b123456789c123456789d123456789e123456789f123456789", and "a123456789b123456789c123456789d123456789e123456789f12345678" is expected.
+  1
+[Failed] one byte more is cut: at index 1, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a" is expected.
+  1
+[Failed] the first byte of a long text differs: at index 0, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "b" is expected.
+  1
+[Failed] a difference at index 20: both from their start: at index 20, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a123456789b123456789!123456789d123456789e123456789f123456789"... is expected.
+  1
+[Failed] a difference at index 21: both from index 1: at index 21, it is ..."123456789b123456789c123456789d123456789e123456789f123456789g"..., and ..."123456789b123456789c!23456789d123456789e123456789f123456789g"... is expected.
+  1
+[Failed] a long text that ends too early: at index 70, it is ..."f123456789g123456789", and ..."f123456789g123456789h123456789i123456789" is expected.
+  1
+[Failed] a long text was expected: at index 30, it is ..."b123456789c123456789", and ..."b123456789c123456789d123456789e123456789f123456789g123456789" is expected.
+  1
+[Failed] a long text where a short one was expected: at index 30, it is ..."b123456789c123456789d123456789e123456789f123456789g123456789", and ..."b123456789c123456789" is expected.
+  1
+[Failed] a check has no name.
+  1
+[Failed] a zero byte is a byte like any other: at index 2, it is "a<00>b", and "a<00>c" is expected.
+  1
+[Passed] the same stream again, from its start.
+  0
+[Failed] only the zero byte is too much: at index 1, it is "a<00>b", and "a" is expected.
+  1
+[Failed] a pipe is read from where it is: at index 2, it is "abc", and "abd" is expected.
+  1
+[Failed] a read error behind the text: at index 3, the stream can't be read.
+  1
+[Failed] the stream that failed: an earlier read or write of the stream failed.
+  1
+[Failed] a read error behind the difference: at index 3, the stream can't be read.
+  1
+[Failed] a folder: at index 0, the stream can't be read.
   1
 
 unit_test_streams()
@@ -271,11 +341,19 @@ unit_test_streams()
   1
 [Failed] both are empty: there is nothing to compare.
   1
-[Failed] from where they stand, up to c and d: at index 2, the first stream has "c", and the second has "d".
+[Failed] two files, from their start up to c and d: at index 2, the first stream has "c", and the second has "d".
   1
-[Failed] both are at their end now: there is nothing to compare.
+[Failed] the same two files again: at index 2, the first stream has "c", and the second has "d".
+  1
+[Failed] two pipes, from where they are up to c and d: at index 2, the first stream has "c", and the second has "d".
+  1
+[Failed] both pipes are at their end now: there is nothing to compare.
   1
 [Failed] the first is a folder: at index 0, the first stream can't be read.
+  1
+[Failed] the first failed before: an earlier read or write of the first stream failed.
+  1
+[Failed] the second failed before: an earlier read or write of the second stream failed.
   1
 [Failed] the second is a folder: at index 0, the second stream can't be read.
   1
@@ -328,6 +406,9 @@ A good group runs.
 [Passed] it is good after a file: every check passed; blocks left: 0.
   1
 [Failed] it closes a file: every check passed; files closed that it didn't open: 1.
+  1
+A good group runs.
+[Failed] the first good group: every check passed; the number of blocks can't be found out.
   1
 [Failed] unit_test_run_groups(): there is no group to run.
   1

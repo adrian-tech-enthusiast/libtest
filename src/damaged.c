@@ -259,6 +259,7 @@ static void write_copy(char *copy, const struct damaged_run *run, const struct d
 static void count_failure(struct damaged_run *run, const struct damage *damage) {
   if (run->failures < MAX_FAILURE_LINES) {
     print_failure(run->label, damage);
+    unit_test_write_out();
   }
   run->failures++;
 }
@@ -280,7 +281,7 @@ static int check_copy(struct damaged_run *run, const struct damage *damage) {
   char *copy = malloc(length);
   if (copy == NULL) {
     printf("[Failed] %s: no memory for a damaged copy.\n", run->label);
-    return 1;
+    return unit_test_fail();
   }
   write_copy(copy, run, damage);
   int status = run->reader(copy, length, run->context);
@@ -313,7 +314,7 @@ static int check_each_place(struct damaged_run *run, enum damage_kind kind) {
 }
 
 /**
- * Give the copies in which one byte is replaced, once by each of the others.
+ * Give the copies in which the byte at one place is replaced, once by each of the others.
  *
  * @param struct damaged_run *run
  *   The run.
@@ -323,7 +324,7 @@ static int check_each_place(struct damaged_run *run, enum damage_kind kind) {
  * @return int
  *   0 when every copy was given; 1 when there was no memory for one.
  */
-static int check_replacements_of(struct damaged_run *run, size_t place) {
+static int check_replacements_at(struct damaged_run *run, size_t place) {
   for (size_t i = 0; i < sizeof(replacements) / sizeof(replacements[0]); i++) {
     // A byte is not replaced by itself.
     if (replacements[i].byte == (unsigned char)run->text[place]) {
@@ -338,7 +339,7 @@ static int check_replacements_of(struct damaged_run *run, size_t place) {
 }
 
 /**
- * Give the copies with a replaced byte, for each byte of the text.
+ * Give the copies with a replaced byte, for each place of the text.
  *
  * @param struct damaged_run *run
  *   The run.
@@ -348,7 +349,7 @@ static int check_replacements_of(struct damaged_run *run, size_t place) {
  */
 static int check_replacements(struct damaged_run *run) {
   for (size_t place = 0; place < run->length; place++) {
-    if (check_replacements_of(run, place) != 0) {
+    if (check_replacements_at(run, place) != 0) {
       return 1;
     }
   }
@@ -381,7 +382,7 @@ int unit_test_damaged_texts(const char *label, const char *text, size_t length, 
   int has_text = text != NULL || length == 0;
   if (label == NULL || reader == NULL || has_text == 0) {
     printf("[Failed] unit_test_damaged_texts(): a pointer is NULL.\n");
-    return 1;
+    return unit_test_fail();
   }
   struct damaged_run run = {.label = label, .text = text, .length = length, .reader = reader, .context = context};
   if (check_every_copy(&run) != 0) {
@@ -392,6 +393,7 @@ int unit_test_damaged_texts(const char *label, const char *text, size_t length, 
   }
   if (run.failures > MAX_FAILURE_LINES) {
     printf("[Failed] %s: %d failures in all.\n", label, run.failures);
+    unit_test_write_out();
   }
   return run.failures;
 }

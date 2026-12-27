@@ -1,45 +1,43 @@
+/**
+ * @file main.c
+ * @brief Run the unit tests of the library.
+ */
+
 #include <stdlib.h>
+#include "../include/test.h"
 #include "damaged_unit_tests.h"
 #include "error_unit_tests.h"
+#include "file_unit_tests.h"
+#include "folder_unit_tests.h"
 #include "number_unit_tests.h"
 #include "open_files_unit_tests.h"
+#include "output_unit_tests.h"
 #include "stream_unit_tests.h"
 
 /**
- * Tell whether any test program status is a failure.
- *
- * @param int number_status
- *   The status of the number tests.
- * @param int stream_status
- *   The status of the stream tests.
- * @param int error_status
- *   The status of the error tests.
- * @param int damaged_status
- *   The status of the damaged-text tests.
- * @param int open_files_status
- *   The status of the open-file tests.
- *
- * @return int
- *   1 when any of them is not EXIT_SUCCESS; otherwise 0.
- */
-static int any_status_failed(int number_status, int stream_status, int error_status, int damaged_status, int open_files_status) {
-  return (number_status != EXIT_SUCCESS) || (stream_status != EXIT_SUCCESS) || (error_status != EXIT_SUCCESS) || (damaged_status != EXIT_SUCCESS) || (open_files_status != EXIT_SUCCESS);
-}
-
-/**
- * Run the unit tests. The checks that have to fail are in failures_main.c, and those
- * that lose the standard error in capture_main.c.
+ * Run the unit tests. The checks that have to fail are in failures_main.c.
  *
  * @return int
  *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
  */
 int main(void) {
-  int number_status = run_number_unit_tests();
-  int stream_status = run_stream_unit_tests();
-  int error_status = run_error_unit_tests();
-  int damaged_status = run_damaged_unit_tests();
-  int open_files_status = run_open_files_unit_tests();
-  if (any_status_failed(number_status, stream_status, error_status, damaged_status, open_files_status) != 0) {
+  const struct unit_test_group groups[] = {
+    {"the numbers", run_number_unit_tests},
+    {"the streams", run_stream_unit_tests},
+    {"the files", run_file_unit_tests},
+    {"the errors", run_error_unit_tests},
+    {"the damaged texts", run_damaged_unit_tests},
+    {"the open files", run_open_files_unit_tests},
+    {"the output", run_output_unit_tests}
+  };
+  // They need a program that is in no folder of its own.
+  int folder_status = run_folder_unit_tests();
+  if (unit_test_enter_folder("build") != 0) {
+    return EXIT_FAILURE;
+  }
+  int group_status = unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]), NULL, NULL);
+  int leave_status = unit_test_leave_folder();
+  if (folder_status != EXIT_SUCCESS || group_status != EXIT_SUCCESS || leave_status != 0) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
