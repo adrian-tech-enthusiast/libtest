@@ -122,7 +122,6 @@ struct refused_start_case {
  */
 static const struct refused_start_case refused_start_cases[] = {
   {"no folder", NULL, SYSTEM_CALL_NONE},
-  {"an empty text as the folder", "", SYSTEM_CALL_NONE},
   {"a folder that isn't there", "no-such-folder", SYSTEM_CALL_NONE},
   {"what waits in the buffer can't be written", KEPT_FOLDER, SYSTEM_CALL_FFLUSH},
   {"there is no way back", KEPT_FOLDER, SYSTEM_CALL_FCNTL},
@@ -470,6 +469,44 @@ static int check_refused_starts(void) {
 }
 
 /**
+ * Check an empty text as the folder: joined with a name, it would be a path at the root,
+ * where most users can't write. So the refusal alone doesn't show that the library asks.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_empty_folder(void) {
+  size_t names_before = system_wrapper_name_count();
+  int status = unit_test_keep_errors("");
+  size_t name_count = system_wrapper_name_count() - names_before;
+  return unit_test_report(KEEP, status == 1 && name_count == 0, "an empty text as the folder, and no file is tried at the root");
+}
+
+/**
+ * Check a standard input that is closed: the way back doesn't take its place, where the
+ * program would read from it.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_closed_input(void) {
+  int real_input = dup(STDIN_FILENO);
+  if (real_input == -1) {
+    return unit_test_report(KEEP, 0, "there is a standard input for the test");
+  }
+  int real_errors = start_test();
+  close(STDIN_FILENO);
+  int status = unit_test_keep_errors(KEPT_FOLDER);
+  int flags = fcntl(STDIN_FILENO, F_GETFD);
+  char text[TEXT_SIZE];
+  long length = unit_test_take_errors(text, sizeof(text));
+  dup2(real_input, STDIN_FILENO);
+  close(real_input);
+  int failure_count = unit_test_report(KEEP, status == 0 && length == 0 && flags == -1, "a standard input that is closed stays closed");
+  return failure_count + end_test(real_errors, "", "nothing reaches the standard error with a closed input");
+}
+
+/**
  * Check a standard error that is closed: it has no way back, and the file doesn't take
  * its place.
  *
@@ -617,6 +654,8 @@ int run_error_unit_tests(void) {
   failure_count += check_buffer();
   failure_count += check_order();
   failure_count += check_refused_starts();
+  failure_count += check_empty_folder();
+  failure_count += check_closed_input();
   failure_count += check_closed_errors();
   failure_count += check_missing_rooms();
   failure_count += check_lost_files();

@@ -117,9 +117,12 @@ static int check_refused_parents(const char *start) {
   status = enter_quietly("build/no-such-folder", text);
   failure_count += unit_test_report(ENTER, status == 1, "a parent that isn't there");
   failure_count += unit_test_text(ENTER ": the line for a parent that isn't there", text, "[Failed] " ENTER ": the program can't get a folder in \"build/no-such-folder\".\n");
-  // Joined with a name, it would be a path at the root.
+  // Joined with a name, it would be a path at the root, where most users can't write. So the
+  // refusal alone doesn't show that the library asks.
+  size_t names_before = system_wrapper_name_count();
   status = enter_quietly("", text);
-  failure_count += unit_test_report(ENTER, status == 1, "an empty text as the parent");
+  size_t name_count = system_wrapper_name_count() - names_before;
+  failure_count += unit_test_report(ENTER, status == 1 && name_count == 0, "an empty text as the parent, and no folder is tried at the root");
   failure_count += unit_test_text(ENTER ": the line for an empty text", text, "[Failed] " ENTER ": the program can't get a folder in \"\".\n");
   int is_here = is_at_start(start);
   failure_count += unit_test_report(ENTER, is_here, "the program stays where it is after a refusal");

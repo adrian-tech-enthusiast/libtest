@@ -9,6 +9,7 @@
 #include <string.h>
 #include "../include/test.h"
 #include "damaged_unit_tests.h"
+#include "kept_output.h"
 #include "system_wrapper.h"
 
 /**
@@ -20,6 +21,11 @@
  * The most copies that the recording reader keeps.
  */
 #define MAX_RECORDED 40
+
+/**
+ * The room for what a call prints.
+ */
+#define TEXT_SIZE 1024
 
 /**
  * One copy as the recording reader saw it.
@@ -112,7 +118,8 @@ static int record_copy(const char *text, size_t length, void *context) {
 /**
  * Check the number of calls for a text of 3 bytes, counted by hand: 3 shorter
  * beginnings, 3 times 8 replacements, 3 omissions, 3 duplications and the text
- * as it is, which is 34. An empty text has only the text as it is.
+ * as it is, which is 34. An empty text has only the text as it is. The byte 255 is one of
+ * the replacements, so a text of this byte has 7 of them, and 11 calls in all.
  *
  * @return int
  *   How many checks failed.
@@ -127,9 +134,8 @@ static int check_call_counts(void) {
   failure_count += unit_test_report(DAMAGED, count == 1, "1 call for an empty text");
   failure_count += unit_test_report(DAMAGED, result == 0, "an empty text passes");
   count = 0;
-  result = unit_test_damaged_texts("an empty text with no pointer", NULL, 0, count_calls, &count);
-  failure_count += unit_test_report(DAMAGED, count == 1, "1 call for a NULL text of length 0");
-  failure_count += unit_test_report(DAMAGED, result == 0, "a NULL text of length 0 passes");
+  result = unit_test_damaged_texts("the byte 255", "\xFF", 1, count_calls, &count);
+  failure_count += unit_test_report(DAMAGED, result == 0 && count == 11, "11 calls for the byte 255: it isn't replaced by itself");
   return failure_count;
 }
 
@@ -268,38 +274,41 @@ static int check_each_damage(void) {
 }
 
 /**
- * Fail every copy, with a return other than 1.
+ * Do wrong with every copy.
  *
  * @param const char *text
  *   The copy.
  * @param size_t length
  *   How many bytes it has.
  * @param void *context
- *   Not used.
+ *   What to return, an int: any number but 0 says that the reader did wrong.
  *
  * @return int
- *   Always 2.
+ *   This number.
  */
 static int fail_every_copy(const char *text, size_t length, void *context) {
   (void)text;
   (void)length;
-  (void)context;
-  return 2;
+  const int *status = context;
+  return *status;
 }
 
 /**
  * Check that more than ten failures are all counted, and that ten lines are
  * not mistaken for the total. For a text of 2 bytes there are 2 shorter
  * beginnings, 2 times 8 replacements, 2 omissions, 2 duplications and the text
- * as it is: 23 failures.
+ * as it is: 23 failures. A number below 0 is a failure like any other.
  *
  * @return int
  *   How many checks failed.
  */
 static int check_more_than_ten_failures(void) {
-  int result = unit_test_damaged_texts("more than ten failures", "ab", 2, fail_every_copy, NULL);
+  int status = 2;
+  int result = unit_test_damaged_texts("more than ten failures", "ab", 2, fail_every_copy, &status);
   int failure_count = unit_test_report(DAMAGED, result == 23, "23 failures for a text of 2 bytes");
-  return failure_count;
+  status = -1;
+  result = unit_test_damaged_texts("failures below 0", "ab", 2, fail_every_copy, &status);
+  return failure_count + unit_test_report(DAMAGED, result == 23, "23 failures from a reader that returns -1");
 }
 
 /**
@@ -354,6 +363,28 @@ static int check_missing_memory(void) {
 }
 
 /**
+ * Check a run in which the reader did wrong with 11 copies before there was no memory for
+ * the next one: all of them count.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_missing_memory_after_failures(void) {
+  int status = 1;
+  struct kept_output output;
+  kept_output_start(&output);
+  system_wrapper_fail_nth_malloc(12);
+  int result = unit_test_damaged_texts("a table", "abc", 3, fail_every_copy, &status);
+  system_wrapper_fail_nth_malloc(0);
+  char text[TEXT_SIZE];
+  kept_output_end(&output, text, sizeof(text));
+  int failure_count = unit_test_report(DAMAGED, result == 12, "11 failures, and one for the missing memory");
+  const char last_lines[] = "[Failed] a table: no memory for a damaged copy.\n[Failed] a table: 12 failures in all.\n";
+  const char *end = strstr(text, "[Failed] a table: no memory");
+  return failure_count + unit_test_text("the end of a run without memory", end, last_lines);
+}
+
+/**
  * Check that a missing pointer gives one failure and no call to the reader.
  *
  * @return int
@@ -367,6 +398,8 @@ static int check_null_arguments(void) {
   failure_count += unit_test_report(DAMAGED, result == 1, "a NULL reader");
   result = unit_test_damaged_texts("a NULL text", NULL, 3, count_calls, &count);
   failure_count += unit_test_report(DAMAGED, result == 1, "a NULL text with a length");
+  result = unit_test_damaged_texts("a NULL text without a length", NULL, 0, count_calls, &count);
+  failure_count += unit_test_report(DAMAGED, result == 1, "a NULL text with a length of 0");
   failure_count += unit_test_report(DAMAGED, count == 0, "the reader was not called");
   return failure_count;
 }
@@ -431,6 +464,7 @@ int run_damaged_unit_tests(void) {
   failure_count += check_each_damage();
   failure_count += check_more_than_ten_failures();
   failure_count += check_missing_memory();
+  failure_count += check_missing_memory_after_failures();
   failure_count += check_null_arguments();
   failure_count += check_planted_mistake();
   if (failure_count > 0) {

@@ -6,13 +6,17 @@
  * Each function that checks something prints one line that starts with [Passed]
  * or [Failed]. It returns 0 when the check passed and 1 when it failed, so a test
  * adds the results up and has failed when the sum isn't 0. unit_test_damaged_texts()
- * makes many checks at once, and returns how many of them failed. Each line is written
+ * makes many checks at once, and returns how many of them failed. A result that isn't
+ * added up is lost: the line says [Failed], and the program passes. Each line is written
  * out at once, so a crash in the next check takes none of them along.
  *
  * Nothing passes by accident. A check fails, and its line says why, when a pointer
  * is NULL, when there is nothing to compare, when an array or a stream is compared with
  * itself, or when a tolerance is negative, infinite or not a number. Only
  * unit_test_text() takes a NULL as something to compare.
+ *
+ * The numbers in a line have the decimal sign of the language that the program has set with
+ * setlocale(), such as "it is 1,5".
  *
  * The library keeps nothing between two calls, but for two pairs of functions:
  * unit_test_keep_errors() keeps the way back to the standard error, and
@@ -347,6 +351,9 @@ FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t r
  * text that is expected. A test that goes back itself does so with fseek(), because
  * rewind() and clearerr() forget the failure.
  *
+ * So a 0 has several reasons. A test that expects one asks first whether there is a
+ * stream: one that couldn't be opened gives a 0 too.
+ *
  * @param FILE *stream
  *   The stream, which can be read. It is at its end when the answer is 1.
  * @param const char *expected
@@ -428,6 +435,9 @@ int unit_test_write_file(const char *path, const char *bytes, size_t length);
 
 /**
  * Tell whether a file holds some bytes and nothing else, without printing anything.
+ *
+ * A test that expects a 0 asks first whether the file is there: one that is missing gives
+ * a 0 too.
  *
  * @param const char *path
  *   The file.
@@ -607,17 +617,17 @@ struct unit_test_group {
  * Count how many files the process has open, with the three standard streams.
  *
  * Each file number from 0 up to the limit that sysconf(_SC_OPEN_MAX) gives, and
- * at most 65536, is asked about with fcntl(..., F_GETFD). The lowest free number
- * alone isn't enough: a file with a higher one could stay open behind it. It needs
- * POSIX.
+ * at most 65536, is asked about with poll(). The lowest free number alone isn't enough: a
+ * file with a higher one could stay open behind it. It needs POSIX. On a system whose
+ * poll() takes an open device for one that is closed, such a device isn't counted.
  *
  * Another thread can have a file open for a moment, such as the one with which
  * AddressSanitizer watches a memory limit. So the files are counted until two counts
  * in a row give the same number.
  *
  * @return int
- *   How many files are open; -1 when the limit can't be found out, or when ten counts
- *   never gave the same number twice in a row.
+ *   How many files are open; -1 when the limit can't be found out, when poll() fails, or
+ *   when ten counts never gave the same number twice in a row.
  */
 int unit_test_count_open_files(void);
 
@@ -703,10 +713,9 @@ typedef int (*unit_test_reader)(const char *text, size_t length, void *context);
  * @param const char *label
  *   What the check is, without a full stop, such as "a CSV table".
  * @param const char *text
- *   The text. It may hold zero bytes inside. It may be NULL only when length
- *   is 0.
+ *   The text. It may hold zero bytes inside.
  * @param size_t length
- *   How many bytes the text has.
+ *   How many bytes the text has; 0 for an empty text.
  * @param unit_test_reader reader
  *   The function that takes a text, or refuses it as it should.
  * @param void *context
@@ -714,8 +723,8 @@ typedef int (*unit_test_reader)(const char *text, size_t length, void *context);
  *
  * @return int
  *   The number of failures, so 0 when every copy was taken or refused as it
- *   should be. 1 when a pointer is NULL, or no memory was left for a copy: the
- *   copies behind that one aren't tried.
+ *   should be. A copy for which no memory was left is one more failure, and the copies
+ *   behind it aren't tried. 1 when a pointer is NULL.
  */
 int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader reader, void *context);
 

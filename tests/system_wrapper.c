@@ -9,6 +9,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <fcntl.h>
+#include <poll.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -164,6 +165,21 @@ int __real_dup2(int descriptor, int second_descriptor);
 int __real_fcntl(int descriptor, int command, int number);
 
 /**
+ * Call the system's poll(), under the name that the linker gives it.
+ *
+ * @param struct pollfd *questions
+ *   The file numbers; each one gets its answer.
+ * @param nfds_t count
+ *   How many there are.
+ * @param int time
+ *   How long to wait for an event, in milliseconds.
+ *
+ * @return int
+ *   How many numbers have an answer; -1 when it fails.
+ */
+int __real_poll(struct pollfd *questions, nfds_t count, int time);
+
+/**
  * Call the system's getcwd(), under the name that the linker gives it.
  *
  * @param char *path
@@ -186,6 +202,28 @@ char *__real_getcwd(char *path, size_t size);
  *   0 on success; otherwise -1.
  */
 int __real_chdir(const char *path);
+
+/**
+ * Call the system's mkdtemp(), under the name that the linker gives it.
+ *
+ * @param char *path
+ *   The path, which ends with XXXXXX. It gets the name of the new folder.
+ *
+ * @return char*
+ *   The path; NULL when the folder can't be made.
+ */
+char *__real_mkdtemp(char *path);
+
+/**
+ * Call the system's mkstemp(), under the name that the linker gives it.
+ *
+ * @param char *path
+ *   The path, which ends with XXXXXX. It gets the name of the new file.
+ *
+ * @return int
+ *   The number of the open file; -1 when it can't be made.
+ */
+int __real_mkstemp(char *path);
 
 /**
  * Call the system's sysconf(), under the name that the linker gives it.
@@ -246,9 +284,14 @@ static long open_max_value = 0;
 static int open_max_is_set = 0;
 
 /**
- * How many times fcntl() was called.
+ * How many file numbers poll() was asked about.
  */
-static size_t fcntl_call_count = 0;
+static size_t question_count = 0;
+
+/**
+ * How many times mkdtemp() and mkstemp() were called.
+ */
+static size_t name_count = 0;
 
 /**
  * The file number that seems to come and go.
@@ -298,15 +341,20 @@ void system_wrapper_restore_open_max(void) {
 }
 
 /** {@inheritdoc} */
-void system_wrapper_flicker(int descriptor, int question_count) {
+void system_wrapper_flicker(int descriptor, int answer_count) {
   flicker_descriptor = descriptor;
-  flicker_count = question_count;
+  flicker_count = answer_count;
   flicker_is_open = 1;
 }
 
 /** {@inheritdoc} */
-size_t system_wrapper_fcntl_calls(void) {
-  return fcntl_call_count;
+size_t system_wrapper_question_count(void) {
+  return question_count;
+}
+
+/** {@inheritdoc} */
+size_t system_wrapper_name_count(void) {
+  return name_count;
 }
 
 /** {@inheritdoc} */
@@ -396,13 +444,6 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
 
 /** {@inheritdoc} */
 int __wrap_fcntl(int descriptor, int command, int number) {
-  fcntl_call_count++;
-  if (flicker_count > 0 && command == F_GETFD && descriptor == flicker_descriptor) {
-    flicker_count--;
-    int is_open = flicker_is_open;
-    flicker_is_open = 1 - is_open;
-    return (is_open == 1) ? 0 : -1;
-  }
   if (command == F_GETFD) {
     // A call with two arguments: number is not read, and 0 stands in its place for the real call.
     return __real_fcntl(descriptor, command, 0);
@@ -411,6 +452,33 @@ int __wrap_fcntl(int descriptor, int command, int number) {
     return -1;
   }
   return __real_fcntl(descriptor, command, number);
+}
+
+/**
+ * Change the answer about the file number that seems to come and go.
+ *
+ * @param struct pollfd *question
+ *   The question about it, with the system's answer.
+ */
+static void flicker(struct pollfd *question) {
+  question->revents = (flicker_is_open == 1) ? 0 : POLLNVAL;
+  flicker_is_open = 1 - flicker_is_open;
+  flicker_count--;
+}
+
+/** {@inheritdoc} */
+int __wrap_poll(struct pollfd *questions, nfds_t count, int time) {
+  if (failing_call == SYSTEM_CALL_POLL) {
+    return -1;
+  }
+  question_count += count;
+  int answer_count = __real_poll(questions, count, time);
+  for (nfds_t i = 0; i < count; i++) {
+    if (flicker_count > 0 && questions[i].fd == flicker_descriptor) {
+      flicker(&questions[i]);
+    }
+  }
+  return answer_count;
 }
 
 /** {@inheritdoc} */
@@ -427,6 +495,18 @@ int __wrap_chdir(const char *path) {
     return -1;
   }
   return __real_chdir(path);
+}
+
+/** {@inheritdoc} */
+char *__wrap_mkdtemp(char *path) {
+  name_count++;
+  return __real_mkdtemp(path);
+}
+
+/** {@inheritdoc} */
+int __wrap_mkstemp(char *path) {
+  name_count++;
+  return __real_mkstemp(path);
 }
 
 /** {@inheritdoc} */

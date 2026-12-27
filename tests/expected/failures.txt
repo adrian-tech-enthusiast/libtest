@@ -147,6 +147,8 @@ unit_test_array()
   0
 [Failed] the same array twice: both are the same array, so there is nothing to compare.
   1
+[Failed] the same array of one number: both are the same array, so there is nothing to compare.
+  1
 [Passed] two parts of one array.
   0
 [Passed] each one within the tolerance.
@@ -175,6 +177,8 @@ unit_test_identical()
   0
 [Failed] the same array twice: both are the same array, so there is nothing to compare.
   1
+[Failed] the same array of one number: both are the same array, so there is nothing to compare.
+  1
 [Failed] the first of two differences: at index 1, 1 has the bits 3ff0000000000000, and 1.0000000000000002 has 3ff0000000000001.
   1
 [Passed] a difference behind the end.
@@ -196,6 +200,8 @@ unit_test_identicalf()
 [Passed] the same bits.
   0
 [Failed] the same array twice: both are the same array, so there is nothing to compare.
+  1
+[Failed] the same array of one number: both are the same array, so there is nothing to compare.
   1
 [Failed] the first of two differences: at index 1, 1 has the bits 3f800000, and 1.00000012 has 3f800001.
   1
@@ -473,6 +479,8 @@ unit_test_damaged_texts()
 [Failed] a CSV table: byte 0 replaced by the digit 9.
 [Failed] a CSV table: 11 failures in all.
   11
+[Failed] unit_test_damaged_texts(): a pointer is NULL.
+  1
 [Failed] unit_test_damaged_texts(): a pointer is NULL.
   1
 [Failed] unit_test_damaged_texts(): a pointer is NULL.

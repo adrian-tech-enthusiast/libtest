@@ -87,15 +87,29 @@ static int check_pairs(void) {
 }
 
 /**
- * Check that a long double keeps the digits that a double doesn't have. Valgrind
- * calculates with 64 bits, where they don't exist, so nothing is checked there.
+ * Tell whether a long double has more digits than a double here. Valgrind calculates with 64
+ * bits, and so do some machines.
+ *
+ * @return int
+ *   1 when it has; otherwise 0.
+ */
+static int has_long_digits(void) {
+  // The number comes from a text: gcc would work the sum out itself, with all digits.
+  long double one = strtold("1", NULL);
+  long double next = one + LDBL_EPSILON;
+  return next > one;
+}
+
+/**
+ * Check that a long double keeps the digits that a double doesn't have. Where they don't
+ * exist, there is nothing to check.
  *
  * @return int
  *   How many checks failed.
  */
 static int check_long_doubles(void) {
-  if (getenv("UNDER_VALGRIND") != NULL) {
-    printf("Valgrind has no long double of its own, so its last digits are not checked.\n");
+  if (!has_long_digits()) {
+    printf("A long double has only the digits of a double here, so its last ones are not checked.\n");
     return 0;
   }
   int is_same = unit_test_is_same_numberl(1, 1 + LDBL_EPSILON);

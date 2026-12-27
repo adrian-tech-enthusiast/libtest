@@ -121,7 +121,7 @@ struct damaged_run {
   const char *label;
 
   /**
-   * The text that is damaged; may be NULL when length is 0.
+   * The text that is damaged.
    *
    * @var const char *text.
    */
@@ -242,8 +242,7 @@ static void write_copy(char *copy, const struct damaged_run *run, const struct d
       break;
     case DAMAGE_ORIGINAL:
     default:
-      // memcpy() may not get a NULL, not even for 0 bytes.
-      memcpy(copy, (text == NULL) ? "" : text, run->length);
+      memcpy(copy, text, run->length);
       break;
   }
 }
@@ -274,13 +273,14 @@ static void count_failure(struct damaged_run *run, const struct damage *damage) 
  *
  * @return int
  *   0 when the copy was given, also when the reader did wrong with it. 1 when there was no
- *   memory for it.
+ *   memory for it, which counts as a failure too.
  */
 static int check_copy(struct damaged_run *run, const struct damage *damage) {
   size_t length = find_copy_length(run, damage);
   char *copy = malloc(length);
   if (copy == NULL) {
     printf("[Failed] %s: no memory for a damaged copy.\n", run->label);
+    run->failures++;
     return unit_test_fail();
   }
   write_copy(copy, run, damage);
@@ -379,15 +379,13 @@ static int check_every_copy(struct damaged_run *run) {
 
 /** {@inheritdoc} */
 int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader reader, void *context) {
-  int has_text = text != NULL || length == 0;
-  if (label == NULL || reader == NULL || has_text == 0) {
+  if (label == NULL || text == NULL || reader == NULL) {
     printf("[Failed] unit_test_damaged_texts(): a pointer is NULL.\n");
     return unit_test_fail();
   }
   struct damaged_run run = {.label = label, .text = text, .length = length, .reader = reader, .context = context};
-  if (check_every_copy(&run) != 0) {
-    return 1;
-  }
+  // A copy without memory is counted as a failure, so the count says everything.
+  (void)check_every_copy(&run);
   if (run.failures == 0) {
     return unit_test_pass(label);
   }
