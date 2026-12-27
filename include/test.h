@@ -1,14 +1,15 @@
 /**
  * @file test.h
  * @brief Report the checks of a test, compare numbers, arrays, texts and streams, give a
- *   test the streams, files and numbers it needs, and run the groups of a test program.
+ *   test the streams, files and numbers it needs, find calls whose arrays share memory, and run
+ *   the groups of a test program.
  *
  * Each function that checks something prints one line that starts with [Passed]
  * or [Failed]. It returns 0 when the check passed and 1 when it failed, so a test
- * adds the results up and has failed when the sum isn't 0. unit_test_damaged_texts()
- * makes many checks at once, and returns how many of them failed. A result that isn't
- * added up is lost: the line says [Failed], and the program passes. Each line is written
- * out at once, so a crash in the next check takes none of them along.
+ * adds the results up and has failed when the sum isn't 0. unit_test_damaged_texts() and
+ * unit_test_shared_memory() make many checks at once, and return how many of them failed. A
+ * result that isn't added up is lost: the line says [Failed], and the program passes. Each line
+ * is written out at once, so a crash in the next check takes none of them along.
  *
  * Nothing passes by accident. A check fails, and its line says why, when a pointer
  * is NULL, when there is nothing to compare, when an array or a stream is compared with
@@ -20,9 +21,9 @@
  *
  * The library keeps nothing between two calls, but for two pairs of functions:
  * unit_test_keep_errors() keeps the way back to the standard error, and
- * unit_test_enter_folder() the way back to the folder before. Only
- * unit_test_damaged_texts() allocates: a block for each copy, which is freed before the
- * next one.
+ * unit_test_enter_folder() the way back to the folder before. Only two functions allocate:
+ * unit_test_damaged_texts() takes a block for each copy, which is freed before the next one,
+ * and unit_test_shared_memory() takes one for all its arrays.
  *
  * It is plain C11, but for ten functions: unit_test_open_pipe(),
  * unit_test_open_unfinished_pipe(), unit_test_keep_errors(), unit_test_take_errors(),
@@ -242,6 +243,190 @@ int unit_test_is_same_numberl(long double first, long double second);
  *   0 when both are the same text, or both are NULL; otherwise 1.
  */
 int unit_test_text(const char *name, const char *actual, const char *expected);
+
+/**
+ * Mark an array before a call, to see afterwards what the call has changed in it.
+ *
+ * Each byte gets the same value, 0xA5. As a double, a float or an int, that is a number that no
+ * test expects.
+ *
+ * @param void *values
+ *   The array. It may have values of any type. NULL does nothing.
+ * @param size_t count
+ *   How many values it has.
+ * @param size_t value_size
+ *   How many bytes a value has, such as sizeof(double).
+ */
+void unit_test_mark_values(void *values, size_t count, size_t value_size);
+
+/**
+ * Count the values that have lost the mark of unit_test_mark_values(). It prints nothing.
+ *
+ * @param const void *values
+ *   The array.
+ * @param size_t count
+ *   How many values it has.
+ * @param size_t value_size
+ *   How many bytes a value has, as for unit_test_mark_values().
+ *
+ * @return size_t
+ *   How many values have another byte than their mark. 1 when the array is NULL, or there is
+ *   nothing to look at: a check that wants 0 fails then.
+ */
+size_t unit_test_count_changes(const void *values, size_t count, size_t value_size);
+
+/**
+ * The types of numbers that unit_test_shared_memory() knows.
+ */
+enum unit_test_number_type {
+
+  /**
+   * double, also when a struct leaves the type out.
+   */
+  UNIT_TEST_DOUBLE = 0,
+
+  /**
+   * float.
+   */
+  UNIT_TEST_FLOAT,
+
+  /**
+   * long double.
+   */
+  UNIT_TEST_LONG_DOUBLE,
+};
+
+/**
+ * A function that calls the tested one with its arrays at given places. It has to give the
+ * same results each time it finds the same numbers in them.
+ *
+ * @param void *const *arrays
+ *   Where the arrays begin, in the order of their list. They hold numbers between 0 and 1.
+ * @param void *context
+ *   The context of the struct unit_test_shared_call.
+ *
+ * @return int
+ *   0 when the tested function took the call; any other number when it refused it.
+ */
+typedef int (*unit_test_shared_runner)(void *const *arrays, void *context);
+
+/**
+ * An array of a call, for unit_test_shared_memory(). A field that is left out is 0 or NULL.
+ */
+struct unit_test_shared_array {
+
+  /**
+   * What it is, such as "the output". Each array of a call has a name of its own.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * How many numbers it has, at least 1.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+
+  /**
+   * 0 when the call only reads the array; any other number when it writes it, also when it
+   * reads it too.
+   *
+   * @var int is_written.
+   */
+  int is_written;
+
+  /**
+   * The name of an array in whose place this one may stand, such as "the input" for an output
+   * that may be written over it. NULL when there is none.
+   *
+   * @var const char *in_place_of.
+   */
+  const char *in_place_of;
+};
+
+/**
+ * A call of a function that takes arrays, for unit_test_shared_memory().
+ */
+struct unit_test_shared_call {
+
+  /**
+   * The name of the function, such as "dense_layer_forward()".
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The function that makes the call.
+   *
+   * @var unit_test_shared_runner run.
+   */
+  unit_test_shared_runner run;
+
+  /**
+   * What it gets with each call; may be NULL.
+   *
+   * @var void *context.
+   */
+  void *context;
+
+  /**
+   * The list of all arrays that the call reads or writes, also those that stand in an object
+   * of the caller.
+   *
+   * @var const struct unit_test_shared_array *arrays.
+   */
+  const struct unit_test_shared_array *arrays;
+
+  /**
+   * How many arrays there are, from 2 to 16.
+   *
+   * @var size_t array_count.
+   */
+  size_t array_count;
+
+  /**
+   * The type of the numbers in all of them.
+   *
+   * @var enum unit_test_number_type number_type.
+   */
+  enum unit_test_number_type number_type;
+};
+
+/**
+ * Check that a function refuses a call whose arrays share memory, where it would write a
+ * result over a number that it still needs, and takes every other call.
+ *
+ * Each two arrays are tried in one place, with the start of one at the second and at the last
+ * number of the other one, in both orders, and side by side, in both orders:
+ *
+ * - **Two that share a number, and one of them is written:** the call has to be refused, and
+ *   to leave every number as it was.
+ * - **Two that share a number, and are only read:** the call has to be taken.
+ * - **Two in one place, and in_place_of allows it:** the call has to be taken, and to write the
+ *   same numbers as with all arrays apart.
+ * - **Two side by side:** the same.
+ *
+ * A call that is taken may not change a number in an array that is only read, or outside of its
+ * arrays. The function allocates one block, and frees it.
+ *
+ * There is one line for each two arrays. A function that compares only where its arrays begin
+ * gives the second one:
+ *
+ *   [Passed] dense_layer_forward(): the input and the output.
+ *   [Failed] dense_layer_forward(): the bias and the output: with the output at index 1 of
+ *   the bias, it is taken, and has to be refused.
+ *
+ * @param const struct unit_test_shared_call *call
+ *   The call.
+ *
+ * @return int
+ *   How many of the lines are failures. 1 when the call isn't right with all arrays apart, its
+ *   description is wrong, the memory is missing, or a pointer is NULL.
+ */
+int unit_test_shared_memory(const struct unit_test_shared_call *call);
 
 /**
  * Open a temporary file that holds a text, to test a function that reads.

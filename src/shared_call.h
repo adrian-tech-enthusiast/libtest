@@ -1,0 +1,51 @@
+/**
+ * @file shared_call.h
+ * @brief The description of a call whose arrays share memory, and what can be wrong with it.
+ */
+#ifndef SHARED_CALL_H
+#define SHARED_CALL_H
+
+#include <stddef.h>
+#include "../include/test.h"
+
+/**
+ * The most arrays of a call.
+ */
+#define SHARED_MOST_ARRAYS 16
+
+/**
+ * Find how many bytes a number of a call has.
+ *
+ * @param enum unit_test_number_type type
+ *   The type of the numbers.
+ *
+ * @return size_t
+ *   The number of bytes; 0 for a type that isn't known.
+ */
+size_t unit_test_find_number_size(enum unit_test_number_type type);
+
+/**
+ * Find an array by its name.
+ *
+ * @param const struct unit_test_shared_call *call
+ *   The call.
+ * @param const char *name
+ *   The name, or NULL.
+ *
+ * @return size_t
+ *   The index of the first array with this name; the number of arrays when there is none.
+ */
+size_t unit_test_find_shared_array(const struct unit_test_shared_call *call, const char *name);
+
+/**
+ * Print a failure when the description of a call is wrong.
+ *
+ * @param const struct unit_test_shared_call *call
+ *   The call, or NULL.
+ *
+ * @return int
+ *   0 when it is right; otherwise 1.
+ */
+int unit_test_refuse_shared_call(const struct unit_test_shared_call *call);
+
+#endif // SHARED_CALL_H

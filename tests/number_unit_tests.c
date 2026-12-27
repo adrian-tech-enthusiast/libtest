@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
+#include "long_digits.h"
 #include "number_unit_tests.h"
 
 /**
@@ -84,20 +85,6 @@ static int check_pairs(void) {
   int is_same = unit_test_is_same_number(1, 1 + DBL_EPSILON);
   failure_count += unit_test_report("unit_test_is_same_number()", is_same == 0, "the last digit of a double");
   return failure_count;
-}
-
-/**
- * Tell whether a long double has more digits than a double here. Valgrind calculates with 64
- * bits, and so do some machines.
- *
- * @return int
- *   1 when it has; otherwise 0.
- */
-static int has_long_digits(void) {
-  // The number comes from a text: gcc would work the sum out itself, with all digits.
-  long double one = strtold("1", NULL);
-  long double next = one + LDBL_EPSILON;
-  return next > one;
 }
 
 /**

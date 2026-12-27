@@ -216,6 +216,45 @@ static int count_damaged_texts(void) {
 }
 
 /**
+ * Take each call until the two arrays that are only read are done, and crash then.
+ *
+ * @param void *const *arrays
+ *   The places of the arrays; not used.
+ * @param void *context
+ *   How often it was called, a size_t.
+ *
+ * @return int
+ *   Always 0.
+ */
+static int crash_at_second_pair(void *const *arrays, void *context) {
+  (void)arrays;
+  size_t *call_count = context;
+  // One call with all arrays apart, and seven for the first two arrays.
+  if (*call_count == 8) {
+    crash();
+  }
+  (*call_count)++;
+  return 0;
+}
+
+/**
+ * Let the arrays of a function that crashes share memory.
+ *
+ * @return int
+ *   What the call gave.
+ */
+static int share_memory(void) {
+  static const struct unit_test_shared_array arrays[] = {
+    {.name = "the input", .count = 2},
+    {.name = "the gain", .count = 2},
+    {.name = "the output", .count = 2, .is_written = 1},
+  };
+  size_t call_count = 0;
+  const struct unit_test_shared_call call = {.name = "scale()", .run = crash_at_second_pair, .context = &call_count, .arrays = arrays, .array_count = 3};
+  return unit_test_shared_memory(&call);
+}
+
+/**
  * The calls: one for each way in which a line can end.
  */
 static const struct output_case output_cases[] = {
@@ -228,6 +267,7 @@ static const struct output_case output_cases[] = {
   {"no group", run_no_group, "[Failed] unit_test_run_groups(): there is no group to run.\n"},
   {"two copies before the one that crashes", read_damaged_texts, "[Failed] a table: cut to a length of 0.\n[Failed] a table: cut to a length of 1.\n"},
   {"the number of the failures in all", count_damaged_texts, "[Failed] a table: byte 0 left out.\n[Failed] a table: 12 failures in all.\n"},
+  {"two arrays before those with which the function crashes", share_memory, "[Passed] scale(): the input and the gain.\n"},
 };
 
 /**

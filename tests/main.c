@@ -12,6 +12,7 @@
 #include "number_unit_tests.h"
 #include "open_files_unit_tests.h"
 #include "output_unit_tests.h"
+#include "shared_memory_unit_tests.h"
 #include "stream_unit_tests.h"
 
 /**
@@ -28,7 +29,8 @@ int main(void) {
     {"the errors", run_error_unit_tests},
     {"the damaged texts", run_damaged_unit_tests},
     {"the open files", run_open_files_unit_tests},
-    {"the output", run_output_unit_tests}
+    {"the output", run_output_unit_tests},
+    {"the arrays that share memory", run_shared_memory_unit_tests}
   };
   // Its tests need a program that is in no folder of its own.
   const struct unit_test_group folder_group = {"the folder", run_folder_unit_tests};
