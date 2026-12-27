@@ -455,6 +455,38 @@ static int check_nearly_full_disk(void) {
 }
 
 /**
+ * Write a text to a stream whose disk is full for this one write, so it is lost.
+ *
+ * @param FILE *stream
+ *   The stream.
+ * @param const char *text
+ *   The text.
+ *
+ * @return int
+ *   0, or 1 when there is no full disk to write to: nothing is written then.
+ */
+static int lose_write(FILE *stream, const char *text) {
+  int file_number = fileno(stream);
+  int kept_number = dup(file_number);
+  if (kept_number == -1) {
+    return 1;
+  }
+  int full_disk = open("/dev/full", O_WRONLY);
+  if (full_disk == -1) {
+    close(kept_number);
+    return 1;
+  }
+  // The full disk takes the place of the file, and then the file comes back.
+  dup2(full_disk, file_number);
+  fputs(text, stream);
+  fflush(stream);
+  dup2(kept_number, file_number);
+  close(kept_number);
+  close(full_disk);
+  return 0;
+}
+
+/**
  * Make a file that lost its second half, as on a disk that became full.
  *
  * @param const char *kept_text
@@ -472,19 +504,10 @@ static FILE *open_cut_text(const char *kept_text, const char *lost_text) {
     return NULL;
   }
   fseek(stream, 0, SEEK_END);
-  int file_number = fileno(stream);
-  int kept_number = dup(file_number);
-  int full_disk = open("/dev/full", O_WRONLY);
-  if (kept_number == -1 || full_disk == -1) {
+  if (lose_write(stream, lost_text) != 0) {
+    fclose(stream);
     return NULL;
   }
-  // The full disk takes the place of the file for one write.
-  dup2(full_disk, file_number);
-  fputs(lost_text, stream);
-  fflush(stream);
-  dup2(kept_number, file_number);
-  close(kept_number);
-  close(full_disk);
   return stream;
 }
 

@@ -100,7 +100,8 @@ static void replace_errors(int descriptor) {
   if (descriptor == -1) {
     return;
   }
-  dup2(descriptor, STDERR_FILENO);
+  int error_number = fileno(stderr);
+  dup2(descriptor, error_number);
   close(descriptor);
 }
 
@@ -113,7 +114,8 @@ static void replace_errors(int descriptor) {
  */
 static int start_test(void) {
   mkdir(KEPT_FOLDER, S_IRWXU);
-  int real_errors = dup(STDERR_FILENO);
+  int error_number = fileno(stderr);
+  int real_errors = dup(error_number);
   int outer_file = open(OUTER_PATH, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
   replace_errors(outer_file);
   return real_errors;
@@ -410,7 +412,8 @@ static int check_refused_starts(void) {
  */
 static int check_closed_errors(void) {
   int real_errors = start_test();
-  close(STDERR_FILENO);
+  int error_number = fileno(stderr);
+  close(error_number);
   int status = unit_test_keep_errors(KEPT_FOLDER);
   char path[PATH_SIZE];
   int file_count = find_kept_file(path);
