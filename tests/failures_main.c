@@ -1241,6 +1241,36 @@ static int scale(void *const *arrays, void *context) {
 }
 
 /**
+ * Fill an array with twice the first number of another one. The first number is read again for
+ * each result, so the function gives other numbers when both stand in one place.
+ *
+ * @param void *const *arrays
+ *   The places of the output and the input, 3 numbers each.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   Always 0.
+ */
+static int repeat_first(void *const *arrays, void *context) {
+  (void)context;
+  double *output = arrays[0];
+  const double *input = arrays[1];
+  for (size_t i = 0; i < 3; i++) {
+    output[i] = 2.0 * input[0];
+  }
+  return 0;
+}
+
+/**
+ * The arrays of repeat_first(): the one that is written stands first.
+ */
+static const struct unit_test_call_array repeat_arrays[] = {
+  {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the input"},
+  {.name = "the input", .count = 3},
+};
+
+/**
  * Let the arrays of a function share memory, with each mistake that it can make.
  */
 static void show_shared_memory(void) {
@@ -1251,6 +1281,9 @@ static void show_shared_memory(void) {
     int result = unit_test_shared_memory(&call);
     show(result);
   }
+  const struct unit_test_array_call call = {.name = "repeat_first()", .run = repeat_first, .arrays = repeat_arrays, .array_count = 2};
+  int result = unit_test_shared_memory(&call);
+  show(result);
 }
 
 /**
