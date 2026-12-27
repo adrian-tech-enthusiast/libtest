@@ -20,19 +20,4 @@
  */
 int unit_test_is_close(double actual, double expected, double tolerance);
 
-/**
- * Print a failure when a check can't be made with what it was given.
- *
- * @param const char *name
- *   The name of the check, or NULL.
- * @param double tolerance
- *   Its tolerance; 0 for a check without one. It is never a long double: Valgrind
- *   can't tell whether one is infinite.
- *
- * @return int
- *   0 when it can be made; 1 when the name is missing, or the tolerance is
- *   negative, infinite or not a number.
- */
-int unit_test_refuse(const char *name, double tolerance);
-
 #endif // VALUE_H

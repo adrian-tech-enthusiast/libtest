@@ -1,9 +1,14 @@
+/**
+ * @file text.c
+ * @brief Compare two texts, and show both when they differ.
+ */
+
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "../include/test.h"
+#include "check.h"
 #include "text.h"
-#include "value.h"
 
 /**
  * The most bytes of a text that a line shows. Two of them fit side by side.
@@ -18,7 +23,7 @@
 /** {@inheritdoc} */
 void unit_test_print_byte(unsigned char byte) {
   // isprint() would answer by the language of the system.
-  if ((byte >= 0x20) && (byte <= 0x7E)) {
+  if (byte >= 0x20 && byte <= 0x7E) {
     putchar(byte);
     return;
   }
@@ -40,7 +45,7 @@ static void print_text(const char *text, size_t start) {
   }
   printf((start > 0) ? "...\"" : "\"");
   size_t index = start;
-  while ((text[index] != '\0') && (index - start < SHOWN_LENGTH)) {
+  while (text[index] != '\0' && index - start < SHOWN_LENGTH) {
     unit_test_print_byte((unsigned char)text[index]);
     index++;
   }
@@ -48,7 +53,7 @@ static void print_text(const char *text, size_t start) {
 }
 
 /**
- * Print the failure of two texts.
+ * Print two texts that differ, as the end of a failure's line.
  *
  * @param const char *actual
  *   The text that was checked, or NULL.
@@ -65,37 +70,67 @@ static void print_texts(const char *actual, const char *expected, size_t start) 
   printf(" is expected.\n");
 }
 
-/** {@inheritdoc} */
-int unit_test_text(const char *name, const char *actual, const char *expected) {
-  if (unit_test_refuse(name, 0) != 0) {
-    return 1;
+/**
+ * Find the first byte that differs in two texts.
+ *
+ * @param const char *first
+ *   One text.
+ * @param const char *second
+ *   The other text.
+ *
+ * @return size_t
+ *   Its index. For two texts that are the same, that of their closing NUL.
+ */
+static size_t find_text_difference(const char *first, const char *second) {
+  size_t index = 0;
+  while (first[index] == second[index] && first[index] != '\0') {
+    index++;
   }
-  if ((actual == NULL) && (expected == NULL)) {
-    printf("[Passed] %s.\n", name);
+  return index;
+}
+
+/**
+ * Find where two texts begin in the line of a failure. Two that fit are shown from their
+ * start. Otherwise both begin at the same index, so that the difference stands at the same
+ * place in them.
+ *
+ * @param const char *actual
+ *   The text that was checked.
+ * @param const char *expected
+ *   What it had to be.
+ * @param size_t index
+ *   The index of the first byte that differs.
+ *
+ * @return size_t
+ *   The index of the first byte that is shown of both.
+ */
+static size_t find_shown_start(const char *actual, const char *expected, size_t index) {
+  size_t actual_length = strlen(actual);
+  size_t expected_length = strlen(expected);
+  if (actual_length <= SHOWN_LENGTH && expected_length <= SHOWN_LENGTH) {
     return 0;
   }
-  if ((actual == NULL) || (expected == NULL)) {
+  return (index > LENGTH_BEFORE_DIFFERENCE) ? index - LENGTH_BEFORE_DIFFERENCE : 0;
+}
+
+/** {@inheritdoc} */
+int unit_test_text(const char *name, const char *actual, const char *expected) {
+  if (unit_test_refuse_name(name) != 0) {
+    return 1;
+  }
+  if (actual == NULL && expected == NULL) {
+    return unit_test_pass(name);
+  }
+  if (actual == NULL || expected == NULL) {
     printf("[Failed] %s: ", name);
     print_texts(actual, expected, 0);
     return 1;
   }
-  size_t index = 0;
-  while ((actual[index] == expected[index]) && (actual[index] != '\0')) {
-    index++;
-  }
+  size_t index = find_text_difference(actual, expected);
   if (actual[index] == expected[index]) {
-    printf("[Passed] %s.\n", name);
-    return 0;
+    return unit_test_pass(name);
   }
-
-  // Two texts that fit are shown from their start. Otherwise both begin at the same
-  // index, so that the difference stands at the same place in them.
-  size_t actual_length = strlen(actual);
-  size_t expected_length = strlen(expected);
-  size_t start = 0;
-  if (((actual_length > SHOWN_LENGTH) || (expected_length > SHOWN_LENGTH)) && (index > LENGTH_BEFORE_DIFFERENCE)) {
-    start = index - LENGTH_BEFORE_DIFFERENCE;
-  }
+  size_t start = find_shown_start(actual, expected, index);
   printf("[Failed] %s: at index %zu, ", name, index);
   print_texts(actual, expected, start);
   return 1;

@@ -1,4 +1,9 @@
 /**
+ * @file open_files.c
+ * @brief Count the open files of the process.
+ */
+
+/**
  * C11 has no number for an open file and no way to ask the limit of them, so this
  * file asks for POSIX: fcntl() and sysconf().
  */
@@ -21,6 +26,20 @@
 #define MAX_COUNTS 10
 
 /**
+ * Find how many file numbers are asked about.
+ *
+ * @return int
+ *   The limit of the system, at most MAX_DESCRIPTOR_LIMIT; 0 when it can't be found out.
+ */
+static int find_descriptor_limit(void) {
+  long limit = sysconf(_SC_OPEN_MAX);
+  if (limit < 0) {
+    return 0;
+  }
+  return (limit > MAX_DESCRIPTOR_LIMIT) ? MAX_DESCRIPTOR_LIMIT : (int)limit;
+}
+
+/**
  * Ask about each file number once.
  *
  * @param int limit
@@ -32,26 +51,24 @@
 static int count_once(int limit) {
   int count = 0;
   for (int descriptor = 0; descriptor < limit; descriptor++) {
-    int flags = fcntl(descriptor, F_GETFD);
-    count += (flags != -1);
+    if (fcntl(descriptor, F_GETFD) != -1) {
+      count++;
+    }
   }
   return count;
 }
 
 /** {@inheritdoc} */
 int unit_test_count_open_files(void) {
-  long limit = sysconf(_SC_OPEN_MAX);
-  if (limit <= 0) {
+  int limit = find_descriptor_limit();
+  if (limit == 0) {
     return -1;
-  }
-  if (limit > MAX_DESCRIPTOR_LIMIT) {
-    limit = MAX_DESCRIPTOR_LIMIT;
   }
   // Another thread can have a file open for a moment. AddressSanitizer has such a thread
   // when it watches a memory limit. So a number holds only when the next count gives it too.
-  int count = count_once((int)limit);
+  int count = count_once(limit);
   for (int i = 1; i < MAX_COUNTS; i++) {
-    int next_count = count_once((int)limit);
+    int next_count = count_once(limit);
     if (next_count == count) {
       return count;
     }
