@@ -628,6 +628,40 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_shared_memory()` | lets each two arrays of a call share memory, and reports those with which the function did wrong |
 | `unit_test_mark_values()`, `unit_test_count_changes()` | mark an array, and count the values that a call has changed in it |
 
+## How it is built
+
+A test calls one function for each check, and each check prints one line. The files of `src/` are
+five groups around that line:
+
+| Part | Files |
+|---|---|
+| **The line of a check** | `check.c` prints that a check passed, writes each line out at once, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
+| **The comparisons** | `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it |
+| **What a test needs** | `file.c` has files, `system_stream.c` pipes and full disks, `folder.c` a folder for one run, `errors.c` what a call writes to the standard error, and `planned_numbers.c` numbers in the place of random ones. `path.c` joins the paths for two of them |
+| **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand. `marks.c` shows whether a call has written into an array |
+| **The groups of a test program** | `group.c` runs them, and `open_files.c` counts the open files before and after each one |
+
+A comparison goes the same way in each file. `unit_test_text()`, for example:
+
+1. It refuses what it can't compare, such as a check without a name, and says so in the line.
+2. It looks for the first place where the two differ.
+3. It prints one line: `[Passed]` with the name, or `[Failed]` with what stands there and what is
+   expected.
+4. It writes the line out, so a crash in the next check doesn't take it along, and gives a 0 or a 1.
+
+The functions with `internal` in their names are for these files only.
+
+## From version 2 to version 3
+
+Three types have new names. A program that only hands its function over doesn't name them, so it
+compiles as before:
+
+| Version 2 | Version 3 |
+|---|---|
+| `unit_test_shared_runner` | `unit_test_shared_runner_function` |
+| `unit_test_block_counter` | `unit_test_block_counter_function` |
+| `unit_test_reader` | `unit_test_reader_function` |
+
 ## From version 1 to version 2
 
 These calls have a new form:

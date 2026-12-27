@@ -1,6 +1,7 @@
 /**
  * @file group.c
- * @brief Run the groups of a test program, and find what each one leaves behind.
+ * @brief Run the groups of a test program, and find what each one leaves behind. open_files.c counts
+ *   the open files for it.
  */
 
 #include <stdint.h>
@@ -33,7 +34,7 @@ struct resource_use {
 /**
  * Count what the program has in use now.
  *
- * @param unit_test_block_counter count_blocks
+ * @param unit_test_block_counter_function count_blocks
  *   The function that counts the blocks; NULL when nobody does.
  * @param const void *context
  *   What the function gets.
@@ -41,7 +42,7 @@ struct resource_use {
  * @return struct resource_use
  *   The two numbers.
  */
-static struct resource_use measure_use(unit_test_block_counter count_blocks, const void *context) {
+static struct resource_use measure_use(unit_test_block_counter_function count_blocks, const void *context) {
   struct resource_use use = {.block_count = 0};
   if (count_blocks != NULL) {
     use.block_count = count_blocks(context);
@@ -120,7 +121,7 @@ static void print_files(int count_before, int count_after) {
  *
  * @param const struct unit_test_group *group
  *   The group.
- * @param unit_test_block_counter count_blocks
+ * @param unit_test_block_counter_function count_blocks
  *   The function that counts the blocks in use; may be NULL.
  * @param const void *context
  *   What the function gets.
@@ -128,10 +129,10 @@ static void print_files(int count_before, int count_after) {
  * @return int
  *   0 when the group passed; otherwise 1.
  */
-static int run_group(const struct unit_test_group *group, unit_test_block_counter count_blocks, const void *context) {
+static int run_group(const struct unit_test_group *group, unit_test_block_counter_function count_blocks, const void *context) {
   if (group->name == NULL || group->run == NULL) {
     printf("[Failed] unit_test_run_groups(): a group has no name or no function.\n");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   struct resource_use before = measure_use(count_blocks, context);
   int group_status = group->run();
@@ -146,15 +147,15 @@ static int run_group(const struct unit_test_group *group, unit_test_block_counte
   }
   print_files(before.file_count, after.file_count);
   printf(".\n");
-  unit_test_write_out();
+  unit_test_internal_write_out();
   return (has_passed != 0) ? 0 : 1;
 }
 
 /** {@inheritdoc} */
-int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter count_blocks, const void *context) {
+int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter_function count_blocks, const void *context) {
   if (groups == NULL || group_count == 0) {
     printf("[Failed] unit_test_run_groups(): there is no group to run.\n");
-    unit_test_write_out();
+    unit_test_internal_write_out();
     return EXIT_FAILURE;
   }
   int status = EXIT_SUCCESS;

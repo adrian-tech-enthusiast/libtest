@@ -1,6 +1,6 @@
 /**
  * @file folder.c
- * @brief A folder for the files of one run of the tests.
+ * @brief A folder for the files of one run of the tests, so that two runs don't disturb each other.
  */
 
 /**
@@ -45,7 +45,7 @@ static char folder_path[UNIT_TEST_PATH_SIZE];
  */
 static int enter_new_folder(const char *parent) {
   const char *way_back = getcwd(outer_path, sizeof(outer_path));
-  if (way_back == NULL || unit_test_build_path(folder_path, parent, FOLDER_NAME) != 0) {
+  if (way_back == NULL || unit_test_internal_build_path(folder_path, parent, FOLDER_NAME) != 0) {
     return 1;
   }
   const char *new_folder = mkdtemp(folder_path);
@@ -64,16 +64,16 @@ static int enter_new_folder(const char *parent) {
 int unit_test_enter_folder(const char *parent) {
   if (parent == NULL) {
     printf("[Failed] unit_test_enter_folder(): the parent folder is missing.\n");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   if (outer_path[0] != '\0') {
     printf("[Failed] unit_test_enter_folder(): the program is in a folder of its own already.\n");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   if (enter_new_folder(parent) != 0) {
     outer_path[0] = '\0';
     printf("[Failed] unit_test_enter_folder(): the program can't get a folder in \"%s\".\n", parent);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   return 0;
 }
@@ -82,17 +82,17 @@ int unit_test_enter_folder(const char *parent) {
 int unit_test_leave_folder(void) {
   if (outer_path[0] == '\0') {
     printf("[Failed] unit_test_leave_folder(): the program is in no folder of its own.\n");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   if (chdir(outer_path) != 0) {
     printf("[Failed] unit_test_leave_folder(): there is no way back to \"%s\".\n", outer_path);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   outer_path[0] = '\0';
   // rmdir() only takes an empty folder.
   if (rmdir(folder_path) != 0) {
     printf("[Failed] the folder of the tests: \"%s\" isn't empty, or it can't be removed.\n", folder_path);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
-  return unit_test_pass("the folder of the tests: no test has left anything there");
+  return unit_test_internal_pass("the folder of the tests: no test has left anything there");
 }

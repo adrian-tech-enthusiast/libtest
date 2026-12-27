@@ -1,6 +1,6 @@
 /**
  * @file errors.c
- * @brief Keep what one call writes to the standard error.
+ * @brief Keep what one call writes to the standard error, for a test that reads its message.
  */
 
 /**
@@ -57,7 +57,7 @@ static int replaced_number = -1;
  *   error stays as it is then, and there is no new file.
  */
 static int replace_errors(const char *folder) {
-  if (unit_test_build_path(error_path, folder, ERROR_FILE_NAME) != 0) {
+  if (unit_test_internal_build_path(error_path, folder, ERROR_FILE_NAME) != 0) {
     return 1;
   }
   int file_number = mkstemp(error_path);

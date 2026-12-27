@@ -1,6 +1,6 @@
 /**
  * @file marks.c
- * @brief Mark an array, and count what a call has changed in it.
+ * @brief Mark an array before a call, and count what the call has changed in it.
  */
 
 #include <stddef.h>

@@ -1,6 +1,6 @@
 /**
- * @file damaged.c
- * @brief Give a reader every damaged copy of a text.
+ * @file damaged_texts.c
+ * @brief Give a reader every damaged copy of a text: the check unit_test_damaged_texts().
  */
 
 #include <stddef.h>
@@ -137,9 +137,9 @@ struct damaged_run {
   /**
    * The function that takes a text, or refuses it as it should.
    *
-   * @var unit_test_reader reader.
+   * @var unit_test_reader_function reader.
    */
-  unit_test_reader reader;
+  unit_test_reader_function reader;
 
   /**
    * What the reader gets on every call.
@@ -258,7 +258,7 @@ static void write_copy(char *copy, const struct damaged_run *run, const struct d
 static void count_failure(struct damaged_run *run, const struct damage *damage) {
   if (run->failures < MAX_FAILURE_LINES) {
     print_failure(run->label, damage);
-    unit_test_write_out();
+    unit_test_internal_write_out();
   }
   run->failures++;
 }
@@ -281,7 +281,7 @@ static int check_copy(struct damaged_run *run, const struct damage *damage) {
   if (copy == NULL) {
     printf("[Failed] %s: no memory for a damaged copy.\n", run->label);
     run->failures++;
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   write_copy(copy, run, damage);
   int status = run->reader(copy, length, run->context);
@@ -378,20 +378,20 @@ static int check_every_copy(struct damaged_run *run) {
 }
 
 /** {@inheritdoc} */
-int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader reader, void *context) {
+int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader_function reader, void *context) {
   if (label == NULL || text == NULL || reader == NULL) {
     printf("[Failed] unit_test_damaged_texts(): a pointer is NULL.\n");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   struct damaged_run run = {.label = label, .text = text, .length = length, .reader = reader, .context = context};
   // A copy without memory is counted as a failure, so the count says everything.
   (void)check_every_copy(&run);
   if (run.failures == 0) {
-    return unit_test_pass(label);
+    return unit_test_internal_pass(label);
   }
   if (run.failures > MAX_FAILURE_LINES) {
     printf("[Failed] %s: %d failures in all.\n", label, run.failures);
-    unit_test_write_out();
+    unit_test_internal_write_out();
   }
   return run.failures;
 }

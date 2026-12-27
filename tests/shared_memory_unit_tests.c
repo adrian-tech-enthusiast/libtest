@@ -37,6 +37,11 @@
 #define TEXT_SIZE 2048
 
 /**
+ * The room for the name of a check.
+ */
+#define NAME_SIZE 128
+
+/**
  * What the function under test gets, and what it has seen.
  */
 struct copy_job {
@@ -71,10 +76,25 @@ struct copy_job {
 };
 
 /**
- * Tell whether a function that copies numbers has to refuse its two arrays.
+ * Count a call of a function that copies numbers.
  *
  * @param struct copy_job *job
- *   The job, which counts the call.
+ *   The job.
+ * @param const void *source
+ *   The array to copy.
+ * @param const void *target
+ *   The place for the copy.
+ */
+static void count_copy_call(struct copy_job *job, const void *source, const void *target) {
+  job->call_count++;
+  job->one_place_count += (source == target) ? 1 : 0;
+}
+
+/**
+ * Tell whether a function that copies numbers has to refuse its two arrays.
+ *
+ * @param const struct copy_job *job
+ *   The job.
  * @param const void *source
  *   The array to copy.
  * @param const void *target
@@ -85,10 +105,8 @@ struct copy_job {
  * @return int
  *   1 when they share a number, and don't begin at one place; otherwise 0.
  */
-static int has_to_refuse(struct copy_job *job, const void *source, const void *target, size_t number_size) {
-  job->call_count++;
+static int has_to_refuse(const struct copy_job *job, const void *source, const void *target, size_t number_size) {
   if (source == target) {
-    job->one_place_count++;
     return 0;
   }
   // Both stand in one block, so C lets a program compare their places.
@@ -113,6 +131,7 @@ static int copy_doubles(void *const *arrays, void *context) {
   struct copy_job *job = context;
   const double *source = arrays[0];
   double *target = arrays[1];
+  count_copy_call(job, source, target);
   if (has_to_refuse(job, source, target, sizeof(double))) {
     return 1;
   }
@@ -138,6 +157,7 @@ static int copy_floats(void *const *arrays, void *context) {
   struct copy_job *job = context;
   const float *source = arrays[0];
   float *target = arrays[1];
+  count_copy_call(job, source, target);
   if (has_to_refuse(job, source, target, sizeof(float))) {
     return -1;
   }
@@ -163,6 +183,7 @@ static int copy_long_doubles(void *const *arrays, void *context) {
   struct copy_job *job = context;
   const long double *source = arrays[0];
   long double *target = arrays[1];
+  count_copy_call(job, source, target);
   if (has_to_refuse(job, source, target, sizeof(long double))) {
     return 2;
   }
@@ -188,9 +209,9 @@ struct copy_function {
   /**
    * The function.
    *
-   * @var unit_test_shared_runner run.
+   * @var unit_test_shared_runner_function run.
    */
-  unit_test_shared_runner run;
+  unit_test_shared_runner_function run;
 
   /**
    * The type.
@@ -226,13 +247,15 @@ static int check_right_function(const struct copy_function *function, size_t cou
     {.name = "the target", .count = count, .is_written = 1, .in_place_of = "the source"},
   };
   struct copy_job job = {.count = count};
-  const struct unit_test_shared_call call = {.name = function->name, .run = function->run, .context = &job, .arrays = arrays, .array_count = 2, .number_type = function->type};
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "%s with %zu numbers", function->name, count);  // Each name fits.
+  const struct unit_test_shared_call call = {.name = name, .run = function->run, .context = &job, .arrays = arrays, .array_count = 2, .number_type = function->type};
   int failure_count = unit_test_shared_memory(&call);
-  failure_count += unit_test_report(function->name, job.wrong_count == 0, "it gets numbers between 0 and 1");
+  failure_count += unit_test_report(name, job.wrong_count == 0, "it gets numbers between 0 and 1");
   // With one number, three of the distances are 0.
   size_t one_place_count = (count == 1) ? 3 : 1;
   int is_count_right = job.call_count == CALLS_FOR_A_PAIR && job.one_place_count == one_place_count;
-  return failure_count + unit_test_report(function->name, is_count_right, "it is called with each distance");
+  return failure_count + unit_test_report(name, is_count_right, "it is called with each distance");
 }
 
 /**

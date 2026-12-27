@@ -1,6 +1,7 @@
 /**
  * @file shared_call.c
  * @brief The description of a call whose arrays share memory, and what can be wrong with it.
+ *   shared_memory.c asks before it makes the call.
  */
 
 #include <stddef.h>
@@ -18,7 +19,7 @@
 #define MOST_NUMBERS (SIZE_MAX / sizeof(long double) / 100)
 
 /** {@inheritdoc} */
-size_t unit_test_find_number_size(enum unit_test_number_type type) {
+size_t unit_test_internal_find_number_size(enum unit_test_number_type type) {
   switch (type) {
     case UNIT_TEST_DOUBLE:
       return sizeof(double);
@@ -32,7 +33,7 @@ size_t unit_test_find_number_size(enum unit_test_number_type type) {
 }
 
 /** {@inheritdoc} */
-size_t unit_test_find_shared_array(const struct unit_test_shared_call *call, const char *name) {
+size_t unit_test_internal_find_shared_array(const struct unit_test_shared_call *call, const char *name) {
   size_t index = 0;
   while (index < call->array_count) {
     if (name != NULL && strcmp(call->arrays[index].name, name) == 0) {
@@ -59,11 +60,11 @@ static const char *find_array_mistake(const struct unit_test_shared_call *call, 
   if (array->count == 0 || array->count > MOST_NUMBERS) {
     return "an array has no numbers, or too many";
   }
-  size_t same_name = unit_test_find_shared_array(call, array->name);
+  size_t same_name = unit_test_internal_find_shared_array(call, array->name);
   if (same_name != index) {
     return "two arrays have one name";
   }
-  size_t owner = unit_test_find_shared_array(call, array->in_place_of);
+  size_t owner = unit_test_internal_find_shared_array(call, array->in_place_of);
   if (array->in_place_of != NULL && (owner == call->array_count || owner == index)) {
     return "an array stands in the place of one that isn't there";
   }
@@ -104,7 +105,7 @@ static const char *find_call_mistake(const struct unit_test_shared_call *call) {
   if (call->array_count < 2 || call->array_count > SHARED_MOST_ARRAYS) {
     return "it needs 2 to 16 arrays";
   }
-  size_t number_size = unit_test_find_number_size(call->number_type);
+  size_t number_size = unit_test_internal_find_number_size(call->number_type);
   if (number_size == 0) {
     return "the type of its numbers isn't known";
   }
@@ -123,15 +124,15 @@ static const char *find_call_mistake(const struct unit_test_shared_call *call) {
 }
 
 /** {@inheritdoc} */
-int unit_test_refuse_shared_call(const struct unit_test_shared_call *call) {
+int unit_test_internal_refuse_shared_call(const struct unit_test_shared_call *call) {
   if (call == NULL || call->name == NULL) {
     printf("[Failed] unit_test_shared_memory(): the call is NULL, or has no name.\n");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   const char *mistake = find_call_mistake(call);
   if (mistake != NULL) {
     printf("[Failed] %s: %s.\n", call->name, mistake);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   return 0;
 }

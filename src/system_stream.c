@@ -1,6 +1,6 @@
 /**
  * @file system_stream.c
- * @brief The streams that need more than C11: pipes, and full disks.
+ * @brief The streams of a test that need more than C11: pipes, and full disks.
  */
 
 /**

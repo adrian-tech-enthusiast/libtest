@@ -1,6 +1,6 @@
 /**
  * @file path.c
- * @brief The path of a new file or folder in a folder that the caller names.
+ * @brief Join the path of a new file or folder. errors.c and folder.c make theirs with it.
  */
 
 #include <stddef.h>
@@ -8,7 +8,7 @@
 #include "path.h"
 
 /** {@inheritdoc} */
-int unit_test_build_path(char *path, const char *folder, const char *name) {
+int unit_test_internal_build_path(char *path, const char *folder, const char *name) {
   // With an empty text, the path would begin at the root of the system.
   if (folder[0] == '\0') {
     return 1;

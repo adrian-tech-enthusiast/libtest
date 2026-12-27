@@ -1,9 +1,9 @@
 /**
- * @file value.h
+ * @file compare_numbers.h
  * @brief What the comparisons of numbers and of arrays share.
  */
-#ifndef VALUE_H
-#define VALUE_H
+#ifndef COMPARE_NUMBERS_H
+#define COMPARE_NUMBERS_H
 
 /**
  * Tell whether two numbers differ by a tolerance or less.
@@ -18,6 +18,6 @@
  * @return int
  *   1 when they do; otherwise 0.
  */
-int unit_test_is_close(double actual, double expected, double tolerance);
+int unit_test_internal_is_close(double actual, double expected, double tolerance);
 
-#endif // VALUE_H
+#endif // COMPARE_NUMBERS_H

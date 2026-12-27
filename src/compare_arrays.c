@@ -1,6 +1,7 @@
 /**
- * @file array.c
- * @brief Compare two arrays of numbers: with a tolerance, or bit by bit.
+ * @file compare_arrays.c
+ * @brief Compare two arrays of numbers, with a tolerance or bit by bit, and show the first number
+ *   that differs.
  */
 
 #include <float.h>
@@ -9,7 +10,7 @@
 #include <string.h>
 #include "../include/test.h"
 #include "check.h"
-#include "value.h"
+#include "compare_numbers.h"
 
 _Static_assert(sizeof(double) == sizeof(uint64_t), "libtest needs a double of 64 bits: a failure shows its bits as a uint64_t");
 _Static_assert(sizeof(float) == sizeof(uint32_t), "libtest needs a float of 32 bits: a failure shows its bits as a uint32_t");
@@ -77,16 +78,16 @@ struct different_pair {
 static int refuse_arrays(const char *name, const void *first, const void *second, size_t count) {
   if (first == NULL || second == NULL) {
     printf("[Failed] %s: an array is missing.\n", name);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   if (count == 0) {
     printf("[Failed] %s: there is nothing to compare.\n", name);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   // Every array is the same as itself, so the check would pass whatever stands in it.
   if (first == second) {
     printf("[Failed] %s: both are the same array, so there is nothing to compare.\n", name);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   return 0;
 }
@@ -108,7 +109,7 @@ static int refuse_arrays(const char *name, const void *first, const void *second
  */
 static size_t find_far_number(const double *actual, const double *expected, size_t count, double tolerance) {
   size_t index = 0;
-  while (index < count && unit_test_is_close(actual[index], expected[index], tolerance)) {
+  while (index < count && unit_test_internal_is_close(actual[index], expected[index], tolerance)) {
     index++;
   }
   return index;
@@ -156,12 +157,12 @@ static int fail_pair(const char *name, size_t index, const struct different_pair
   printf("[Failed] %s: at index %zu, ", name, index);
   printf("%.*g has the bits %0*" PRIx64 ", ", pair->precision, pair->numbers[0], pair->digit_count, pair->bits[0]);
   printf("and %.*g has %0*" PRIx64 ".\n", pair->precision, pair->numbers[1], pair->digit_count, pair->bits[1]);
-  return unit_test_fail();
+  return unit_test_internal_fail();
 }
 
 /** {@inheritdoc} */
 int unit_test_array(const char *name, const double *actual, const double *expected, size_t count, double tolerance) {
-  if (unit_test_refuse_name(name) != 0 || unit_test_refuse_tolerance(name, tolerance) != 0) {
+  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
   if (refuse_arrays(name, actual, expected, count) != 0) {
@@ -169,20 +170,20 @@ int unit_test_array(const char *name, const double *actual, const double *expect
   }
   size_t index = find_far_number(actual, expected, count, tolerance);
   if (index == count) {
-    return unit_test_pass(name);
+    return unit_test_internal_pass(name);
   }
   printf("[Failed] %s: at index %zu, it is %.*g, and %.*g is expected, within %.*g.\n", name, index, DBL_DECIMAL_DIG, actual[index], DBL_DECIMAL_DIG, expected[index], DBL_DECIMAL_DIG, tolerance);
-  return unit_test_fail();
+  return unit_test_internal_fail();
 }
 
 /** {@inheritdoc} */
 int unit_test_identical(const char *name, const double *first, const double *second, size_t count) {
-  if (unit_test_refuse_name(name) != 0 || refuse_arrays(name, first, second, count) != 0) {
+  if (unit_test_internal_refuse_name(name) != 0 || refuse_arrays(name, first, second, count) != 0) {
     return 1;
   }
   size_t index = find_other_bits(first, second, count, sizeof(double));
   if (index == count) {
-    return unit_test_pass(name);
+    return unit_test_internal_pass(name);
   }
   struct different_pair pair = {.numbers = {first[index], second[index]}, .precision = DBL_DECIMAL_DIG, .digit_count = DOUBLE_DIGITS};
   memcpy(&pair.bits[0], &first[index], sizeof(double));
@@ -192,12 +193,12 @@ int unit_test_identical(const char *name, const double *first, const double *sec
 
 /** {@inheritdoc} */
 int unit_test_identicalf(const char *name, const float *first, const float *second, size_t count) {
-  if (unit_test_refuse_name(name) != 0 || refuse_arrays(name, first, second, count) != 0) {
+  if (unit_test_internal_refuse_name(name) != 0 || refuse_arrays(name, first, second, count) != 0) {
     return 1;
   }
   size_t index = find_other_bits(first, second, count, sizeof(float));
   if (index == count) {
-    return unit_test_pass(name);
+    return unit_test_internal_pass(name);
   }
   uint32_t bits[2] = {0, 0};
   memcpy(&bits[0], &first[index], sizeof(float));

@@ -1,9 +1,9 @@
 /**
- * @file text.h
+ * @file compare_texts.h
  * @brief How the line of a failure shows a byte, and two texts that differ.
  */
-#ifndef TEXT_H
-#define TEXT_H
+#ifndef COMPARE_TEXTS_H
+#define COMPARE_TEXTS_H
 
 #include <stddef.h>
 
@@ -74,7 +74,7 @@ struct text_difference {
  * @param unsigned char byte
  *   The byte.
  */
-void unit_test_print_byte(unsigned char byte);
+void unit_test_internal_print_byte(unsigned char byte);
 
 /**
  * Find where two texts begin in the line of a failure. Two that fit are shown from their
@@ -89,7 +89,7 @@ void unit_test_print_byte(unsigned char byte);
  * @return size_t
  *   The index of the first byte that is shown of both.
  */
-size_t unit_test_find_shown_start(size_t longest_length, size_t index);
+size_t unit_test_internal_find_shown_start(size_t longest_length, size_t index);
 
 /**
  * Print the failure of two texts that differ.
@@ -102,6 +102,6 @@ size_t unit_test_find_shown_start(size_t longest_length, size_t index);
  * @return int
  *   Always 1, the result of such a check.
  */
-int unit_test_fail_texts(const char *name, const struct text_difference *difference);
+int unit_test_internal_fail_texts(const char *name, const struct text_difference *difference);
 
-#endif // TEXT_H
+#endif // COMPARE_TEXTS_H

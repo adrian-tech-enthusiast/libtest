@@ -1,11 +1,32 @@
 /**
  * @file file.c
- * @brief Write a file for a test, and tell what a file holds.
+ * @brief The files of a test, in plain C11: one without a name that holds a text, one at a path, and
+ *   what a file holds.
  */
 
 #include <stddef.h>
 #include <stdio.h>
 #include "../include/test.h"
+
+/** {@inheritdoc} */
+FILE *unit_test_open_text(const char *text, size_t length) {
+  if (text == NULL) {
+    return NULL;
+  }
+  FILE *stream = tmpfile();
+  if (stream == NULL) {
+    return NULL;
+  }
+  size_t written_length = fwrite(text, 1, length, stream);
+  // This also writes what is still in the buffer, so a full disk is noticed here.
+  int status = fseek(stream, 0, SEEK_SET);
+  if (written_length != length || status != 0) {
+    // The stream is thrown away either way, so whether the close writes anything is not used.
+    (void)fclose(stream);
+    return NULL;
+  }
+  return stream;
+}
 
 /** {@inheritdoc} */
 int unit_test_write_file(const char *path, const char *bytes, size_t length) {

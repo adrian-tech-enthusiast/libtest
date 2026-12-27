@@ -9,7 +9,7 @@
  * Write out the lines that are printed. When the output goes through a pipe, they would
  * wait in a buffer, and a crash would take them along.
  */
-void unit_test_write_out(void);
+void unit_test_internal_write_out(void);
 
 /**
  * Print the line of a check that passed, and write it out.
@@ -20,7 +20,7 @@ void unit_test_write_out(void);
  * @return int
  *   Always 0, the result of such a check.
  */
-int unit_test_pass(const char *name);
+int unit_test_internal_pass(const char *name);
 
 /**
  * Write out the line of a check that failed. The caller has printed it.
@@ -28,7 +28,7 @@ int unit_test_pass(const char *name);
  * @return int
  *   Always 1, the result of such a check.
  */
-int unit_test_fail(void);
+int unit_test_internal_fail(void);
 
 /**
  * Print a failure when a check has no name.
@@ -39,7 +39,7 @@ int unit_test_fail(void);
  * @return int
  *   0 when there is a name; otherwise 1.
  */
-int unit_test_refuse_name(const char *name);
+int unit_test_internal_refuse_name(const char *name);
 
 /**
  * Print a failure when a tolerance can't decide anything.
@@ -52,6 +52,6 @@ int unit_test_refuse_name(const char *name);
  * @return int
  *   0 when it is a finite number from 0 up; otherwise 1.
  */
-int unit_test_refuse_tolerance(const char *name, long double tolerance);
+int unit_test_internal_refuse_tolerance(const char *name, long double tolerance);
 
 #endif // CHECK_H

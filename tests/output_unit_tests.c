@@ -23,6 +23,14 @@
 #define TEXT_SIZE 1024
 
 /**
+ * A function that calls the library, which prints its lines.
+ *
+ * @return int
+ *   What the library gives; not used.
+ */
+typedef int (*printing_function)(void);
+
+/**
  * A call that prints, and its last lines.
  */
 struct output_case {
@@ -37,9 +45,9 @@ struct output_case {
   /**
    * The function that makes the call.
    *
-   * @var int (*call)(void).
+   * @var printing_function call.
    */
-  int (*call)(void);
+  printing_function call;
 
   /**
    * The last lines, which have to be there after a crash.
@@ -274,7 +282,7 @@ static const struct output_case output_cases[] = {
  * Make a call in a process of its own, whose output goes through a pipe, and which
  * crashes behind the call.
  *
- * @param int (*call)(void)
+ * @param printing_function call
  *   The function that makes the call.
  * @param int writing_end
  *   The end of the pipe for the output.
@@ -282,7 +290,7 @@ static const struct output_case output_cases[] = {
  * @return pid_t
  *   The process; -1 when it can't be started.
  */
-static pid_t start_crashing_process(int (*call)(void), int writing_end) {
+static pid_t start_crashing_process(printing_function call, int writing_end) {
   pid_t process = fork();
   if (process == 0) {
     dup2(writing_end, STDOUT_FILENO);

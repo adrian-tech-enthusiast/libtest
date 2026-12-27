@@ -422,7 +422,7 @@ static int check_null_arguments(void) {
  *   How many bytes behind the text the search goes, a size_t: 0 when it is right.
  *
  * @return int
- *   1 when a byte behind the text was taken for its line end; otherwise 0.
+ *   0 on success; 1 when a byte behind the text was taken for its line end.
  */
 static int read_line(const char *text, size_t length, void *context) {
   const size_t *bytes_too_far = context;

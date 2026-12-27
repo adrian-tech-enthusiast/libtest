@@ -54,6 +54,11 @@
 #define DESCRIPTOR_LIMIT 64
 
 /**
+ * The room for the name of a check.
+ */
+#define NAME_SIZE 128
+
+/**
  * Some room for the errors, and what has to stand in it.
  */
 struct room_case {
@@ -181,7 +186,9 @@ static int end_test(int real_errors, const char *expected, const char *name) {
   int failure_count = unit_test_report(TAKE, is_right, name);
   // Only an empty folder can be removed.
   int status = rmdir(KEPT_FOLDER);
-  return failure_count + unit_test_report(TAKE, status == 0, "no file is left in the folder");
+  char folder_name[NAME_SIZE];
+  (void)snprintf(folder_name, sizeof(folder_name), "%s: no file is left in the folder", name);  // Each name fits.
+  return failure_count + unit_test_report(TAKE, status == 0, folder_name);
 }
 
 /**
