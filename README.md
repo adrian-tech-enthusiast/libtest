@@ -581,6 +581,10 @@ It prints a line for each two arrays:
 | Did a refused call write anything into my array? | `unit_test_mark_values()` before it, and `unit_test_count_changes()` after it |
 | Anything else, such as a pointer | your own comparison, with `unit_test_report()` |
 
+The marks show that a call changes an array, and not that it adds to what stands there: as a
+`double`, a mark is about -2.5e-127. For a function that has to write over old values, fill the array
+with an ordinary number such as 99, and compare the results.
+
 ### Compiling
 
 Save the example as `mean_test.c`, and link it with the library. Only your tests need it, never your

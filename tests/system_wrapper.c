@@ -482,11 +482,23 @@ int __wrap_poll(struct pollfd *questions, nfds_t count, int time) {
 }
 
 /** {@inheritdoc} */
+int __wrap___poll_chk(struct pollfd *questions, nfds_t count, int time, size_t room) {
+  (void)room;
+  return __wrap_poll(questions, count, time);
+}
+
+/** {@inheritdoc} */
 char *__wrap_getcwd(char *path, size_t size) {
   if (failing_call == SYSTEM_CALL_GETCWD) {
     return NULL;
   }
   return __real_getcwd(path, size);
+}
+
+/** {@inheritdoc} */
+char *__wrap___getcwd_chk(char *path, size_t size, size_t room) {
+  (void)room;
+  return __wrap_getcwd(path, size);
 }
 
 /** {@inheritdoc} */
