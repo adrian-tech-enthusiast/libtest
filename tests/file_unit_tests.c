@@ -50,12 +50,12 @@ static int check_bytes(void) {
 }
 
 /**
- * Check what the two functions refuse, and a system that fails.
+ * Check what can't be written.
  *
  * @return int
  *   How many checks failed.
  */
-static int check_refusals(void) {
+static int check_refused_writes(void) {
   int status = unit_test_write_file(NULL, "a", 1);
   int failure_count = unit_test_report(WRITE, status == 1, "no path");
   status = unit_test_write_file(PATH, NULL, 0);
@@ -71,23 +71,34 @@ static int check_refusals(void) {
   system_wrapper_fail(SYSTEM_CALL_FWRITE);
   status = unit_test_write_file(PATH, "abc", 3);
   system_wrapper_fail(SYSTEM_CALL_NONE);
-  failure_count += unit_test_report(WRITE, status == 1, "bytes that are not written whole");
-
-  int is_held = unit_test_file_holds(NULL, "ab", 2);
-  failure_count += unit_test_report(HOLDS, is_held == 0, "no path");
-  is_held = unit_test_file_holds(PATH, NULL, 0);
-  failure_count += unit_test_report(HOLDS, is_held == 0, "no bytes");
-  is_held = unit_test_file_holds("/", "", 0);
-  next_count = unit_test_count_open_files();
-  failure_count += unit_test_report(HOLDS, is_held == 0 && next_count == open_count, "a folder can't be read, and nothing stays open");
   remove(PATH);
-  return failure_count;
+  return failure_count + unit_test_report(WRITE, status == 1, "bytes that are not written whole");
+}
+
+/**
+ * Check what can't be compared.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_refused_reads(void) {
+  int status = unit_test_write_file(PATH, "", 0);
+  int is_held = unit_test_file_holds(PATH, NULL, 0);
+  int failure_count = unit_test_report(HOLDS, status == 0 && is_held == 0, "no bytes");
+  remove(PATH);
+  is_held = unit_test_file_holds(NULL, "ab", 2);
+  failure_count += unit_test_report(HOLDS, is_held == 0, "no path");
+  int open_count = unit_test_count_open_files();
+  is_held = unit_test_file_holds("/", "", 0);
+  int next_count = unit_test_count_open_files();
+  return failure_count + unit_test_report(HOLDS, is_held == 0 && next_count == open_count, "a folder can't be read, and nothing stays open");
 }
 
 /** {@inheritdoc} */
 int run_file_unit_tests(void) {
   int failure_count = check_bytes();
-  failure_count += check_refusals();
+  failure_count += check_refused_writes();
+  failure_count += check_refused_reads();
   if (failure_count > 0) {
     printf("%d checks of the files failed.\n", failure_count);
     return EXIT_FAILURE;

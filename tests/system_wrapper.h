@@ -1,3 +1,7 @@
+/**
+ * @file system_wrapper.h
+ * @brief Let functions of the system fail for the tests, or give what a test has planned.
+ */
 #ifndef SYSTEM_WRAPPER_H
 #define SYSTEM_WRAPPER_H
 
@@ -104,10 +108,10 @@ void system_wrapper_fail(enum system_call call);
 void system_wrapper_fail_nth_malloc(size_t call_number);
 
 /**
- * How large the block of the last malloc() is.
+ * Give the size of the block that the last malloc() was asked for.
  *
  * @return size_t
- *   The bytes that the call asked for; 0 before the first one.
+ *   Its bytes; 0 before the first call.
  */
 size_t system_wrapper_malloc_size(void);
 
@@ -293,14 +297,15 @@ int __wrap_dup2(int descriptor, int second_descriptor);
  * @param int descriptor
  *   The open file.
  * @param int command
- *   F_SETFL or F_GETFD.
- * @param int flags
- *   The flag for F_SETFL; not read for another command, which is called without it.
+ *   F_SETFL, F_DUPFD_CLOEXEC or F_GETFD.
+ * @param int number
+ *   The flag for F_SETFL, or the lowest number for F_DUPFD_CLOEXEC; not read for F_GETFD,
+ *   which is called without it.
  *
  * @return int
  *   What the command gives; -1 when it fails.
  */
-int __wrap_fcntl(int descriptor, int command, int flags);
+int __wrap_fcntl(int descriptor, int command, int number);
 
 /**
  * Take the place of sysconf(). The linker sends each call of it here.
@@ -327,7 +332,7 @@ long __wrap_sysconf(int name);
 void *__wrap_malloc(size_t size);
 
 /**
- * Stands in the place of getcwd().
+ * Take the place of getcwd(). The linker sends each call of it here.
  *
  * @param char *path
  *   Receives the folder of the program.
@@ -340,7 +345,7 @@ void *__wrap_malloc(size_t size);
 char *__wrap_getcwd(char *path, size_t size);
 
 /**
- * Stands in the place of chdir().
+ * Take the place of chdir(). The linker sends each call of it here.
  *
  * @param const char *path
  *   The folder to go to.

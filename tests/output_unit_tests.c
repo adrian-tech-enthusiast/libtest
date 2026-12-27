@@ -37,9 +37,9 @@ struct output_case {
   /**
    * The function that makes the call.
    *
-   * @var void (*call)(void).
+   * @var int (*call)(void).
    */
-  void (*call)(void);
+  int (*call)(void);
 
   /**
    * The last lines, which have to be there after a crash.
@@ -59,37 +59,52 @@ static void crash(void) {
 
 /**
  * Report a check that passed.
+ *
+ * @return int
+ *   What the call gave, as for each function of the table.
  */
-static void report_success(void) {
-  unit_test_report("mean()", 1, "three prices");
+static int report_success(void) {
+  return unit_test_report("mean()", 1, "three prices");
 }
 
 /**
  * Report a check that failed.
+ *
+ * @return int
+ *   What the call gave.
  */
-static void report_failure(void) {
-  unit_test_report("mean()", 0, "three prices");
+static int report_failure(void) {
+  return unit_test_report("mean()", 0, "three prices");
 }
 
 /**
  * Compare a number with itself.
+ *
+ * @return int
+ *   What the call gave.
  */
-static void pass_value(void) {
-  unit_test_value("a number", 1, 1, 0);
+static int pass_value(void) {
+  return unit_test_value("a number", 1, 1, 0);
 }
 
 /**
  * Compare a number with another one.
+ *
+ * @return int
+ *   What the call gave.
  */
-static void fail_value(void) {
-  unit_test_value("a number", 1, 2, 0);
+static int fail_value(void) {
+  return unit_test_value("a number", 1, 2, 0);
 }
 
 /**
  * Compare two texts that differ.
+ *
+ * @return int
+ *   What the call gave.
  */
-static void fail_text(void) {
-  unit_test_text("a text", "a", "b");
+static int fail_text(void) {
+  return unit_test_text("a text", "a", "b");
 }
 
 /**
@@ -115,20 +130,26 @@ static int run_crashing_group(void) {
 
 /**
  * Run a group that passes, and then one that crashes.
+ *
+ * @return int
+ *   What the call gave.
  */
-static void run_groups(void) {
+static int run_groups(void) {
   const struct unit_test_group groups[] = {
     {"the first group", run_good_group},
     {"the second group", run_crashing_group}
   };
-  unit_test_run_groups(groups, 2, NULL, NULL);
+  return unit_test_run_groups(groups, 2, NULL, NULL);
 }
 
 /**
  * Run no group at all.
+ *
+ * @return int
+ *   What the call gave.
  */
-static void run_no_group(void) {
-  unit_test_run_groups(NULL, 0, NULL, NULL);
+static int run_no_group(void) {
+  return unit_test_run_groups(NULL, 0, NULL, NULL);
 }
 
 /**
@@ -155,9 +176,12 @@ static int crash_at_third_copy(const char *text, size_t length, void *context) {
 
 /**
  * Give the damaged copies of a text to a reader that crashes.
+ *
+ * @return int
+ *   What the call gave.
  */
-static void read_damaged_texts(void) {
-  unit_test_damaged_texts("a table", "abc", 3, crash_at_third_copy, NULL);
+static int read_damaged_texts(void) {
+  return unit_test_damaged_texts("a table", "abc", 3, crash_at_third_copy, NULL);
 }
 
 /**
@@ -183,9 +207,12 @@ static int refuse_every_copy(const char *text, size_t length, void *context) {
 /**
  * Give the damaged copies of a text to a reader that does wrong with more of them than
  * there are lines for.
+ *
+ * @return int
+ *   What the call gave.
  */
-static void count_damaged_texts(void) {
-  unit_test_damaged_texts("a table", "a", 1, refuse_every_copy, NULL);
+static int count_damaged_texts(void) {
+  return unit_test_damaged_texts("a table", "a", 1, refuse_every_copy, NULL);
 }
 
 /**
@@ -207,7 +234,7 @@ static const struct output_case output_cases[] = {
  * Make a call in a process of its own, whose output goes through a pipe, and which
  * crashes behind the call.
  *
- * @param void (*call)(void)
+ * @param int (*call)(void)
  *   The function that makes the call.
  * @param int writing_end
  *   The end of the pipe for the output.
@@ -215,16 +242,37 @@ static const struct output_case output_cases[] = {
  * @return pid_t
  *   The process; -1 when it can't be started.
  */
-static pid_t start_crashing_process(void (*call)(void), int writing_end) {
+static pid_t start_crashing_process(int (*call)(void), int writing_end) {
   pid_t process = fork();
   if (process == 0) {
     dup2(writing_end, STDOUT_FILENO);
     // On a terminal, each line would be written at its end without any help.
     setvbuf(stdout, NULL, _IOFBF, BUFSIZ);
-    call();
+    // The test compares only the lines that the call prints.
+    (void)call();
     crash();
   }
   return process;
+}
+
+/**
+ * Read a pipe to its end, and close it.
+ *
+ * @param int reading_end
+ *   The end of the pipe to read from.
+ * @param char *text
+ *   Receives what comes through it: TEXT_SIZE bytes, with a zero byte behind it.
+ */
+static void read_pipe(int reading_end, char *text) {
+  text[0] = '\0';
+  FILE *stream = fdopen(reading_end, "rb");
+  if (stream == NULL) {
+    close(reading_end);
+    return;
+  }
+  size_t length = fread(text, 1, TEXT_SIZE - 1, stream);
+  text[length] = '\0';
+  fclose(stream);
 }
 
 /**
@@ -243,13 +291,8 @@ static int check_output(const struct output_case *line) {
   }
   pid_t process = start_crashing_process(line->call, ends[1]);
   close(ends[1]);
-  char text[TEXT_SIZE] = "";
-  FILE *stream = fdopen(ends[0], "rb");
-  if (stream != NULL) {
-    size_t read_length = fread(text, 1, sizeof(text) - 1, stream);
-    text[read_length] = '\0';
-    fclose(stream);
-  }
+  char text[TEXT_SIZE];
+  read_pipe(ends[0], text);
   int status = 0;
   pid_t ended_process = waitpid(process, &status, 0);
   int has_crashed = ended_process == process && WIFSIGNALED(status);

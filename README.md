@@ -4,33 +4,35 @@
 |---|---|
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libtest/actions/workflows/unit-tests.yml) |
 
-A C library of helpers for tests: compare numbers, texts and streams, give a test the streams and files
-it needs, and report each check. A comparison that can't show anything fails, so no check passes by accident.
+A C library of helpers for tests: compare numbers, texts and streams, give a test the streams and
+files it needs, and report each check. A comparison that can't show anything fails, so no check
+passes by accident.
 
 ## Features
 
-- **One line for each check,** such as `[Passed] mean(): three prices.` A failure also says what the number
-  is and what it has to be, with enough digits to tell any two numbers apart.
-- **Numbers with a tolerance:** a difference as large as the tolerance passes, so a tolerance of 0 asks for
-  exactly this number.
+- **One line for each check,** such as `[Passed] mean(): three prices.` A failure also says what the
+  number is and what it has to be, with enough digits to tell any two numbers apart.
+- **Numbers with a tolerance:** a difference as large as the tolerance passes, so a tolerance of 0
+  asks for exactly this number.
 - **Arrays:** a failure names the first number that differs.
 - **The same bits:** for code that has to give the same result in every run.
-- **Nothing passes by accident:** "not a number" passes only where you expect it. A tolerance that is
-  negative or infinite, a missing array, an array without numbers and an array that is compared with itself
-  all fail. So does a stream of which a write was lost.
-- **Nothing is lost in a crash:** each line is written out at once, also when the output goes through a pipe.
-- **Streams to test with:** a file that holds a text, a pipe that can't go back, a pipe whose read fails after
-  its text, a disk that is full, and one that fills up in the middle of a file.
+- **Nothing passes by accident:** "not a number" passes only where you expect it. A tolerance that
+  is negative or infinite, a missing array, an array without numbers and an array that is compared
+  with itself all fail. So does a stream of which a write was lost.
+- **Nothing is lost in a crash:** each line is written out at once, also when the output goes
+  through a pipe.
+- **Streams to test with:** a file that holds a text, a pipe that can't go back, a pipe whose read
+  fails after its text, a disk that is full, and one that fills up in the middle of a file.
 - **The message of one call:** a test can read what a single call writes to the standard error.
-- **A folder for each run of the tests:** two runs at the same time don't disturb each other, and a test that
-  leaves a file behind is noticed.
+- **A folder for each run of the tests:** two runs at the same time don't disturb each other, and a
+  test that leaves a file behind is noticed.
 - **Planned numbers** in the place of a random generator.
-- **The groups of a test program:** one call runs them all, and names each one that fails, leaves a block of
-  memory behind, or leaves a file open.
-- **Every damaged copy of a text** for a function that reads one: cut short at each place, and with each byte
-  changed, left out or doubled.
-- **No dependencies:** plain C11 and its standard library. It needs no framework, and only the damaged copies
-  take memory: each one is freed before the next.
+- **The groups of a test program:** one call runs them all, and names each one that fails, leaves a
+  block of memory behind, or leaves a file open.
+- **Every damaged copy of a text** for a function that reads one: cut short at each place, and with
+  each byte changed, left out or doubled.
+- **No dependencies:** plain C11 and its standard library. It needs no framework, and only the
+  damaged copies take memory: each one is freed before the next.
 
 ## Requirements
 
@@ -64,15 +66,15 @@ version 1.5.0:
    ```
 
 To put the library into your test program instead, link `libtest.a` from the same release. To build
-both yourself, clone the repository, run `.github/build.sh`, and then `sudo .github/build.sh install`,
-which writes to `/usr/local`, or to the folder in `PREFIX`.
+both yourself, clone the repository, run `.github/build.sh`, and then
+`sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
 ### Example: test a function
 
-Each function returns 0 when the check passed and 1 when it failed. Add them up, and let the program say
-whether anything failed:
+Each function returns 0 when the check passed and 1 when it failed. Add them up, and let the program
+say whether anything failed:
 
 ```c
 #include <math.h>
@@ -95,7 +97,7 @@ int main(void) {
 
   const double tenths[] = {0.1, 0.2, 0.3};
   result = mean(tenths, 3);
-  failures += unit_test_value("mean(): numbers that a double can't hold exactly", result, 0.2, 1e-15);
+  failures += unit_test_value("mean(): numbers that a double has to round", result, 0.2, 1e-15);
 
   // Without numbers there is no mean, and "not a number" is what it has to say.
   result = mean(prices, 0);
@@ -112,7 +114,7 @@ It prints:
 
 ```
 [Passed] mean(): three prices.
-[Passed] mean(): numbers that a double can't hold exactly.
+[Passed] mean(): numbers that a double has to round.
 [Passed] mean(): no numbers.
 ```
 
@@ -124,8 +126,8 @@ When `mean()` forgets the last number, the first line is this one:
 
 ### Example: test a function that reads and writes
 
-`write_total()` stands for a function of yours. The test gives it a file and a pipe, reads what it wrote,
-and then lets the disk be full:
+`write_total()` stands for a function of yours. The test gives it a file and a pipe, reads what it
+wrote, and then lets the disk be full:
 
 ```c
 #include <stdio.h>
@@ -147,19 +149,21 @@ int main(void) {
   FILE *pipe_input = unit_test_open_pipe("55", 2);
   FILE *output = unit_test_open_text("", 0);
   FILE *full_disk = unit_test_open_full_disk();
-  if ((input == NULL) || (pipe_input == NULL) || (output == NULL) || (full_disk == NULL)) {
+  if (input == NULL || pipe_input == NULL || output == NULL || full_disk == NULL) {
     printf("The streams for the test can't be made.\n");
     return EXIT_FAILURE;
   }
 
   int file_status = write_total(input, output);
   int pipe_status = write_total(pipe_input, output);
-  int failures = unit_test_report("write_total()", (file_status == 0) && (pipe_status == 0), "a file and a pipe can be read");
-  failures += unit_test_stream_text("write_total(): both totals are written", output, "10\n10\n", 6);
+  int are_read = file_status == 0 && pipe_status == 0;
+  int failures = unit_test_report("write_total()", are_read, "a file and a pipe can be read");
+  failures += unit_test_stream_text("write_total(): totals", output, "10\n10\n", 6);
 
-  fseek(input, 0, SEEK_SET);
+  int seek_status = fseek(input, 0, SEEK_SET);
   int full_status = write_total(input, full_disk);
-  failures += unit_test_report("write_total()", (full_status == 1), "a full disk is noticed");
+  int is_noticed = seek_status == 0 && full_status == 1;
+  failures += unit_test_report("write_total()", is_noticed, "a full disk is noticed");
 
   fclose(input);
   fclose(pipe_input);
@@ -176,24 +180,25 @@ It prints:
 
 ```
 [Passed] write_total(): a file and a pipe can be read.
-[Passed] write_total(): both totals are written.
+[Passed] write_total(): totals.
 [Passed] write_total(): a full disk is noticed.
 ```
 
 If the second total was wrong, the line would show both texts, as `unit_test_text()` does:
 
 ```
-[Failed] write_total(): both totals are written: at index 3, it is "10<0a>55<0a>", and "10<0a>10<0a>" is expected.
+[Failed] write_total(): totals: at index 3, it is "10<0a>55<0a>", and "10<0a>10<0a>" is expected.
 ```
 
 - **The comparison goes back to the start itself,** and refuses a stream of which a write was lost.
-- **Go back with `fseek()`,** as this test does with its input. `rewind()` forgets that a write failed.
+- **Go back with `fseek()`,** as this test does with its input. `rewind()` forgets that a write
+  failed.
 
 ### Example: a disk that fills up in the middle of a table
 
-A function that writes a header and then rows can fail at each of them, and has to look at every result.
-`unit_test_open_nearly_full_disk()` gives a disk that takes some bytes and then fails. This test tries it
-with every number of bytes that is too small for the table:
+A function that writes a header and then rows can fail at each of them, and has to look at every
+result. `unit_test_open_nearly_full_disk()` gives a disk that takes some bytes and then fails. This
+test tries it with every number of bytes that is too small for the table:
 
 ```c
 #include <stdio.h>
@@ -226,10 +231,11 @@ int main(void) {
       return EXIT_FAILURE;
     }
     int status = write_prices(disk, prices, 2);
-    noticed_count += (status == 1);
+    noticed_count += status == 1;
     fclose(disk);
   }
-  int failures = unit_test_report("write_prices()", (noticed_count == table_size), "a disk that is full at any byte");
+  int are_noticed = noticed_count == table_size;
+  int failures = unit_test_report("write_prices()", are_noticed, "a disk that is full at any byte");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -240,15 +246,15 @@ It prints:
 [Passed] write_prices(): a disk that is full at any byte.
 ```
 
-- **With room for 6 bytes, the header fits,** and the first row fails. When the function doesn't look at
-  the result of a row, the test fails.
-- **The buffer has to be larger than the room.** Nothing reaches the disk, so `fflush()` and `fclose()`
-  fail too, also with room for the whole table.
+- **With room for 6 bytes, the header fits,** and the first row fails. When the function doesn't
+  look at the result of a row, the test fails.
+- **The buffer has to be larger than the room.** Nothing reaches the disk, so `fflush()` and
+  `fclose()` fail too, also with room for the whole table.
 
 ### Example: test the message of a refusal
 
-Many refusals have the same result, and only the message tells them apart. Two calls around the one that you
-test give you its message:
+Many refusals have the same result, and only the message tells them apart. Two calls around the one
+that you test give you its message:
 
 ```c
 #include <stdio.h>
@@ -267,16 +273,19 @@ static int check_price(double price) {
 
 int main(void) {
   char text[100];
-  unit_test_keep_errors(".");
+  int keep_status = unit_test_keep_errors(".");
   int status = check_price(-2.5);
   long length = unit_test_take_errors(text, sizeof(text));
-  int is_right = (length > 0) && (strcmp(text, "Error: the price -2.50 is below 0.\n") == 0);
-  int failures = unit_test_report("check_price()", (status == 1) && is_right, "a price below 0 is refused, and the message names it");
+  int is_right = length > 0 && strcmp(text, "Error: the price -2.50 is below 0.\n") == 0;
+  int failures = unit_test_report("check_price()", status == 1, "a price below 0 is refused");
+  failures += unit_test_report("check_price()", is_right, "the message names the price");
 
-  unit_test_keep_errors(".");
+  keep_status += unit_test_keep_errors(".");
   status = check_price(2.5);
   length = unit_test_take_errors(text, sizeof(text));
-  failures += unit_test_report("check_price()", (status == 0) && (length == 0), "a good price gives no message");
+  int is_silent = status == 0 && length == 0;
+  failures += unit_test_report("check_price()", is_silent, "a good price gives no message");
+  failures += unit_test_report("check_price()", keep_status == 0, "both messages were kept");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -284,18 +293,21 @@ int main(void) {
 It prints:
 
 ```
-[Passed] check_price(): a price below 0 is refused, and the message names it.
+[Passed] check_price(): a price below 0 is refused.
+[Passed] check_price(): the message names the price.
 [Passed] check_price(): a good price gives no message.
+[Passed] check_price(): both messages were kept.
 ```
 
-- **The errors go to a file in between,** such as `errors-a1b2c3` in the folder that you name. Take the folder
-  of your build. `unit_test_take_errors()` removes the file.
+- **The errors go to a file in between,** such as `errors-a1b2c3` in the folder that you name. Take
+  the folder of your build. `unit_test_take_errors()` removes the file.
 - **The result is the number of bytes.** When it is as large as the room or larger, the text is cut.
 - **When the program crashes in between,** the file stays, with everything that was written to it.
 
 ### Example: compare a text
 
-`unit_test_text()` compares the text that you got with the one that you expect, and shows both when they differ:
+`unit_test_text()` compares the text that you got with the one that you expect, and shows both when
+they differ:
 
 ```c
 #include <stdio.h>
@@ -305,7 +317,7 @@ It prints:
 int main(void) {
   char header[50];
   snprintf(header, sizeof(header), "%s;%s\n", "id", "price");
-  int failures = unit_test_text("the header has both columns", header, "id;price\n");
+  int failures = unit_test_text("the header of the table", header, "id;price\n");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -313,23 +325,26 @@ int main(void) {
 It prints:
 
 ```
-[Passed] the header has both columns.
+[Passed] the header of the table.
 ```
 
 With a comma in the place of the semicolon, the line shows where the first difference is:
 
 ```
-[Failed] the header has both columns: at index 2, it is "id,price<0a>", and "id;price<0a>" is expected.
+[Failed] the header of the table: at index 2, it is "id,price<0a>", and "id;price<0a>" is expected.
 ```
 
-- **A byte that isn't printable ASCII** is shown as its two hexadecimal digits: `<0a>` is a line feed.
-- **When one text is longer than 60 bytes,** both start 20 bytes before the difference and show 60 at most.
-- **NULL is a text of its own here:** the check passes when both are NULL, and the line shows it without quotes.
+- **A byte that isn't printable ASCII** is shown as its two hexadecimal digits: `<0a>` is a line
+  feed.
+- **When one text is longer than 60 bytes,** both start 20 bytes before the difference and show 60
+  at most.
+- **NULL is a text of its own here:** the check passes when both are NULL, and the line shows it
+  without quotes.
 
 ### Example: compare two streams
 
-`unit_test_streams()` reads two streams from their start to their ends, and passes when they hold the same
-bytes:
+`unit_test_streams()` reads two streams from their start to their ends, and passes when they hold
+the same bytes:
 
 ```c
 #include <stdio.h>
@@ -346,7 +361,7 @@ static void write_numbers(FILE *file, int last) {
 int main(void) {
   FILE *first = tmpfile();
   FILE *second = tmpfile();
-  if ((first == NULL) || (second == NULL)) {
+  if (first == NULL || second == NULL) {
     return EXIT_FAILURE;
   }
   write_numbers(first, 3);
@@ -420,9 +435,10 @@ It prints:
 [Failed] the lists: every check passed; blocks left: 1.
 ```
 
-- **All groups run,** also after one that fails. The blocks and files that it leaves don't count for the others.
-- **With [liballocator](https://github.com/adrian-tech-enthusiast/liballocator),** the function asks its
-  counter, and `&counter` stands in the place of `&used_blocks`:
+- **All groups run,** also after one that fails. The blocks and files that it leaves don't count for
+  the others.
+- **With [liballocator](https://github.com/adrian-tech-enthusiast/liballocator),** the function asks
+  its counter, and `&counter` stands in the place of `&used_blocks`:
 
   ```c
   static size_t count_blocks(const void *context) {
@@ -435,9 +451,9 @@ It prints:
 
 ### Example: give a reader every damaged copy of a text
 
-`read_table()` stands for the function that you test. It gets the text cut short at each place, with each byte
-replaced by eight others, left out and doubled, and at last the text as it is. It returns 0 when it did right:
-it took the text, or refused it as it should.
+`read_table()` stands for the function that you test. It gets the text cut short at each place, with
+each byte replaced by eight others, left out and doubled, and at last the text as it is. It returns
+0 when it did right: it took the text, or refused it as it should.
 
 ```c
 #include <stdlib.h>
@@ -463,10 +479,11 @@ It prints:
 [Passed] a CSV table.
 ```
 
-- **A failure names the damage and its place,** such as `[Failed] a CSV table: byte 17 replaced by a zero byte.`
-  At most ten are printed, and then their number. The function returns how many there are.
-- **Each copy is a block of exactly its length,** with no zero byte behind it. So AddressSanitizer and Valgrind
-  see a reader that looks one byte too far.
+- **A failure names the damage and its place,** such as
+  `[Failed] a CSV table: byte 17 replaced by a zero byte.` At most ten are printed, and then their
+  number. The function returns how many there are.
+- **Each copy is a block of exactly its length,** with no zero byte behind it. So AddressSanitizer
+  and Valgrind see a reader that looks one byte too far.
 
 ### Which comparison to use
 
@@ -489,6 +506,12 @@ program:
 
 ```bash
 gcc -o mean_test mean_test.c -ltest
+```
+
+With the static library, the test program doesn't need it when it runs:
+
+```bash
+gcc -o mean_test mean_test.c libtest.a
 ```
 
 ## API
@@ -516,6 +539,29 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_enter_folder()`, `unit_test_leave_folder()` | make a folder for one run of the tests and go there, and go back when nothing is left in it |
 | `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
+
+## From version 1 to version 2
+
+These calls have a new form:
+
+| Version 1 | Version 2 |
+|---|---|
+| `unit_test_keep_errors("build/errors.txt")` | `unit_test_keep_errors("build")`: the folder, in which each call makes a file with a name of its own |
+| `unit_test_take_errors("build/errors.txt", text, sizeof(text))` | `unit_test_take_errors(text, sizeof(text))` |
+| `unit_test_capture_errors("build/errors.txt")` and `unit_test_count_captured("build/errors.txt")` | the two functions above. The length that the second one gives is the count, and the standard error is back then |
+
+The compiler finds each of them, but for `unit_test_keep_errors()`. With the path of a file it
+returns 1, and nothing is kept.
+
+Here the compiler finds nothing either, but a check that passed can fail now:
+
+- **An array that is compared with itself:** `unit_test_array()`, `unit_test_identical()` and
+  `unit_test_identicalf()` refuse it.
+- **A stream of which a read or a write failed:** `unit_test_streams()` and
+  `unit_test_stream_holds()` refuse it, also when what is left of it is the same.
+- **`unit_test_streams()` goes back to the start itself.** Version 1 read a file from where it was.
+  Leave out the `rewind()` in front of it: it forgets that a write failed.
+- **A block counter that gives `SIZE_MAX`** says that it can't count, and the group fails.
 
 ## Contributing
 

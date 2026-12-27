@@ -1,4 +1,9 @@
 /**
+ * @file system_wrapper.c
+ * @brief Let functions of the system fail for the tests, or give what a test has planned.
+ */
+
+/**
  * It replaces functions of POSIX.
  */
 #define _POSIX_C_SOURCE 200809L
@@ -10,7 +15,7 @@
 #include "system_wrapper.h"
 
 /**
- * The system's tmpfile(), under the name that the linker gives it.
+ * Call the system's tmpfile(), under the name that the linker gives it.
  *
  * @return FILE*
  *   The file; NULL when it can't be made.
@@ -18,7 +23,7 @@
 FILE *__real_tmpfile(void);
 
 /**
- * The system's fwrite(), under the name that the linker gives it.
+ * Call the system's fwrite(), under the name that the linker gives it.
  *
  * @param const void *elements
  *   The elements.
@@ -35,7 +40,7 @@ FILE *__real_tmpfile(void);
 size_t __real_fwrite(const void *elements, size_t size, size_t count, FILE *stream);
 
 /**
- * The system's fseek(), under the name that the linker gives it.
+ * Call the system's fseek(), under the name that the linker gives it.
  *
  * @param FILE *stream
  *   The stream.
@@ -50,7 +55,7 @@ size_t __real_fwrite(const void *elements, size_t size, size_t count, FILE *stre
 int __real_fseek(FILE *stream, long offset, int origin);
 
 /**
- * The system's pipe(), under the name that the linker gives it.
+ * Call the system's pipe(), under the name that the linker gives it.
  *
  * @param int ends[2]
  *   Receives the end to read from, and the one to write to.
@@ -61,7 +66,7 @@ int __real_fseek(FILE *stream, long offset, int origin);
 int __real_pipe(int ends[2]);
 
 /**
- * The system's write(), under the name that the linker gives it.
+ * Call the system's write(), under the name that the linker gives it.
  *
  * @param int descriptor
  *   Where the bytes go.
@@ -76,7 +81,7 @@ int __real_pipe(int ends[2]);
 ssize_t __real_write(int descriptor, const void *bytes, size_t length);
 
 /**
- * The system's fdopen(), under the name that the linker gives it.
+ * Call the system's fdopen(), under the name that the linker gives it.
  *
  * @param int descriptor
  *   The open file.
@@ -89,7 +94,7 @@ ssize_t __real_write(int descriptor, const void *bytes, size_t length);
 FILE *__real_fdopen(int descriptor, const char *mode);
 
 /**
- * The system's fopen(), under the name that the linker gives it.
+ * Call the system's fopen(), under the name that the linker gives it.
  *
  * @param const char *path
  *   The file.
@@ -102,7 +107,7 @@ FILE *__real_fdopen(int descriptor, const char *mode);
 FILE *__real_fopen(const char *path, const char *mode);
 
 /**
- * The system's setvbuf(), under the name that the linker gives it.
+ * Call the system's setvbuf(), under the name that the linker gives it.
  *
  * @param FILE *stream
  *   The stream.
@@ -119,7 +124,7 @@ FILE *__real_fopen(const char *path, const char *mode);
 int __real_setvbuf(FILE *stream, char *buffer, int mode, size_t size);
 
 /**
- * The system's fflush(), under the name that the linker gives it.
+ * Call the system's fflush(), under the name that the linker gives it.
  *
  * @param FILE *stream
  *   The stream whose buffer is written.
@@ -130,7 +135,7 @@ int __real_setvbuf(FILE *stream, char *buffer, int mode, size_t size);
 int __real_fflush(FILE *stream);
 
 /**
- * The system's dup2(), under the name that the linker gives it.
+ * Call the system's dup2(), under the name that the linker gives it.
  *
  * @param int descriptor
  *   The open file.
@@ -143,7 +148,7 @@ int __real_fflush(FILE *stream);
 int __real_dup2(int descriptor, int second_descriptor);
 
 /**
- * The system's fcntl(), under the name that the linker gives it.
+ * Call the system's fcntl(), under the name that the linker gives it.
  *
  * @param int descriptor
  *   The open file.
@@ -159,7 +164,7 @@ int __real_dup2(int descriptor, int second_descriptor);
 int __real_fcntl(int descriptor, int command, int number);
 
 /**
- * The system's getcwd(), under the name that the linker gives it.
+ * Call the system's getcwd(), under the name that the linker gives it.
  *
  * @param char *path
  *   Receives the folder of the program.
@@ -172,7 +177,7 @@ int __real_fcntl(int descriptor, int command, int number);
 char *__real_getcwd(char *path, size_t size);
 
 /**
- * The system's chdir(), under the name that the linker gives it.
+ * Call the system's chdir(), under the name that the linker gives it.
  *
  * @param const char *path
  *   The folder to go to.
@@ -183,7 +188,7 @@ char *__real_getcwd(char *path, size_t size);
 int __real_chdir(const char *path);
 
 /**
- * The system's sysconf(), under the name that the linker gives it.
+ * Call the system's sysconf(), under the name that the linker gives it.
  *
  * @param int name
  *   What to ask for.
@@ -194,7 +199,7 @@ int __real_chdir(const char *path);
 long __real_sysconf(int name);
 
 /**
- * The system's malloc(), under the name that the linker gives it.
+ * Call the system's malloc(), under the name that the linker gives it.
  *
  * @param size_t size
  *   How many bytes are wanted.
@@ -392,7 +397,7 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
 /** {@inheritdoc} */
 int __wrap_fcntl(int descriptor, int command, int number) {
   fcntl_call_count++;
-  if ((flicker_count > 0) && (command == F_GETFD) && (descriptor == flicker_descriptor)) {
+  if (flicker_count > 0 && command == F_GETFD && descriptor == flicker_descriptor) {
     flicker_count--;
     int is_open = flicker_is_open;
     flicker_is_open = 1 - is_open;
@@ -426,7 +431,7 @@ int __wrap_chdir(const char *path) {
 
 /** {@inheritdoc} */
 long __wrap_sysconf(int name) {
-  if ((open_max_is_set != 0) && (name == _SC_OPEN_MAX)) {
+  if (open_max_is_set != 0 && name == _SC_OPEN_MAX) {
     return open_max_value;
   }
   return __real_sysconf(name);
@@ -436,7 +441,7 @@ long __wrap_sysconf(int name) {
 void *__wrap_malloc(size_t size) {
   malloc_call_count++;
   malloc_size = size;
-  if ((malloc_fail_call != 0) && (malloc_call_count == malloc_fail_call)) {
+  if (malloc_fail_call != 0 && malloc_call_count == malloc_fail_call) {
     // Only this call fails, so what prints after it still works.
     malloc_fail_call = 0;
     return NULL;

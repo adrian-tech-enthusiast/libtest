@@ -1,3 +1,7 @@
+/**
+ * @file error_unit_tests.h
+ * @brief The tests of keeping what one call writes to the standard error.
+ */
 #ifndef ERROR_UNIT_TESTS_H
 #define ERROR_UNIT_TESTS_H
 

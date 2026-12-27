@@ -139,6 +139,7 @@ int unit_test_stream_holds(FILE *stream, const char *expected, size_t length) {
     return 0;
   }
   size_t index = skip_equal_bytes(stream, expected, length);
+  // An error gives EOF too. A folder can be opened, and fails only here.
   return index == length && fgetc(stream) == EOF && ferror(stream) == 0;
 }
 

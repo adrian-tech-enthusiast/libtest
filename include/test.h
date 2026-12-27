@@ -497,6 +497,9 @@ long unit_test_take_errors(char *text, size_t size);
  * A failure prints a line; a success prints nothing. A test program calls it before its
  * first group, and ends when it fails: the tests would write their files where they are.
  *
+ * When the program ends before unit_test_leave_folder(), as after a crash, the folder stays,
+ * with everything that the tests wrote. The next run makes its own.
+ *
  * @param const char *parent
  *   The folder in which it is made, such as the one of the build.
  *
