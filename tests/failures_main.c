@@ -1,3 +1,14 @@
+/**
+ * @file failures_main.c
+ * @brief Print the line of each check that passes, and of each that fails. The whole output is
+ *   compared with expected/failures.txt.
+ */
+
+/**
+ * The tests write to one end of a pipe, which C11 doesn't have.
+ */
+#define _POSIX_C_SOURCE 200809L
+
 #include <float.h>
 #include <math.h>
 #include <stdint.h>
@@ -11,6 +22,17 @@
  * The next smaller number than 0.5 for a float.
  */
 #define BELOW_HALF (0.5F - (FLT_EPSILON / 4))
+
+/**
+ * The longest text that a line shows whole. Each ten bytes begin with a letter of their
+ * own: index 25 is the 5 of c.
+ */
+#define TEXT_OF_60 "a123456789b123456789c123456789d123456789e123456789f123456789"
+
+/**
+ * A text with ten bytes more.
+ */
+#define TEXT_OF_70 TEXT_OF_60 "g123456789"
 
 /**
  * Two numbers and a tolerance. A float holds each of them.
@@ -222,6 +244,57 @@ static const struct value_case infinity_cases[] = {
 };
 
 /**
+ * How many cases the two tables have.
+ */
+#define VALUE_COUNT (sizeof(value_cases) / sizeof(value_cases[0]))
+#define INFINITY_COUNT (sizeof(infinity_cases) / sizeof(infinity_cases[0]))
+
+/**
+ * The texts, for unit_test_text() and unit_test_stream_text().
+ */
+static const struct text_case text_cases[] = {
+  {"the same text", "id,name", "id,name"},
+  {"two empty texts", "", ""},
+  {"no text, as expected", NULL, NULL},
+  {"the first byte differs", "Id", "id"},
+  {"the last byte differs", "id,name", "id,namf"},
+  {"the text is longer", "id,name", "id"},
+  {"the text is shorter", "id", "id,name"},
+  {"an empty text", "", "id"},
+  {"nothing was expected", "id", ""},
+  {"no text", NULL, "NULL"},
+  {"a text where none was expected", "NULL", NULL},
+  {"bytes that can't be printed", "a\r\n\t\x1F\x7F\xC3\xBC ~", "a\n"},
+  {"a line of 60 bytes is whole", TEXT_OF_60, "a123456789b123456789c123456789d123456789e123456789f12345678"},
+  {"one byte more is cut", TEXT_OF_60 "g", "a"},
+  {"the first byte of a long text differs", TEXT_OF_70, "b"},
+  {"a difference at index 20: both from their start", TEXT_OF_70, "a123456789b123456789!123456789d123456789e123456789f123456789g123456789"},
+  {"a difference at index 21: both from index 1", TEXT_OF_70, "a123456789b123456789c!23456789d123456789e123456789f123456789g123456789"},
+  {"a long text that ends too early", TEXT_OF_70, TEXT_OF_70 "h123456789i123456789"},
+  {"a long text was expected", "a123456789b123456789c123456789", TEXT_OF_70},
+  {"a long text where a short one was expected", TEXT_OF_70, "a123456789b123456789c123456789"},
+  {"a long text that goes on behind the expected end", TEXT_OF_70, "a123456789b123456789c123456789d123456789e123456789"},
+  {NULL, "id", "id"},
+};
+
+/**
+ * What the streams hold, for unit_test_streams().
+ */
+static const struct stream_case stream_cases[] = {
+  {"the same bytes", "id\n1\n", 5, "id\n1\n", 5},
+  {"the same single byte", "a", 1, "a", 1},
+  {"a zero byte and the byte 0xFF inside", "a\0\xFF" "b", 4, "a\0\xFF" "b", 4},
+  {"the first byte differs", "abc", 3, "xbc", 3},
+  {"the last byte differs", "abc", 3, "ab\n", 3},
+  {"a difference after a zero byte", "a\0b", 3, "a\0c", 3},
+  {"a zero byte against an end", "a\0", 2, "a", 1},
+  {"the byte 0xFF is not the end", "\xFF", 1, "", 0},
+  {"the first stream ends first", "ab", 2, "abc", 3},
+  {"the second stream ends first", "ab c", 4, "ab", 2},
+  {"both are empty", "", 0, "", 0},
+};
+
+/**
  * Print what a function returned, below the line that it printed.
  *
  * @param int result
@@ -229,6 +302,33 @@ static const struct value_case infinity_cases[] = {
  */
 static void show(int result) {
   printf("  %d\n", result);
+}
+
+/**
+ * Close a stream, or do nothing for one that couldn't be opened: its checks have failed
+ * then, and the others still run.
+ *
+ * @param FILE *stream
+ *   The stream, or NULL.
+ */
+static void close_stream(FILE *stream) {
+  if (stream != NULL) {
+    fclose(stream);
+  }
+}
+
+/**
+ * Read some bytes of a stream, and forget them.
+ *
+ * @param FILE *stream
+ *   The stream, or NULL when it couldn't be opened.
+ * @param size_t count
+ *   How many bytes.
+ */
+static void skip_bytes(FILE *stream, size_t count) {
+  for (size_t i = 0; stream != NULL && i < count; i++) {
+    fgetc(stream);
+  }
 }
 
 /**
@@ -297,32 +397,40 @@ static void show_long_doubles(const struct value_case *cases, size_t case_count)
 }
 
 /**
- * Compare the numbers of both tables, as each of the three types.
+ * Compare the numbers of both tables as doubles, and two that only a double shows.
  */
-static void show_values(void) {
-  size_t case_count = sizeof(value_cases) / sizeof(value_cases[0]);
-  size_t infinity_count = sizeof(infinity_cases) / sizeof(infinity_cases[0]);
+static void show_unit_test_value(void) {
   printf("\nunit_test_value()\n");
-  show_doubles(value_cases, case_count);
-  show_doubles(infinity_cases, infinity_count);
+  show_doubles(value_cases, VALUE_COUNT);
+  show_doubles(infinity_cases, INFINITY_COUNT);
   int result = unit_test_value("the last digit of a double", 1 + DBL_EPSILON, 1, 0);
   show(result);
   result = unit_test_value("a difference that is too large for a double", DBL_MAX, -DBL_MAX, DBL_MAX);
   show(result);
+}
 
+/**
+ * Compare the numbers of both tables as floats, and two that only a float shows.
+ */
+static void show_unit_test_valuef(void) {
   printf("\nunit_test_valuef()\n");
-  show_floats(value_cases, case_count);
-  show_floats(infinity_cases, infinity_count);
-  result = unit_test_valuef("a difference that is too large for a float", FLT_MAX, -FLT_MAX, FLT_MAX);
+  show_floats(value_cases, VALUE_COUNT);
+  show_floats(infinity_cases, INFINITY_COUNT);
+  int result = unit_test_valuef("a difference that is too large for a float", FLT_MAX, -FLT_MAX, FLT_MAX);
   show(result);
+}
 
+/**
+ * Compare the numbers of both tables as long doubles.
+ */
+static void show_unit_test_valuel(void) {
   printf("\nunit_test_valuel()\n");
-  show_long_doubles(value_cases, case_count);
+  show_long_doubles(value_cases, VALUE_COUNT);
   // Valgrind has no infinite long double. A double prints the same lines there.
   if (getenv("UNDER_VALGRIND") != NULL) {
-    show_doubles(infinity_cases, infinity_count);
+    show_doubles(infinity_cases, INFINITY_COUNT);
   } else {
-    show_long_doubles(infinity_cases, infinity_count);
+    show_long_doubles(infinity_cases, INFINITY_COUNT);
   }
 }
 
@@ -412,87 +520,44 @@ static void show_identical_floats(void) {
 }
 
 /**
- * Compare texts with unit_test_text().
- *
- * @param const struct text_case *cases
- *   The texts.
- * @param size_t case_count
- *   How many cases there are.
+ * Compare the texts with unit_test_text().
  */
-static void show_text_lines(const struct text_case *cases, size_t case_count) {
+static void show_texts(void) {
   printf("\nunit_test_text()\n");
-  for (size_t i = 0; i < case_count; i++) {
-    int result = unit_test_text(cases[i].name, cases[i].actual, cases[i].expected);
+  for (size_t i = 0; i < sizeof(text_cases) / sizeof(text_cases[0]); i++) {
+    int result = unit_test_text(text_cases[i].name, text_cases[i].actual, text_cases[i].expected);
     show(result);
   }
+}
+
+/**
+ * Compare a stream that holds a text with another text.
+ *
+ * @param const struct text_case *line
+ *   The two texts.
+ */
+static void show_stream_text(const struct text_case *line) {
+  size_t actual_length = (line->actual == NULL) ? 0 : strlen(line->actual);
+  size_t expected_length = (line->expected == NULL) ? 0 : strlen(line->expected);
+  FILE *stream = unit_test_open_text(line->actual, actual_length);
+  int result = unit_test_stream_text(line->name, stream, line->expected, expected_length);
+  show(result);
+  close_stream(stream);
 }
 
 /**
  * Compare the same texts with unit_test_stream_text(). The lines are the same too, but
  * where a text is missing.
- *
- * @param const struct text_case *cases
- *   The texts.
- * @param size_t case_count
- *   How many cases there are.
  */
-static void show_stream_text_lines(const struct text_case *cases, size_t case_count) {
+static void show_stream_texts(void) {
   printf("\nunit_test_stream_text()\n");
-  for (size_t i = 0; i < case_count; i++) {
-    const struct text_case *line = &cases[i];
-    size_t actual_length = (line->actual == NULL) ? 0 : strlen(line->actual);
-    size_t expected_length = (line->expected == NULL) ? 0 : strlen(line->expected);
-    FILE *stream = unit_test_open_text(line->actual, actual_length);
-    int result = unit_test_stream_text(line->name, stream, line->expected, expected_length);
-    show(result);
-    if (stream != NULL) {
-      fclose(stream);
-    }
+  for (size_t i = 0; i < sizeof(text_cases) / sizeof(text_cases[0]); i++) {
+    show_stream_text(&text_cases[i]);
   }
 }
 
 /**
- * Compare texts, as they are and in a stream.
- */
-static void show_texts(void) {
-  // Each group of ten has its own first letter: index 25 is the 5 of c.
-  const char *exact = "a123456789b123456789c123456789d123456789e123456789f123456789";
-  const char *one_more = "a123456789b123456789c123456789d123456789e123456789f123456789g";
-  const char *early = "a123456789b123456789!123456789d123456789e123456789f123456789g123456789";
-  const char *late = "a123456789b123456789c!23456789d123456789e123456789f123456789g123456789";
-  const char *whole = "a123456789b123456789c123456789d123456789e123456789f123456789g123456789";
-  const char *longer = "a123456789b123456789c123456789d123456789e123456789f123456789g123456789h123456789i123456789";
-  const struct text_case cases[] = {
-    {"the same text", "id,name", "id,name"},
-    {"two empty texts", "", ""},
-    {"no text, as expected", NULL, NULL},
-    {"the first byte differs", "Id", "id"},
-    {"the last byte differs", "id,name", "id,namf"},
-    {"the text is longer", "id,name", "id"},
-    {"the text is shorter", "id", "id,name"},
-    {"an empty text", "", "id"},
-    {"nothing was expected", "id", ""},
-    {"no text", NULL, "NULL"},
-    {"a text where none was expected", "NULL", NULL},
-    {"bytes that can't be printed", "a\r\n\t\x1F\x7F\xC3\xBC ~", "a\n"},
-    {"a line of 60 bytes is whole", exact, "a123456789b123456789c123456789d123456789e123456789f12345678"},
-    {"one byte more is cut", one_more, "a"},
-    {"the first byte of a long text differs", whole, "b"},
-    {"a difference at index 20: both from their start", whole, early},
-    {"a difference at index 21: both from index 1", whole, late},
-    {"a long text that ends too early", whole, longer},
-    {"a long text was expected", "a123456789b123456789c123456789", whole},
-    {"a long text where a short one was expected", whole, "a123456789b123456789c123456789"},
-    {NULL, "id", "id"},
-  };
-  size_t case_count = sizeof(cases) / sizeof(cases[0]);
-  show_text_lines(cases, case_count);
-  show_stream_text_lines(cases, case_count);
-}
-
-/**
- * Compare a text with streams that have a zero byte, that can't go back, or that can't be
- * read.
+ * Compare a text with a stream that has a zero byte, and with a pipe that can't go back.
  */
 static void show_special_stream_texts(void) {
   FILE *stream = unit_test_open_text("a\0b", 3);
@@ -502,99 +567,95 @@ static void show_special_stream_texts(void) {
   show(result);
   result = unit_test_stream_text("only the zero byte is too much", stream, "a", 1);
   show(result);
-  fclose(stream);
+  close_stream(stream);
 
   stream = unit_test_open_pipe("xabc", 4);
-  fgetc(stream);
+  skip_bytes(stream, 1);
   result = unit_test_stream_text("a pipe is read from where it is", stream, "abd", 3);
   show(result);
-  fclose(stream);
+  close_stream(stream);
+}
 
+/**
+ * Compare a text with streams that can't be read to their end.
+ */
+static void show_unreadable_stream_texts(void) {
   // The read behind the text fails, so nobody knows what the stream has there.
   int writing_end = -1;
-  stream = unit_test_open_unfinished_pipe("abc", 3, &writing_end);
-  result = unit_test_stream_text("a read error behind the text", stream, "abc", 3);
+  FILE *stream = unit_test_open_unfinished_pipe("abc", 3, &writing_end);
+  int result = unit_test_stream_text("a read error behind the text", stream, "abc", 3);
   show(result);
   result = unit_test_stream_text("the stream that failed", stream, "", 0);
   show(result);
-  fclose(stream);
+  close_stream(stream);
   close(writing_end);
+
   stream = unit_test_open_unfinished_pipe("abc", 3, &writing_end);
   result = unit_test_stream_text("a read error behind the difference", stream, "axc", 3);
   show(result);
-  fclose(stream);
+  close_stream(stream);
   close(writing_end);
 
   // A folder can be opened, and fails when it is read.
   stream = fopen("/", "rb");
   result = unit_test_stream_text("a folder", stream, "", 0);
   show(result);
-  fclose(stream);
+  close_stream(stream);
 }
 
 /**
- * Compare streams.
+ * Compare the streams of the table.
  */
 static void show_streams(void) {
-  const struct stream_case cases[] = {
-    {"the same bytes", "id\n1\n", 5, "id\n1\n", 5},
-    {"the same single byte", "a", 1, "a", 1},
-    {"a zero byte and the byte 0xFF inside", "a\0\xFF" "b", 4, "a\0\xFF" "b", 4},
-    {"the first byte differs", "abc", 3, "xbc", 3},
-    {"the last byte differs", "abc", 3, "ab\n", 3},
-    {"a difference after a zero byte", "a\0b", 3, "a\0c", 3},
-    {"a zero byte against an end", "a\0", 2, "a", 1},
-    {"the byte 0xFF is not the end", "\xFF", 1, "", 0},
-    {"the first stream ends first", "ab", 2, "abc", 3},
-    {"the second stream ends first", "ab c", 4, "ab", 2},
-    {"both are empty", "", 0, "", 0},
-  };
   printf("\nunit_test_streams()\n");
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    FILE *first = unit_test_open_text(cases[i].first, cases[i].first_length);
-    FILE *second = unit_test_open_text(cases[i].second, cases[i].second_length);
-    int result = unit_test_streams(cases[i].name, first, second);
+  for (size_t i = 0; i < sizeof(stream_cases) / sizeof(stream_cases[0]); i++) {
+    const struct stream_case *line = &stream_cases[i];
+    FILE *first = unit_test_open_text(line->first, line->first_length);
+    FILE *second = unit_test_open_text(line->second, line->second_length);
+    int result = unit_test_streams(line->name, first, second);
     show(result);
-    fclose(first);
-    fclose(second);
+    close_stream(first);
+    close_stream(second);
   }
 }
 
 /**
- * Compare streams that were read before: a file goes back to its start, and a pipe goes on
- * from where it is.
+ * Compare two files that were read before: both go back to their start.
  */
-static void show_used_streams(void) {
+static void show_used_files(void) {
   FILE *first = unit_test_open_text("abc", 3);
   FILE *second = unit_test_open_text("abd", 3);
-  fgetc(first);
-  fseek(second, 0, SEEK_END);
+  skip_bytes(first, 1);
+  skip_bytes(second, 3);
   int result = unit_test_streams("two files, from their start up to c and d", first, second);
   show(result);
   result = unit_test_streams("the same two files again", first, second);
   show(result);
-  fclose(first);
-  fclose(second);
-
-  first = unit_test_open_pipe("xxabc", 5);
-  second = unit_test_open_pipe("yabd", 4);
-  fgetc(first);
-  fgetc(first);
-  fgetc(second);
-  result = unit_test_streams("two pipes, from where they are up to c and d", first, second);
-  show(result);
-  result = unit_test_streams("both pipes are at their end now", first, second);
-  show(result);
-  fclose(first);
-  fclose(second);
+  close_stream(first);
+  close_stream(second);
 }
 
 /**
- * Compare streams that can't be read, that failed before, or that are missing.
+ * Compare two pipes that were read before: both go on from where they are.
  */
-static void show_refused_streams(void) {
+static void show_used_pipes(void) {
+  FILE *first = unit_test_open_pipe("xxabc", 5);
+  FILE *second = unit_test_open_pipe("yabd", 4);
+  skip_bytes(first, 2);
+  skip_bytes(second, 1);
+  int result = unit_test_streams("two pipes, from where they are up to c and d", first, second);
+  show(result);
+  result = unit_test_streams("both pipes are at their end now", first, second);
+  show(result);
+  close_stream(first);
+  close_stream(second);
+}
+
+/**
+ * Compare a file with a folder, which can be opened, and fails when it is read.
+ */
+static void show_unreadable_streams(void) {
   FILE *file = unit_test_open_text("abc", 3);
-  // A folder can be opened, and fails when it is read.
   FILE *folder = fopen("/", "rb");
   int result = unit_test_streams("the first is a folder", folder, file);
   show(result);
@@ -609,7 +670,17 @@ static void show_refused_streams(void) {
   clearerr(folder);
   result = unit_test_streams("a folder and an empty file", folder, empty);
   show(result);
-  result = unit_test_streams("no first stream", NULL, file);
+  close_stream(file);
+  close_stream(folder);
+  close_stream(empty);
+}
+
+/**
+ * Compare streams that are missing, or one with itself.
+ */
+static void show_refused_streams(void) {
+  FILE *file = unit_test_open_text("abc", 3);
+  int result = unit_test_streams("no first stream", NULL, file);
   show(result);
   result = unit_test_streams("no second stream", file, NULL);
   show(result);
@@ -619,33 +690,22 @@ static void show_refused_streams(void) {
   show(result);
   result = unit_test_streams(NULL, file, twice);
   show(result);
-  fclose(file);
-  fclose(folder);
-  fclose(empty);
-  fclose(twice);
+  close_stream(file);
+  close_stream(twice);
 }
 
 /**
- * Count the blocks, without finding out how many there are.
- *
- * @param const void *context
- *   Not used.
- *
- * @return size_t
- *   Always SIZE_MAX.
- */
-static size_t count_unknown_blocks(const void *context) {
-  (void)context;
-  return SIZE_MAX;
-}
-
-/**
- * The blocks that the groups of show_groups() say are in use.
+ * The blocks that the groups say are in use. SIZE_MAX says that nobody can count them.
  */
 static size_t used_blocks = 5;
 
 /**
- * A group whose checks pass, and that gives every block back.
+ * The file that one group leaves open, and that another one closes.
+ */
+static FILE *left_open_file = NULL;
+
+/**
+ * Run a group whose checks pass, and that gives every block back.
  *
  * @return int
  *   EXIT_SUCCESS.
@@ -656,7 +716,7 @@ static int run_good_group(void) {
 }
 
 /**
- * A group with a check that fails. It returns another number than EXIT_FAILURE.
+ * Run a group with a check that fails. It returns another number than EXIT_FAILURE.
  *
  * @return int
  *   -1.
@@ -667,7 +727,7 @@ static int run_failing_group(void) {
 }
 
 /**
- * A group that leaves two blocks.
+ * Run a group that leaves two blocks.
  *
  * @return int
  *   EXIT_SUCCESS.
@@ -678,7 +738,7 @@ static int run_leaking_group(void) {
 }
 
 /**
- * A group with a check that fails, and that leaves a block.
+ * Run a group with a check that fails, and that leaves a block.
  *
  * @return int
  *   EXIT_FAILURE.
@@ -689,7 +749,7 @@ static int run_failing_and_leaking_group(void) {
 }
 
 /**
- * A group that frees three blocks of somebody else.
+ * Run a group that frees three blocks of somebody else.
  *
  * @return int
  *   EXIT_SUCCESS.
@@ -700,12 +760,7 @@ static int run_freeing_group(void) {
 }
 
 /**
- * The file that a group leaves open, or that a group closes.
- */
-static FILE *left_open_file = NULL;
-
-/**
- * A group that opens a file and forgets to close it.
+ * Run a group that opens a file and forgets to close it.
  *
  * @return int
  *   EXIT_SUCCESS.
@@ -716,16 +771,36 @@ static int run_file_leaving_group(void) {
 }
 
 /**
- * A group that closes a file that was open before it.
+ * Run a group that closes a file that was open before it.
  *
  * @return int
  *   EXIT_SUCCESS.
  */
 static int run_file_closing_group(void) {
-  if (left_open_file != NULL) {
-    fclose(left_open_file);
-    left_open_file = NULL;
-  }
+  close_stream(left_open_file);
+  left_open_file = NULL;
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Run a group after which nobody can count the blocks any more.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+static int run_counter_stopping_group(void) {
+  used_blocks = SIZE_MAX;
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Run a group after which the blocks can be counted again.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+static int run_counter_starting_group(void) {
+  used_blocks = 5;
   return EXIT_SUCCESS;
 }
 
@@ -744,23 +819,28 @@ static size_t count_blocks(const void *context) {
 }
 
 /**
- * Run groups that pass and groups that fail, with and without a count of the blocks.
+ * Run groups that pass, with and without a count of the blocks.
  */
-static void show_groups(void) {
-  printf("\nunit_test_run_groups()\n");
-  const struct unit_test_group good_groups[] = {
+static void show_good_groups(void) {
+  const struct unit_test_group groups[] = {
     {"the first good group", run_good_group},
     {"the second good group", run_good_group}
   };
-  int result = unit_test_run_groups(good_groups, 2, NULL, NULL);
+  printf("\nunit_test_run_groups()\n");
+  int result = unit_test_run_groups(groups, 2, NULL, NULL);
   show(result);
-  result = unit_test_run_groups(good_groups, 2, count_blocks, &used_blocks);
+  result = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
   show(result);
-  result = unit_test_run_groups(good_groups, 1, NULL, NULL);
+  result = unit_test_run_groups(groups, 1, NULL, NULL);
   show(result);
+}
 
-  // Each one behind a bad group still runs, and has only its own mistakes.
-  const struct unit_test_group bad_groups[] = {
+/**
+ * Run groups that fail, or that leave blocks. Each one behind a bad group still runs, and
+ * has only its own mistakes.
+ */
+static void show_bad_groups(void) {
+  const struct unit_test_group groups[] = {
     {"it fails", run_failing_group},
     {"it leaves two blocks", run_leaking_group},
     {"it is good", run_good_group},
@@ -768,9 +848,9 @@ static void show_groups(void) {
     {"it frees three", run_freeing_group},
     {"it is good again", run_good_group}
   };
-  result = unit_test_run_groups(bad_groups, 6, count_blocks, &used_blocks);
+  int result = unit_test_run_groups(groups, 6, count_blocks, &used_blocks);
   show(result);
-  result = unit_test_run_groups(&bad_groups[1], 2, NULL, NULL);
+  result = unit_test_run_groups(&groups[1], 2, NULL, NULL);
   show(result);
   const struct unit_test_group last_groups[] = {
     {"it is good", run_good_group},
@@ -778,29 +858,35 @@ static void show_groups(void) {
   };
   result = unit_test_run_groups(last_groups, 2, NULL, NULL);
   show(result);
+}
 
-  // The file that one group leaves doesn't count for the group after it.
-  const struct unit_test_group file_groups[] = {
+/**
+ * Run a group that leaves a file, and one that closes it. The file doesn't count for the
+ * good group between them.
+ */
+static void show_file_groups(void) {
+  const struct unit_test_group groups[] = {
     {"it leaves a file", run_file_leaving_group},
     {"it is good after a file", run_good_group}
   };
-  result = unit_test_run_groups(file_groups, 2, count_blocks, &used_blocks);
+  int result = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
   show(result);
-  if (left_open_file != NULL) {
-    fclose(left_open_file);
-    left_open_file = NULL;
-  }
+  const struct unit_test_group closing_group = {"it closes a file", run_file_closing_group};
+  result = unit_test_run_groups(&closing_group, 1, NULL, NULL);
+  show(result);
+}
 
-  // A file opened before the group is closed by it.
-  left_open_file = tmpfile();
-  const struct unit_test_group closing_groups[] = {
-    {"it closes a file", run_file_closing_group}
+/**
+ * Run groups whose blocks can't be counted: only after the group, before and after it,
+ * where the two numbers are the same and prove nothing, and only before it.
+ */
+static void show_uncounted_groups(void) {
+  const struct unit_test_group groups[] = {
+    {"the counter stops", run_counter_stopping_group},
+    {"the counter has stopped", run_good_group},
+    {"the counter starts again", run_counter_starting_group}
   };
-  result = unit_test_run_groups(closing_groups, 1, NULL, NULL);
-  show(result);
-
-  // The two numbers are the same, and prove nothing.
-  result = unit_test_run_groups(good_groups, 1, count_unknown_blocks, NULL);
+  int result = unit_test_run_groups(groups, 3, count_blocks, &used_blocks);
   show(result);
 }
 
@@ -845,6 +931,7 @@ static int accept_every_text(const char *text, size_t length, void *context) {
  * The calls that a reader fails, counted from 1.
  */
 struct failing_calls {
+
   /**
    * The first one.
    *
@@ -885,7 +972,7 @@ static int fail_some_calls(const char *text, size_t length, void *context) {
   (void)length;
   struct failing_calls *calls = context;
   calls->count++;
-  return (calls->count >= calls->first) && (calls->count <= calls->last);
+  return calls->count >= calls->first && calls->count <= calls->last;
 }
 
 /**
@@ -933,16 +1020,25 @@ static void show_damaged_texts(void) {
  */
 int main(void) {
   show_reports();
-  show_values();
+  show_unit_test_value();
+  show_unit_test_valuef();
+  show_unit_test_valuel();
   show_arrays();
   show_identical();
   show_identical_floats();
   show_texts();
+  show_stream_texts();
   show_special_stream_texts();
+  show_unreadable_stream_texts();
   show_streams();
-  show_used_streams();
+  show_used_files();
+  show_used_pipes();
+  show_unreadable_streams();
   show_refused_streams();
-  show_groups();
+  show_good_groups();
+  show_bad_groups();
+  show_file_groups();
+  show_uncounted_groups();
   show_refused_groups();
   show_damaged_texts();
   return EXIT_SUCCESS;
