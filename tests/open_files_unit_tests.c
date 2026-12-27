@@ -278,12 +278,13 @@ static int check_limits(void) {
   int before = unit_test_count_open_files();
   int count = count_with_limit(3);
   int failure_count = unit_test_report(COUNT, count == 3, "only the three standard streams are asked about");
-  count = count_with_limit(MAX_DESCRIPTOR_LIMIT);
-  failure_count += unit_test_report(COUNT, count == before, "a limit of 65536 asks about every file");
+  // Valgrind has files of its own above the limit of the system, and they are open too.
+  int most = count_with_limit(MAX_DESCRIPTOR_LIMIT);
+  failure_count += unit_test_report(COUNT, most >= before, "a limit of 65536 asks about every file");
   size_t questions_before = system_wrapper_question_count();
   count = count_with_limit(MAX_DESCRIPTOR_LIMIT + 1);
   size_t question_count = system_wrapper_question_count() - questions_before;
-  failure_count += unit_test_report(COUNT, count == before && question_count == (size_t)2 * MAX_DESCRIPTOR_LIMIT, "a limit above 65536 is cut to 65536, and the files are counted twice");
+  failure_count += unit_test_report(COUNT, count == most && question_count == (size_t)2 * MAX_DESCRIPTOR_LIMIT, "a limit above 65536 is cut to 65536, and the files are counted twice");
   count = count_with_limit(0);
   failure_count += unit_test_report(COUNT, count == -1, "a limit of 0 gives -1");
   count = count_with_limit(-1);
