@@ -1,13 +1,18 @@
 /**
  * @file check.h
- * @brief What every check of the library shares: its refusals, and the line of a check
- *   that passed.
+ * @brief What every check of the library shares: its refusals, and the end of its line.
  */
 #ifndef CHECK_H
 #define CHECK_H
 
 /**
- * Print the line of a check that passed.
+ * Write out the lines that are printed. When the output goes through a pipe, they would
+ * wait in a buffer, and a crash would take them along.
+ */
+void unit_test_write_out(void);
+
+/**
+ * Print the line of a check that passed, and write it out.
  *
  * @param const char *name
  *   The name of the check.
@@ -16,6 +21,14 @@
  *   Always 0, the result of such a check.
  */
 int unit_test_pass(const char *name);
+
+/**
+ * Write out the line of a check that failed. The caller has printed it.
+ *
+ * @return int
+ *   Always 1, the result of such a check.
+ */
+int unit_test_fail(void);
 
 /**
  * Print a failure when a check has no name.

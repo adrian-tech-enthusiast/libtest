@@ -1,9 +1,71 @@
 /**
  * @file text.h
- * @brief How the line of a failure shows a text and a byte.
+ * @brief How the line of a failure shows a byte, and two texts that differ.
  */
 #ifndef TEXT_H
 #define TEXT_H
+
+#include <stddef.h>
+
+/**
+ * The most bytes of a text that a line shows. Two of them fit side by side.
+ */
+#define UNIT_TEST_SHOWN_LENGTH 60
+
+/**
+ * A text, from the first byte that a line shows.
+ */
+struct shown_text {
+
+  /**
+   * The bytes; NULL when there is no text.
+   *
+   * @var const char *bytes.
+   */
+  const char *bytes;
+
+  /**
+   * How many there are. The line shows UNIT_TEST_SHOWN_LENGTH at most, and dots when
+   * there are more.
+   *
+   * @var size_t length.
+   */
+  size_t length;
+};
+
+/**
+ * Where two texts stop being the same, and what a line shows of them.
+ */
+struct text_difference {
+
+  /**
+   * The index of the first byte that differs.
+   *
+   * @var size_t index.
+   */
+  size_t index;
+
+  /**
+   * The index of the first byte that is shown of both.
+   *
+   * @var size_t start.
+   */
+  size_t start;
+
+  /**
+   * The text that was checked, from the start.
+   *
+   * @var struct shown_text actual.
+   */
+  struct shown_text actual;
+
+  /**
+   * What it had to be, from the start.
+   *
+   * @var struct shown_text expected.
+   */
+  struct shown_text expected;
+};
 
 /**
  * Print one byte: a printable one of ASCII as it is, and every other one as its two
@@ -13,5 +75,33 @@
  *   The byte.
  */
 void unit_test_print_byte(unsigned char byte);
+
+/**
+ * Find where two texts begin in the line of a failure. Two that fit are shown from their
+ * start. Otherwise both begin at the same index, so that the difference stands at the same
+ * place in them.
+ *
+ * @param size_t longest_length
+ *   The length of the longer one.
+ * @param size_t index
+ *   The index of the first byte that differs.
+ *
+ * @return size_t
+ *   The index of the first byte that is shown of both.
+ */
+size_t unit_test_find_shown_start(size_t longest_length, size_t index);
+
+/**
+ * Print the failure of two texts that differ.
+ *
+ * @param const char *name
+ *   The name of the check.
+ * @param const struct text_difference *difference
+ *   Where they differ, and what is shown of them.
+ *
+ * @return int
+ *   Always 1, the result of such a check.
+ */
+int unit_test_fail_texts(const char *name, const struct text_difference *difference);
 
 #endif // TEXT_H

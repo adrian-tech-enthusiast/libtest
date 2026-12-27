@@ -3,9 +3,11 @@
  * @brief Run the groups of a test program, and find what each one leaves behind.
  */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
+#include "check.h"
 
 /**
  * What the program has in use at one moment.
@@ -13,7 +15,8 @@
 struct resource_use {
 
   /**
-   * The blocks of memory; 0 when nobody counts them.
+   * The blocks of memory; 0 when nobody counts them, and SIZE_MAX when their number
+   * can't be found out.
    *
    * @var size_t block_count.
    */
@@ -56,23 +59,28 @@ static struct resource_use measure_use(unit_test_block_counter count_blocks, con
  *   What was in use after it.
  *
  * @return int
- *   1 when both numbers are the same, and that of the files is known; otherwise 0.
+ *   1 when both numbers are known, and the same as before; otherwise 0.
  */
 static int is_same_use(const struct resource_use *before, const struct resource_use *after) {
-  // -1 before and -1 after prove nothing.
-  int are_files_known = before->file_count != -1 && after->file_count != -1;
-  return are_files_known != 0 && after->file_count == before->file_count && after->block_count == before->block_count;
+  // Two numbers that can't be found out are the same one, and prove nothing.
+  int is_known = before->file_count != -1 && before->block_count != SIZE_MAX;
+  return is_known != 0 && after->file_count == before->file_count && after->block_count == before->block_count;
 }
 
 /**
- * Print the part of a group's line for its blocks: how many it left, or freed too many.
+ * Print the part of a group's line for its blocks: how many it left, freed too many, or
+ * that the number can't be found out.
  *
  * @param size_t count_before
- *   The blocks in use before the group.
+ *   The blocks in use before the group; SIZE_MAX when the number can't be found out.
  * @param size_t count_after
- *   Those after it.
+ *   Those after it, or SIZE_MAX.
  */
 static void print_blocks(size_t count_before, size_t count_after) {
+  if (count_before == SIZE_MAX || count_after == SIZE_MAX) {
+    printf("; the number of blocks can't be found out");
+    return;
+  }
   if (count_after < count_before) {
     size_t freed_count = count_before - count_after;
     printf("; blocks freed that it didn't take: %zu", freed_count);
@@ -123,7 +131,7 @@ static void print_files(int count_before, int count_after) {
 static int run_group(const struct unit_test_group *group, unit_test_block_counter count_blocks, const void *context) {
   if (group->name == NULL || group->run == NULL) {
     printf("[Failed] unit_test_run_groups(): a group has no name or no function.\n");
-    return 1;
+    return unit_test_fail();
   }
   struct resource_use before = measure_use(count_blocks, context);
   int group_status = group->run();
@@ -138,6 +146,7 @@ static int run_group(const struct unit_test_group *group, unit_test_block_counte
   }
   print_files(before.file_count, after.file_count);
   printf(".\n");
+  unit_test_write_out();
   return (has_passed != 0) ? 0 : 1;
 }
 
@@ -145,6 +154,7 @@ static int run_group(const struct unit_test_group *group, unit_test_block_counte
 int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter count_blocks, const void *context) {
   if (groups == NULL || group_count == 0) {
     printf("[Failed] unit_test_run_groups(): there is no group to run.\n");
+    unit_test_write_out();
     return EXIT_FAILURE;
   }
   int status = EXIT_SUCCESS;

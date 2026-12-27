@@ -66,19 +66,24 @@ enum system_call {
   SYSTEM_CALL_FFLUSH,
 
   /**
-   * dup() fails.
-   */
-  SYSTEM_CALL_DUP,
-
-  /**
    * dup2() fails.
    */
   SYSTEM_CALL_DUP2,
 
   /**
-   * fcntl() can't set a flag.
+   * fcntl() can't set a flag, or give a file a second number.
    */
-  SYSTEM_CALL_FCNTL
+  SYSTEM_CALL_FCNTL,
+
+  /**
+   * getcwd() can't find out the folder.
+   */
+  SYSTEM_CALL_GETCWD,
+
+  /**
+   * chdir() can't go to a folder.
+   */
+  SYSTEM_CALL_CHDIR
 };
 
 /**
@@ -270,17 +275,6 @@ int __wrap_setvbuf(FILE *stream, char *buffer, int mode, size_t size);
 int __wrap_fflush(FILE *stream);
 
 /**
- * Take the place of dup(). The linker sends each call of it here.
- *
- * @param int descriptor
- *   The open file.
- *
- * @return int
- *   Its second number; -1 when there is none.
- */
-int __wrap_dup(int descriptor);
-
-/**
  * Take the place of dup2(). The linker sends each call of it here.
  *
  * @param int descriptor
@@ -331,5 +325,29 @@ long __wrap_sysconf(int name);
  *   names this call, or the system has no memory.
  */
 void *__wrap_malloc(size_t size);
+
+/**
+ * Stands in the place of getcwd().
+ *
+ * @param char *path
+ *   Receives the folder of the program.
+ * @param size_t size
+ *   Its room.
+ *
+ * @return char*
+ *   The path; NULL when it can't be found out.
+ */
+char *__wrap_getcwd(char *path, size_t size);
+
+/**
+ * Stands in the place of chdir().
+ *
+ * @param const char *path
+ *   The folder to go to.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __wrap_chdir(const char *path);
 
 #endif // SYSTEM_WRAPPER_H

@@ -1,27 +1,30 @@
 /**
  * @file test.h
- * @brief Report the checks of a test, compare numbers, arrays and texts, give a test
- *   the streams it needs, and run the groups of a test program.
+ * @brief Report the checks of a test, compare numbers, arrays, texts and streams, give a
+ *   test the streams, files and numbers it needs, and run the groups of a test program.
  *
  * Each function that checks something prints one line that starts with [Passed]
  * or [Failed]. It returns 0 when the check passed and 1 when it failed, so a test
  * adds the results up and has failed when the sum isn't 0. unit_test_damaged_texts()
- * makes many checks at once, and returns how many of them failed.
+ * makes many checks at once, and returns how many of them failed. Each line is written
+ * out at once, so a crash in the next check takes none of them along.
  *
  * Nothing passes by accident. A check fails, and its line says why, when a pointer
- * is NULL, when there is nothing to compare, or when a tolerance is negative,
- * infinite or not a number. Only unit_test_text() takes a NULL as something to
- * compare.
+ * is NULL, when there is nothing to compare, when an array or a stream is compared with
+ * itself, or when a tolerance is negative, infinite or not a number. Only
+ * unit_test_text() takes a NULL as something to compare.
  *
- * The library keeps nothing between two calls, but for unit_test_keep_errors(), which
- * keeps the way back to the standard error. Only unit_test_damaged_texts() allocates:
- * a block for each copy, which is freed before the next one.
+ * The library keeps nothing between two calls, but for two pairs of functions:
+ * unit_test_keep_errors() keeps the way back to the standard error, and
+ * unit_test_enter_folder() the way back to the folder before. Only
+ * unit_test_damaged_texts() allocates: a block for each copy, which is freed before the
+ * next one.
  *
- * It is plain C11, but for eight functions: unit_test_open_pipe(),
+ * It is plain C11, but for ten functions: unit_test_open_pipe(),
  * unit_test_open_unfinished_pipe(), unit_test_keep_errors(), unit_test_take_errors(),
- * unit_test_count_open_files() and unit_test_run_groups(), which calls it, need POSIX,
- * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk() needs
- * Linux with glibc.
+ * unit_test_enter_folder(), unit_test_leave_folder(), unit_test_count_open_files() and
+ * unit_test_run_groups(), which calls it, need POSIX, unit_test_open_full_disk() needs
+ * Linux, and unit_test_open_nearly_full_disk() needs Linux with glibc.
  */
 #ifndef TEST_H
 #define TEST_H
@@ -106,7 +109,8 @@ int unit_test_valuel(const char *name, long double actual, long double expected,
 
 /**
  * Compare each number of an array with the one that is expected, by the rules of
- * unit_test_value(). The line of a failure has the first one that differs.
+ * unit_test_value(). The line of a failure has the first one that differs. An array
+ * can't be compared with itself: the check would pass whatever stands in it.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -120,7 +124,8 @@ int unit_test_valuel(const char *name, long double actual, long double expected,
  *   The largest difference that passes: 0 or more, and finite.
  *
  * @return int
- *   0 when all of them passed; otherwise 1.
+ *   0 when all of them passed. 1 when one didn't, there is nothing to compare, both are
+ *   one array, or a pointer is NULL.
  */
 int unit_test_array(const char *name, const double *actual, const double *expected, size_t count, double tolerance);
 
@@ -128,9 +133,9 @@ int unit_test_array(const char *name, const double *actual, const double *expect
  * Check that two arrays hold the same bits, as two runs with the same input have to.
  *
  * 0.0 and -0.0 differ here, and so do two that are "not a number" with different
- * bits. The line of a failure has the first difference. There is no such function
- * for a long double, because some of its bytes are no part of the number:
- * unit_test_is_same_numberl() compares two of them.
+ * bits. The line of a failure has the first difference. An array can't be compared with
+ * itself. There is no such function for a long double, because some of its bytes are no
+ * part of the number: unit_test_is_same_numberl() compares two of them.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -142,7 +147,8 @@ int unit_test_array(const char *name, const double *actual, const double *expect
  *   How many numbers each array has, at least 1.
  *
  * @return int
- *   0 when all of them are identical; otherwise 1.
+ *   0 when all of them are identical. 1 when two differ, there is nothing to compare,
+ *   both are one array, or a pointer is NULL.
  */
 int unit_test_identical(const char *name, const double *first, const double *second, size_t count);
 
@@ -159,7 +165,8 @@ int unit_test_identical(const char *name, const double *first, const double *sec
  *   How many numbers each array has, at least 1.
  *
  * @return int
- *   0 when all of them are identical; otherwise 1.
+ *   0 when all of them are identical. 1 when two differ, there is nothing to compare,
+ *   both are one array, or a pointer is NULL.
  */
 int unit_test_identicalf(const char *name, const float *first, const float *second, size_t count);
 
@@ -217,6 +224,9 @@ int unit_test_is_same_numberl(long double first, long double second);
  * - **When one of the two is longer than 60 bytes,** both start 20 bytes before the
  *   difference and show 60 at most, with three dots where something is left out.
  * - **NULL stands without quotes,** so it can't be taken for the text "NULL".
+ * - **The same address twice is no mistake here,** as it is for arrays: two equal texts
+ *   in the source can have one address, and a function may give back the pointer that it
+ *   got.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -330,7 +340,12 @@ FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t r
  * Tell whether a stream holds a text and nothing else, without printing anything.
  *
  * It reads from the start, also when the stream was just written. A stream that
- * can't go back is read from where it is.
+ * can't go back is read from where it is. unit_test_stream_text() also shows what the
+ * stream holds.
+ *
+ * A stream that failed before is refused: when a write is lost, what is left can be the
+ * text that is expected. A test that goes back itself does so with fseek(), because
+ * rewind() and clearerr() forget the failure.
  *
  * @param FILE *stream
  *   The stream, which can be read. It is at its end when the answer is 1.
@@ -340,21 +355,46 @@ FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t r
  *   The length of the text.
  *
  * @return int
- *   1 when it does; 0 when it doesn't, can't be read, or a pointer is NULL.
+ *   1 when it does; 0 when it doesn't, can't be read, failed before, or a pointer is
+ *   NULL.
  */
 int unit_test_stream_holds(FILE *stream, const char *expected, size_t length);
 
 /**
- * Compare two streams from where they stand to their ends, such as the results of
- * two runs. Go back to the start with rewind() first when a stream was just written.
+ * Compare what a stream holds with the text that is expected.
  *
- * The line of a failure shows the first difference, as two bytes or as the end of
- * one stream. The index counts from where the first read began:
+ * It reads as unit_test_stream_holds() does: from the start when the stream can go back.
+ * The line of a failure shows both texts as unit_test_text() does, up to 60 bytes of
+ * each:
+ *
+ *   [Failed] the table: at index 3, it is "id,1<0a>", and "id;1<0a>" is expected.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param FILE *stream
+ *   The stream, which can be read. It is at its end when the check passes.
+ * @param const char *expected
+ *   The text. It may have zero bytes inside.
+ * @param size_t length
+ *   The length of the text. With 0, the check passes when the stream is empty.
+ *
+ * @return int
+ *   0 when the stream holds this text and nothing else. 1 when it doesn't, can't be read
+ *   to its end, failed before, or a pointer is NULL.
+ */
+int unit_test_stream_text(const char *name, FILE *stream, const char *expected, size_t length);
+
+/**
+ * Compare what two streams hold, such as the results of two runs.
+ *
+ * It reads as unit_test_stream_holds() does: from the start when a stream can go back.
+ * The line of a failure shows the first difference, as two bytes or as the end of one
+ * stream:
  *
  *   [Failed] two runs: at index 3, the first stream has "<0a>", and the second has "7".
  *
- * Two streams with nothing left to read are a failure: a test that wrote nothing
- * would pass otherwise. So is the same stream given twice.
+ * Two streams with nothing to read are a failure: a test that wrote nothing would pass
+ * otherwise. So is the same stream given twice.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -365,70 +405,74 @@ int unit_test_stream_holds(FILE *stream, const char *expected, size_t length);
  *
  * @return int
  *   0 when both hold the same bytes. 1 when they differ, there is nothing to compare,
- *   both are one stream, a stream can't be read to its end, or a pointer is NULL.
+ *   both are one stream, a stream can't be read to its end or failed before, or a pointer
+ *   is NULL.
  */
 int unit_test_streams(const char *name, FILE *first, FILE *second);
 
 /**
- * Send the standard error to a file, to show that a function prints nothing there.
- *
- * C11 has no way back: from here on, the program has no other standard error. So
- * this belongs in a test program of its own, whose whole output is compared. To look
- * at the errors of one call, take unit_test_keep_errors().
+ * Write a file with some bytes, for a function that takes a path.
  *
  * @param const char *path
  *   The file. What it held before is lost, and the caller removes it in the end.
+ * @param const char *bytes
+ *   What it has to hold. It may have zero bytes inside.
+ * @param size_t length
+ *   How many bytes there are; 0 for an empty file.
  *
  * @return int
- *   0 on success; 1 when the path is NULL or can't be written. Then the standard
- *   error is closed.
+ *   0 on success; 1 when a pointer is NULL, or the file can't be written whole. A part of
+ *   it can be there then.
  */
-int unit_test_capture_errors(const char *path);
+int unit_test_write_file(const char *path, const char *bytes, size_t length);
 
 /**
- * Count the bytes that went to the standard error since unit_test_capture_errors().
+ * Tell whether a file holds some bytes and nothing else, without printing anything.
  *
  * @param const char *path
- *   The file that was given there.
+ *   The file.
+ * @param const char *bytes
+ *   What it has to hold. It may have zero bytes inside.
+ * @param size_t length
+ *   How many bytes there are.
  *
- * @return long
- *   The number of bytes; -1 when the path is NULL or can't be read.
+ * @return int
+ *   1 when it does; 0 when it doesn't, can't be read, or a pointer is NULL.
  */
-long unit_test_count_captured(const char *path);
+int unit_test_file_holds(const char *path, const char *bytes, size_t length);
 
 /**
  * Keep what the program writes to the standard error from here on, to test the
- * message of one call. unit_test_take_errors() gives it, and brings the standard
- * error back. Both need POSIX.
- *
- * To show that a whole program prints nothing, or on a system without POSIX, take
- * unit_test_capture_errors().
+ * message of one call, or that there is none. unit_test_take_errors() gives it, and
+ * brings the standard error back. Both need POSIX.
  *
  * - **What was printed before,** and still waits in a buffer, goes to the standard
  *   error first.
+ * - **Each call makes a file of its own,** such as errors-a1b2c3. So two runs of a test
+ *   at the same time don't disturb each other.
  * - **When the program ends in between,** as after a crash, the file stays. The
  *   report of a sanitizer stands in it then, and not on the screen.
  * - **No other thread may write errors** in between: they would land in the file too.
+ * - **A program that the test starts** in between writes its errors to the file. It
+ *   doesn't get the way back.
  *
- * @param const char *path
- *   The file for the errors: one in the folder of the build, because it is
- *   overwritten here and removed by unit_test_take_errors().
+ * @param const char *folder
+ *   The folder for the file, such as the one of the build. When its path doesn't begin at
+ *   the root, the program has to be in the same folder when it takes the errors.
  *
  * @return int
- *   0 on success. 1 when the path is NULL, errors are kept already, the standard error
- *   is closed, what waits in its buffer can't be written, the file can't be made, or
- *   the system refuses to put it in the place of the standard error. The standard
- *   error stays as it is then; the file can have been made.
+ *   0 on success. 1 when the folder is NULL or an empty text, errors are kept already,
+ *   the standard error is closed, what waits in its buffer can't be written, the file
+ *   can't be made, or the system refuses to put it in the place of the standard error.
+ *   The standard error stays as it is then.
  */
-int unit_test_keep_errors(const char *path);
+int unit_test_keep_errors(const char *folder);
 
 /**
  * Bring the standard error back, and give what was written to it since
  * unit_test_keep_errors(). It isn't shown again: a test prints the text when it isn't
- * the right one.
+ * the right one. The file is removed.
  *
- * @param const char *path
- *   The file that was given there. It is removed.
  * @param char *text
  *   Receives as much of the errors as it has room for. It always ends with a zero
  *   byte, and it is empty after a -1.
@@ -437,11 +481,85 @@ int unit_test_keep_errors(const char *path);
  *
  * @return long
  *   How many bytes were written. When that is size or more, the text is cut. -1 when
- *   nothing is kept, a pointer is NULL, the size is 0, or the file can't be written
+ *   nothing is kept, the text is NULL, the size is 0, or the file can't be written
  *   and read to its end. The standard error is back then too, unless the system
  *   refuses it: in that case the errors are still kept.
  */
-long unit_test_take_errors(const char *path, char *text, size_t size);
+long unit_test_take_errors(char *text, size_t size);
+
+/**
+ * Make a folder with a name of its own, such as tests-a1b2c3, and go there, so that two
+ * runs of the tests at the same time don't disturb each other's files. It needs POSIX.
+ *
+ * From here on, a path that doesn't begin at the root is one in this folder. A test that
+ * reads a file of its repository does so before, or by a path from the root.
+ *
+ * A failure prints a line; a success prints nothing. A test program calls it before its
+ * first group, and ends when it fails: the tests would write their files where they are.
+ *
+ * @param const char *parent
+ *   The folder in which it is made, such as the one of the build.
+ *
+ * @return int
+ *   0 on success. 1 when the parent is NULL, the program has entered a folder already, or
+ *   no folder can be made there. The program stays where it is then.
+ */
+int unit_test_enter_folder(const char *parent);
+
+/**
+ * Go back to the folder before unit_test_enter_folder(), and check that no test has left
+ * a file or a folder behind. It needs POSIX.
+ *
+ * The folder is removed. When something is left in it, it stays, and the line of the
+ * failure has its path.
+ *
+ * @return int
+ *   0 when the folder was empty. 1 when something is left there, the folder can't be
+ *   removed, no folder was entered, or there is no way back.
+ */
+int unit_test_leave_folder(void);
+
+/**
+ * Numbers that stand in the place of random ones, so that a test knows what a function
+ * gets from its generator.
+ */
+struct unit_test_planned_numbers {
+
+  /**
+   * The numbers, in their order.
+   *
+   * @var const double *numbers.
+   */
+  const double *numbers;
+
+  /**
+   * How many there are.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+
+  /**
+   * How often a number was asked for. It starts at 0, and a test can look at it.
+   *
+   * @var size_t given_count.
+   */
+  size_t given_count;
+};
+
+/**
+ * Give the next planned number. A function that takes a generator, as a function and its
+ * context, gets this one and the numbers.
+ *
+ * After the last number it begins again with the first one.
+ *
+ * @param void *planned
+ *   The numbers: a struct unit_test_planned_numbers. Its given_count goes up by 1.
+ *
+ * @return double
+ *   The number; "not a number" when there are no numbers, or a pointer is NULL.
+ */
+double unit_test_next_number(void *planned);
 
 /**
  * A function that runs one group of tests, such as run_parser_unit_tests().
@@ -458,7 +576,7 @@ typedef int (*unit_test_group_function)(void);
  *   What unit_test_run_groups() got for it, such as a counter.
  *
  * @return size_t
- *   The number of blocks.
+ *   The number of blocks; SIZE_MAX of <stdint.h> when it can't be found out.
  */
 typedef size_t (*unit_test_block_counter)(const void *context);
 
@@ -512,7 +630,8 @@ int unit_test_count_open_files(void);
  *
  * The other groups run too, so that one run shows every group that has a mistake. The
  * blocks and files that one leaves don't count for those after it. When the number of
- * open files can't be found out, the group fails too, because nothing is proven then.
+ * blocks or of open files can't be found out, the group fails too, because nothing is
+ * proven then.
  *
  * @param const struct unit_test_group *groups
  *   The groups, in the order in which they run.

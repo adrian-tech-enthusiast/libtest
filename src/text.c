@@ -3,17 +3,11 @@
  * @brief Compare two texts, and show both when they differ.
  */
 
-#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "../include/test.h"
 #include "check.h"
 #include "text.h"
-
-/**
- * The most bytes of a text that a line shows. Two of them fit side by side.
- */
-#define SHOWN_LENGTH 60
 
 /**
  * The equal bytes that stay before the difference when a text is cut.
@@ -30,44 +24,93 @@ void unit_test_print_byte(unsigned char byte) {
   printf("<%02x>", byte);
 }
 
+/** {@inheritdoc} */
+size_t unit_test_find_shown_start(size_t longest_length, size_t index) {
+  if (longest_length <= UNIT_TEST_SHOWN_LENGTH || index <= LENGTH_BEFORE_DIFFERENCE) {
+    return 0;
+  }
+  return index - LENGTH_BEFORE_DIFFERENCE;
+}
+
 /**
  * Print a text between quotes, or a part of it with dots where it is cut.
  *
- * @param const char *text
- *   The text; NULL is printed without quotes.
+ * @param const struct shown_text *text
+ *   The text; one without bytes is printed as NULL, without quotes.
  * @param size_t start
- *   The index of the first byte that is shown.
+ *   The index of its first byte. Above 0, the text is cut before it.
  */
-static void print_text(const char *text, size_t start) {
-  if (text == NULL) {
+static void print_text(const struct shown_text *text, size_t start) {
+  if (text->bytes == NULL) {
     printf("NULL");
     return;
   }
   printf((start > 0) ? "...\"" : "\"");
-  size_t index = start;
-  while (text[index] != '\0' && index - start < SHOWN_LENGTH) {
-    unit_test_print_byte((unsigned char)text[index]);
-    index++;
+  for (size_t i = 0; i < text->length && i < UNIT_TEST_SHOWN_LENGTH; i++) {
+    unit_test_print_byte((unsigned char)text->bytes[i]);
   }
-  printf((text[index] != '\0') ? "\"..." : "\"");
+  printf((text->length > UNIT_TEST_SHOWN_LENGTH) ? "\"..." : "\"");
 }
 
 /**
  * Print two texts that differ, as the end of a failure's line.
  *
+ * @param const struct text_difference *difference
+ *   What is shown of them.
+ */
+static void print_texts(const struct text_difference *difference) {
+  printf("it is ");
+  print_text(&difference->actual, difference->start);
+  printf(", and ");
+  print_text(&difference->expected, difference->start);
+  printf(" is expected.\n");
+}
+
+/** {@inheritdoc} */
+int unit_test_fail_texts(const char *name, const struct text_difference *difference) {
+  printf("[Failed] %s: at index %zu, ", name, difference->index);
+  print_texts(difference);
+  return unit_test_fail();
+}
+
+/**
+ * Give a whole text to be shown.
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ *
+ * @return struct shown_text
+ *   The text from its first byte.
+ */
+static struct shown_text show_from_start(const char *text) {
+  struct shown_text shown = {.bytes = text};
+  if (text != NULL) {
+    shown.length = strlen(text);
+  }
+  return shown;
+}
+
+/**
+ * Print the failure of two texts of which one is missing.
+ *
+ * @param const char *name
+ *   The name of the check.
  * @param const char *actual
  *   The text that was checked, or NULL.
  * @param const char *expected
  *   What it had to be, or NULL.
- * @param size_t start
- *   The index of the first byte that is shown of both.
+ *
+ * @return int
+ *   Always 1, the result of such a check.
  */
-static void print_texts(const char *actual, const char *expected, size_t start) {
-  printf("it is ");
-  print_text(actual, start);
-  printf(", and ");
-  print_text(expected, start);
-  printf(" is expected.\n");
+static int fail_missing_text(const char *name, const char *actual, const char *expected) {
+  struct text_difference difference = {.index = 0};
+  difference.actual = show_from_start(actual);
+  difference.expected = show_from_start(expected);
+  // There is no index: a text that is missing has no byte that differs.
+  printf("[Failed] %s: ", name);
+  print_texts(&difference);
+  return unit_test_fail();
 }
 
 /**
@@ -89,30 +132,6 @@ static size_t find_text_difference(const char *first, const char *second) {
   return index;
 }
 
-/**
- * Find where two texts begin in the line of a failure. Two that fit are shown from their
- * start. Otherwise both begin at the same index, so that the difference stands at the same
- * place in them.
- *
- * @param const char *actual
- *   The text that was checked.
- * @param const char *expected
- *   What it had to be.
- * @param size_t index
- *   The index of the first byte that differs.
- *
- * @return size_t
- *   The index of the first byte that is shown of both.
- */
-static size_t find_shown_start(const char *actual, const char *expected, size_t index) {
-  size_t actual_length = strlen(actual);
-  size_t expected_length = strlen(expected);
-  if (actual_length <= SHOWN_LENGTH && expected_length <= SHOWN_LENGTH) {
-    return 0;
-  }
-  return (index > LENGTH_BEFORE_DIFFERENCE) ? index - LENGTH_BEFORE_DIFFERENCE : 0;
-}
-
 /** {@inheritdoc} */
 int unit_test_text(const char *name, const char *actual, const char *expected) {
   if (unit_test_refuse_name(name) != 0) {
@@ -122,16 +141,21 @@ int unit_test_text(const char *name, const char *actual, const char *expected) {
     return unit_test_pass(name);
   }
   if (actual == NULL || expected == NULL) {
-    printf("[Failed] %s: ", name);
-    print_texts(actual, expected, 0);
-    return 1;
+    return fail_missing_text(name, actual, expected);
   }
   size_t index = find_text_difference(actual, expected);
   if (actual[index] == expected[index]) {
     return unit_test_pass(name);
   }
-  size_t start = find_shown_start(actual, expected, index);
-  printf("[Failed] %s: at index %zu, ", name, index);
-  print_texts(actual, expected, start);
-  return 1;
+  size_t actual_length = strlen(actual);
+  size_t expected_length = strlen(expected);
+  size_t longest_length = (actual_length > expected_length) ? actual_length : expected_length;
+  size_t start = unit_test_find_shown_start(longest_length, index);
+  const struct text_difference difference = {
+    .index = index,
+    .start = start,
+    .actual = {.bytes = &actual[start], .length = actual_length - start},
+    .expected = {.bytes = &expected[start], .length = expected_length - start}
+  };
+  return unit_test_fail_texts(name, &difference);
 }

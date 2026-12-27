@@ -87,6 +87,9 @@ static int is_closel(long double actual, long double expected, long double toler
  * Print a failure when a tolerance can't decide anything, as unit_test_refuse_tolerance()
  * does.
  *
+ * The two stay apart: Valgrind can't tell whether a long double is infinite, so a double
+ * that went through this function would lose its check there.
+ *
  * @param const char *name
  *   The name of the check.
  * @param long double tolerance
@@ -98,7 +101,7 @@ static int is_closel(long double actual, long double expected, long double toler
 static int refuse_tolerancel(const char *name, long double tolerance) {
   if (!isfinite(tolerance) || tolerance < 0) {
     printf("[Failed] %s: the tolerance has to be a finite number from 0 up, not %Lg.\n", name, tolerance);
-    return 1;
+    return unit_test_fail();
   }
   return 0;
 }
@@ -120,7 +123,7 @@ static int check_comparison(const char *name, const struct comparison *compariso
   }
   int precision = comparison->precision;
   printf("[Failed] %s: it is %.*g, and %.*g is expected, within %.*g.\n", name, precision, comparison->actual, precision, comparison->expected, precision, comparison->tolerance);
-  return 1;
+  return unit_test_fail();
 }
 
 /** {@inheritdoc} */
@@ -151,7 +154,7 @@ int unit_test_valuel(const char *name, long double actual, long double expected,
     return unit_test_pass(name);
   }
   printf("[Failed] %s: it is %.*Lg, and %.*Lg is expected, within %.*Lg.\n", name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, LDBL_DECIMAL_DIG, tolerance);
-  return 1;
+  return unit_test_fail();
 }
 
 /** {@inheritdoc} */

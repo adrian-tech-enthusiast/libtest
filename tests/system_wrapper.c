@@ -130,17 +130,6 @@ int __real_setvbuf(FILE *stream, char *buffer, int mode, size_t size);
 int __real_fflush(FILE *stream);
 
 /**
- * The system's dup(), under the name that the linker gives it.
- *
- * @param int descriptor
- *   The open file.
- *
- * @return int
- *   Its second number; -1 when there is none.
- */
-int __real_dup(int descriptor);
-
-/**
  * The system's dup2(), under the name that the linker gives it.
  *
  * @param int descriptor
@@ -159,14 +148,39 @@ int __real_dup2(int descriptor, int second_descriptor);
  * @param int descriptor
  *   The open file.
  * @param int command
- *   F_SETFL or F_GETFD.
- * @param int flags
- *   The flag for F_SETFL; not read for another command, which is called without it.
+ *   F_SETFL, F_DUPFD_CLOEXEC or F_GETFD.
+ * @param int number
+ *   The flag for F_SETFL, or the lowest number for F_DUPFD_CLOEXEC; not read for F_GETFD,
+ *   which is called without it.
  *
  * @return int
  *   What the command gives; -1 when it fails.
  */
-int __real_fcntl(int descriptor, int command, int flags);
+int __real_fcntl(int descriptor, int command, int number);
+
+/**
+ * The system's getcwd(), under the name that the linker gives it.
+ *
+ * @param char *path
+ *   Receives the folder of the program.
+ * @param size_t size
+ *   Its room.
+ *
+ * @return char*
+ *   The path; NULL when it can't be found out.
+ */
+char *__real_getcwd(char *path, size_t size);
+
+/**
+ * The system's chdir(), under the name that the linker gives it.
+ *
+ * @param const char *path
+ *   The folder to go to.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __real_chdir(const char *path);
 
 /**
  * The system's sysconf(), under the name that the linker gives it.
@@ -368,14 +382,6 @@ int __wrap_fflush(FILE *stream) {
 }
 
 /** {@inheritdoc} */
-int __wrap_dup(int descriptor) {
-  if (failing_call == SYSTEM_CALL_DUP) {
-    return -1;
-  }
-  return __real_dup(descriptor);
-}
-
-/** {@inheritdoc} */
 int __wrap_dup2(int descriptor, int second_descriptor) {
   if (failing_call == SYSTEM_CALL_DUP2) {
     return -1;
@@ -384,7 +390,7 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
 }
 
 /** {@inheritdoc} */
-int __wrap_fcntl(int descriptor, int command, int flags) {
+int __wrap_fcntl(int descriptor, int command, int number) {
   fcntl_call_count++;
   if ((flicker_count > 0) && (command == F_GETFD) && (descriptor == flicker_descriptor)) {
     flicker_count--;
@@ -392,14 +398,30 @@ int __wrap_fcntl(int descriptor, int command, int flags) {
     flicker_is_open = 1 - is_open;
     return (is_open == 1) ? 0 : -1;
   }
-  if (command != F_SETFL) {
-    // A call with two arguments: flags is not read, and 0 stands in its place for the real call.
+  if (command == F_GETFD) {
+    // A call with two arguments: number is not read, and 0 stands in its place for the real call.
     return __real_fcntl(descriptor, command, 0);
   }
   if (failing_call == SYSTEM_CALL_FCNTL) {
     return -1;
   }
-  return __real_fcntl(descriptor, command, flags);
+  return __real_fcntl(descriptor, command, number);
+}
+
+/** {@inheritdoc} */
+char *__wrap_getcwd(char *path, size_t size) {
+  if (failing_call == SYSTEM_CALL_GETCWD) {
+    return NULL;
+  }
+  return __real_getcwd(path, size);
+}
+
+/** {@inheritdoc} */
+int __wrap_chdir(const char *path) {
+  if (failing_call == SYSTEM_CALL_CHDIR) {
+    return -1;
+  }
+  return __real_chdir(path);
 }
 
 /** {@inheritdoc} */

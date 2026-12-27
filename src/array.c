@@ -71,16 +71,22 @@ struct different_pair {
  *   How many numbers each one has.
  *
  * @return int
- *   0 when they can be compared; 1 when one is missing, or both are empty.
+ *   0 when they can be compared; 1 when one is missing, both are empty, or both are one
+ *   array.
  */
 static int refuse_arrays(const char *name, const void *first, const void *second, size_t count) {
   if (first == NULL || second == NULL) {
     printf("[Failed] %s: an array is missing.\n", name);
-    return 1;
+    return unit_test_fail();
   }
   if (count == 0) {
     printf("[Failed] %s: there is nothing to compare.\n", name);
-    return 1;
+    return unit_test_fail();
+  }
+  // Every array is the same as itself, so the check would pass whatever stands in it.
+  if (first == second) {
+    printf("[Failed] %s: both are the same array, so there is nothing to compare.\n", name);
+    return unit_test_fail();
   }
   return 0;
 }
@@ -134,7 +140,7 @@ static size_t find_other_bits(const void *first, const void *second, size_t coun
 }
 
 /**
- * Print the first two numbers whose bits differ.
+ * Print the failure of two arrays, with the first two numbers whose bits differ.
  *
  * @param const char *name
  *   The name of the check.
@@ -142,11 +148,15 @@ static size_t find_other_bits(const void *first, const void *second, size_t coun
  *   Where they stand in their arrays.
  * @param const struct different_pair *pair
  *   The two numbers.
+ *
+ * @return int
+ *   Always 1, the result of such a check.
  */
-static void print_difference(const char *name, size_t index, const struct different_pair *pair) {
+static int fail_pair(const char *name, size_t index, const struct different_pair *pair) {
   printf("[Failed] %s: at index %zu, ", name, index);
   printf("%.*g has the bits %0*" PRIx64 ", ", pair->precision, pair->numbers[0], pair->digit_count, pair->bits[0]);
   printf("and %.*g has %0*" PRIx64 ".\n", pair->precision, pair->numbers[1], pair->digit_count, pair->bits[1]);
+  return unit_test_fail();
 }
 
 /** {@inheritdoc} */
@@ -162,7 +172,7 @@ int unit_test_array(const char *name, const double *actual, const double *expect
     return unit_test_pass(name);
   }
   printf("[Failed] %s: at index %zu, it is %.*g, and %.*g is expected, within %.*g.\n", name, index, DBL_DECIMAL_DIG, actual[index], DBL_DECIMAL_DIG, expected[index], DBL_DECIMAL_DIG, tolerance);
-  return 1;
+  return unit_test_fail();
 }
 
 /** {@inheritdoc} */
@@ -177,8 +187,7 @@ int unit_test_identical(const char *name, const double *first, const double *sec
   struct different_pair pair = {.numbers = {first[index], second[index]}, .precision = DBL_DECIMAL_DIG, .digit_count = DOUBLE_DIGITS};
   memcpy(&pair.bits[0], &first[index], sizeof(double));
   memcpy(&pair.bits[1], &second[index], sizeof(double));
-  print_difference(name, index, &pair);
-  return 1;
+  return fail_pair(name, index, &pair);
 }
 
 /** {@inheritdoc} */
@@ -194,6 +203,5 @@ int unit_test_identicalf(const char *name, const float *first, const float *seco
   memcpy(&bits[0], &first[index], sizeof(float));
   memcpy(&bits[1], &second[index], sizeof(float));
   const struct different_pair pair = {.numbers = {(double)first[index], (double)second[index]}, .bits = {bits[0], bits[1]}, .precision = FLT_DECIMAL_DIG, .digit_count = FLOAT_DIGITS};
-  print_difference(name, index, &pair);
-  return 1;
+  return fail_pair(name, index, &pair);
 }

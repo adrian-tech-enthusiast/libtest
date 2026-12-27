@@ -1,0 +1,52 @@
+/**
+ * @file kept_output.h
+ * @brief Keep what a call prints, to compare a line that has a new name in each run.
+ */
+#ifndef KEPT_OUTPUT_H
+#define KEPT_OUTPUT_H
+
+#include <stddef.h>
+#include <stdio.h>
+
+/**
+ * The file in the place of the standard output.
+ */
+struct kept_output {
+
+  /**
+   * The file; NULL when it can't be made.
+   *
+   * @var FILE *file.
+   */
+  FILE *file;
+
+  /**
+   * The number that leads back to the real standard output; -1 without a file.
+   *
+   * @var int real_output.
+   */
+  int real_output;
+};
+
+/**
+ * Keep what the program prints from here on. Without a file, the text of
+ * kept_output_end() is empty, so the check of it fails.
+ *
+ * @param struct kept_output *output
+ *   Receives the file.
+ */
+void kept_output_start(struct kept_output *output);
+
+/**
+ * Bring the standard output back, and give what was printed.
+ *
+ * @param struct kept_output *output
+ *   The file, which is closed.
+ * @param char *text
+ *   Receives what was printed, as much as there is room for, with a zero byte.
+ * @param size_t size
+ *   Its room, at least 1.
+ */
+void kept_output_end(struct kept_output *output, char *text, size_t size);
+
+#endif // KEPT_OUTPUT_H

@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -454,6 +455,87 @@ static int check_nearly_full_disk(void) {
 }
 
 /**
+ * Make a file that lost its second half, as on a disk that became full.
+ *
+ * @param const char *kept_text
+ *   What the file holds.
+ * @param const char *lost_text
+ *   What was written behind it, and is lost.
+ *
+ * @return FILE*
+ *   The file; NULL when it can't be made.
+ */
+static FILE *open_cut_text(const char *kept_text, const char *lost_text) {
+  size_t kept_length = strlen(kept_text);
+  FILE *stream = unit_test_open_text(kept_text, kept_length);
+  if (stream == NULL) {
+    return NULL;
+  }
+  fseek(stream, 0, SEEK_END);
+  int file_number = fileno(stream);
+  int kept_number = dup(file_number);
+  int full_disk = open("/dev/full", O_WRONLY);
+  if (kept_number == -1 || full_disk == -1) {
+    return NULL;
+  }
+  // The full disk takes the place of the file for one write.
+  dup2(full_disk, file_number);
+  fputs(lost_text, stream);
+  fflush(stream);
+  dup2(kept_number, file_number);
+  close(kept_number);
+  close(full_disk);
+  return stream;
+}
+
+/**
+ * Check streams of which a write was lost. What is left of them is the same, and the
+ * check fails all the same.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_lost_writes(void) {
+  FILE *first = open_cut_text("id;1", "\n");
+  FILE *second = open_cut_text("id;1", ";2\n");
+  if (first == NULL || second == NULL) {
+    return unit_test_report("a lost write", 0, "there are two files for it");
+  }
+  int result = unit_test_streams("two streams that lost a write", first, second);
+  int failure_count = unit_test_report("unit_test_streams()", result == 1, "two streams that lost their ends aren't the same");
+  int is_held = unit_test_stream_holds(first, "id;1", 4);
+  failure_count += unit_test_report("unit_test_stream_holds()", is_held == 0, "a stream that lost its end doesn't hold what is left");
+  result = unit_test_stream_text("a stream that lost a write", first, "id;1", 4);
+  failure_count += unit_test_report("unit_test_stream_text()", result == 1, "a stream that lost its end isn't compared");
+  // So the four bytes are there, and only the mark of the failure decided.
+  clearerr(first);
+  is_held = unit_test_stream_holds(first, "id;1", 4);
+  failure_count += unit_test_report("unit_test_stream_holds()", is_held == 1, "without the mark, it is what is left");
+  fclose(first);
+  fclose(second);
+  return failure_count;
+}
+
+/**
+ * Check a text that waits in the buffer of a full disk: it is lost when the check goes
+ * back to the start.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_waiting_text(void) {
+  FILE *stream = unit_test_open_full_disk();
+  fputc('a', stream);
+  int had_error = ferror(stream);
+  // A read from this device gives zero bytes, so there would be one.
+  char byte = '\0';
+  int is_held = unit_test_stream_holds(stream, &byte, 1);
+  int has_error = ferror(stream);
+  fclose(stream);
+  return unit_test_report("unit_test_stream_holds()", had_error == 0 && is_held == 0 && has_error != 0, "a text that can't be written when the check goes back");
+}
+
+/**
  * Check what is compared with a missing stream, a missing text, and a stream that
  * can't be read.
  *
@@ -486,6 +568,8 @@ int run_stream_unit_tests(void) {
   failures += check_full_disk();
   failures += check_nearly_full_disk();
   failures += check_missing_full_disk();
+  failures += check_lost_writes();
+  failures += check_waiting_text();
   failures += check_unreadable_streams();
   if (failures > 0) {
     printf("%d checks of the streams failed.\n", failures);
