@@ -21,7 +21,7 @@
  * @return FILE*
  *   The file; NULL when it can't be made.
  */
-FILE *__real_tmpfile(void);
+FILE* __real_tmpfile(void);
 
 /**
  * Call the system's fwrite(), under the name that the linker gives it.
@@ -92,7 +92,7 @@ ssize_t __real_write(int descriptor, const void *bytes, size_t length);
  * @return FILE*
  *   The stream; NULL when it can't be made.
  */
-FILE *__real_fdopen(int descriptor, const char *mode);
+FILE* __real_fdopen(int descriptor, const char *mode);
 
 /**
  * Call the system's fopen(), under the name that the linker gives it.
@@ -105,7 +105,7 @@ FILE *__real_fdopen(int descriptor, const char *mode);
  * @return FILE*
  *   The stream; NULL when it can't be opened.
  */
-FILE *__real_fopen(const char *path, const char *mode);
+FILE* __real_fopen(const char *path, const char *mode);
 
 /**
  * Call the system's setvbuf(), under the name that the linker gives it.
@@ -190,7 +190,7 @@ int __real_poll(struct pollfd *questions, nfds_t count, int time);
  * @return char*
  *   The path; NULL when it can't be found out.
  */
-char *__real_getcwd(char *path, size_t size);
+char* __real_getcwd(char *path, size_t size);
 
 /**
  * Call the system's chdir(), under the name that the linker gives it.
@@ -212,7 +212,7 @@ int __real_chdir(const char *path);
  * @return char*
  *   The path; NULL when the folder can't be made.
  */
-char *__real_mkdtemp(char *path);
+char* __real_mkdtemp(char *path);
 
 /**
  * Call the system's mkstemp(), under the name that the linker gives it.
@@ -245,7 +245,7 @@ long __real_sysconf(int name);
  * @return void*
  *   The block; NULL when the system has no memory.
  */
-void *__real_malloc(size_t size);
+void* __real_malloc(size_t size);
 
 /**
  * The function that fails.
@@ -358,7 +358,7 @@ size_t system_wrapper_name_count(void) {
 }
 
 /** {@inheritdoc} */
-FILE *__wrap_tmpfile(void) {
+FILE* __wrap_tmpfile(void) {
   if (failing_call == SYSTEM_CALL_TMPFILE) {
     return NULL;
   }
@@ -398,7 +398,7 @@ ssize_t __wrap_write(int descriptor, const void *bytes, size_t length) {
 }
 
 /** {@inheritdoc} */
-FILE *__wrap_fdopen(int descriptor, const char *mode) {
+FILE* __wrap_fdopen(int descriptor, const char *mode) {
   if (failing_call == SYSTEM_CALL_FDOPEN) {
     return NULL;
   }
@@ -406,7 +406,7 @@ FILE *__wrap_fdopen(int descriptor, const char *mode) {
 }
 
 /** {@inheritdoc} */
-FILE *__wrap_fopen(const char *path, const char *mode) {
+FILE* __wrap_fopen(const char *path, const char *mode) {
   if (given_stream != NULL) {
     FILE *stream = given_stream;
     given_stream = NULL;
@@ -488,7 +488,7 @@ int __wrap___poll_chk(struct pollfd *questions, nfds_t count, int time, size_t r
 }
 
 /** {@inheritdoc} */
-char *__wrap_getcwd(char *path, size_t size) {
+char* __wrap_getcwd(char *path, size_t size) {
   if (failing_call == SYSTEM_CALL_GETCWD) {
     return NULL;
   }
@@ -496,7 +496,7 @@ char *__wrap_getcwd(char *path, size_t size) {
 }
 
 /** {@inheritdoc} */
-char *__wrap___getcwd_chk(char *path, size_t size, size_t room) {
+char* __wrap___getcwd_chk(char *path, size_t size, size_t room) {
   (void)room;
   return __wrap_getcwd(path, size);
 }
@@ -510,7 +510,7 @@ int __wrap_chdir(const char *path) {
 }
 
 /** {@inheritdoc} */
-char *__wrap_mkdtemp(char *path) {
+char* __wrap_mkdtemp(char *path) {
   name_count++;
   return __real_mkdtemp(path);
 }
@@ -530,7 +530,7 @@ long __wrap_sysconf(int name) {
 }
 
 /** {@inheritdoc} */
-void *__wrap_malloc(size_t size) {
+void* __wrap_malloc(size_t size) {
   malloc_call_count++;
   malloc_size = size;
   if (malloc_fail_call != 0 && malloc_call_count == malloc_fail_call) {

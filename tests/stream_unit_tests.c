@@ -103,9 +103,9 @@ struct failure_case {
   /**
    * The function.
    *
-   * @var FILE *(*open_stream)(const char *text, size_t length).
+   * @var FILE* (*open_stream)(const char *text, size_t length).
    */
-  FILE *(*open_stream)(const char *text, size_t length);
+  FILE* (*open_stream)(const char *text, size_t length);
 
   /**
    * The function of the system that fails.
@@ -392,7 +392,7 @@ static int check_unfinished_lengths(void) {
  * @return FILE*
  *   The stream; NULL when it can't be opened.
  */
-static FILE *open_unfinished_pipe(const char *text, size_t length) {
+static FILE* open_unfinished_pipe(const char *text, size_t length) {
   int writing_end = -1;
   return unit_test_open_unfinished_pipe(text, length, &writing_end);
 }
@@ -662,7 +662,7 @@ static int lose_write(FILE *stream, const char *text) {
  * @return FILE*
  *   The file; NULL when it can't be made.
  */
-static FILE *open_cut_text(const char *kept_text, const char *lost_text) {
+static FILE* open_cut_text(const char *kept_text, const char *lost_text) {
   size_t kept_length = strlen(kept_text);
   FILE *stream = unit_test_open_text(kept_text, kept_length);
   if (stream == NULL) {

@@ -447,14 +447,17 @@ It prints:
 
 - **All groups run,** also after one that fails. The blocks and files that it leaves don't count for
   the others.
-- **With [liballocator](https://github.com/adrian-tech-enthusiast/liballocator),** the function asks
-  its counter, and `&counter` stands in the place of `&used_blocks`:
+- **With [liballocator](https://github.com/adrian-tech-enthusiast/liballocator) 3.0.0 or later,**
+  you need no function of your own. Install the counter of the program before its first block, and
+  give it to the groups:
 
   ```c
-  static size_t count_blocks(const void *context) {
-    const struct allocator_counter *counter = context;
-    return allocator_counter_blocks(counter);
+  struct allocator_counter *counter = allocator_counter_of_program();
+  int install_status = allocator_counter_install(counter);
+  if (install_status != 0) {
+    return EXIT_FAILURE;
   }
+  return unit_test_run_groups(groups, 2, allocator_counter_blocks_of_context, counter);
   ```
 
 - **Without a block count,** give `NULL` twice. The checks and the open files still decide.
@@ -582,8 +585,8 @@ It prints a line for each two arrays:
 | Anything else, such as a pointer | your own comparison, with `unit_test_report()` |
 
 The marks show that a call changes an array, and not that it adds to what stands there: as a
-`double`, a mark is about -2.5e-127. For a function that has to write over old values, fill the array
-with an ordinary number such as 99, and compare the results.
+`double`, a mark is about -2.5e-127. For a function that has to write over old values, fill the
+array with an ordinary number such as 99, and compare the results.
 
 ### Compiling
 

@@ -34,7 +34,7 @@
  *   The stream, which has the first end now; NULL when one of the steps fails, and both
  *   ends are still the caller's.
  */
-static FILE *fill_pipe(const int ends[2], const char *text, size_t length) {
+static FILE* fill_pipe(const int ends[2], const char *text, size_t length) {
   // A read that finds no text fails then, and doesn't wait for more.
   int flag_status = fcntl(ends[0], F_SETFL, O_NONBLOCK);
   ssize_t written_length = write(ends[1], text, length);
@@ -45,7 +45,7 @@ static FILE *fill_pipe(const int ends[2], const char *text, size_t length) {
 }
 
 /** {@inheritdoc} */
-FILE *unit_test_open_unfinished_pipe(const char *text, size_t length, int *writing_end) {
+FILE* unit_test_open_unfinished_pipe(const char *text, size_t length, int *writing_end) {
   if (text == NULL || writing_end == NULL) {
     return NULL;
   }
@@ -69,7 +69,7 @@ FILE *unit_test_open_unfinished_pipe(const char *text, size_t length, int *writi
 }
 
 /** {@inheritdoc} */
-FILE *unit_test_open_pipe(const char *text, size_t length) {
+FILE* unit_test_open_pipe(const char *text, size_t length) {
   int writing_end = -1;
   FILE *stream = unit_test_open_unfinished_pipe(text, length, &writing_end);
   if (stream != NULL) {
@@ -80,14 +80,14 @@ FILE *unit_test_open_pipe(const char *text, size_t length) {
 }
 
 /** {@inheritdoc} */
-FILE *unit_test_open_full_disk(void) {
+FILE* unit_test_open_full_disk(void) {
   // Where the device is missing, "wb" would make an ordinary file, which takes
   // every byte. "r+b" never makes one.
   return fopen(FULL_DISK_PATH, "r+b");
 }
 
 /** {@inheritdoc} */
-FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t room) {
+FILE* unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t room) {
   // With nothing in the buffer yet, glibc sends a write around it that is as large
   // as the buffer, or any write when the buffer is small. So one byte at least has
   // to be in it.

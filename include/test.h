@@ -442,7 +442,7 @@ int unit_test_shared_memory(const struct unit_test_shared_call *call);
  *   The file, at its start, which the caller closes; NULL when the text is NULL or
  *   the file can't be made.
  */
-FILE *unit_test_open_text(const char *text, size_t length);
+FILE* unit_test_open_text(const char *text, size_t length);
 
 /**
  * Open a stream that gives a text and can't go back, as the standard input often
@@ -460,7 +460,7 @@ FILE *unit_test_open_text(const char *text, size_t length);
  *   The end to read from, which the caller closes; NULL when the text is NULL or
  *   too long, or the pipe can't be made.
  */
-FILE *unit_test_open_pipe(const char *text, size_t length);
+FILE* unit_test_open_pipe(const char *text, size_t length);
 
 /**
  * Open a stream that gives a text and then fails, to test a function that has to
@@ -483,7 +483,7 @@ FILE *unit_test_open_pipe(const char *text, size_t length);
  *   The end to read from, which the caller closes; NULL when a pointer is NULL, the
  *   text is too long, or the pipe can't be made. Nothing is open then.
  */
-FILE *unit_test_open_unfinished_pipe(const char *text, size_t length, int *writing_end);
+FILE* unit_test_open_unfinished_pipe(const char *text, size_t length, int *writing_end);
 
 /**
  * Open a stream to a disk that is full, to test a function that writes. It needs
@@ -496,7 +496,7 @@ FILE *unit_test_open_unfinished_pipe(const char *text, size_t length, int *writi
  *   The stream, which the caller closes; NULL when there is no such file. It never
  *   makes one.
  */
-FILE *unit_test_open_full_disk(void);
+FILE* unit_test_open_full_disk(void);
 
 /**
  * Open a stream to a disk that fills up in the middle of a file, to test a function
@@ -522,7 +522,7 @@ FILE *unit_test_open_full_disk(void);
  *   The stream, which the caller closes; NULL when the buffer is NULL or not larger
  *   than room, or there is no such file. It never makes one.
  */
-FILE *unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t room);
+FILE* unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t room);
 
 /**
  * Tell whether a stream holds a text and nothing else, without printing anything.
@@ -836,8 +836,9 @@ int unit_test_count_open_files(void);
  * @param size_t group_count
  *   How many there are.
  * @param unit_test_block_counter_function count_blocks
- *   The function that counts the blocks in use, such as one that asks a counter of
- *   liballocator. NULL when only the checks and the open files count.
+ *   The function that counts the blocks in use, such as
+ *   allocator_counter_blocks_of_context() of liballocator. NULL when only the checks and
+ *   the open files count.
  * @param const void *context
  *   What that function gets; may be NULL.
  *

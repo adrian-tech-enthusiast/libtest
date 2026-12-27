@@ -179,7 +179,7 @@ size_t system_wrapper_name_count(void);
  * @return FILE*
  *   The file; NULL when it can't be made.
  */
-FILE *__wrap_tmpfile(void);
+FILE* __wrap_tmpfile(void);
 
 /**
  * Take the place of fwrite(). The linker sends each call of it here.
@@ -250,7 +250,7 @@ ssize_t __wrap_write(int descriptor, const void *bytes, size_t length);
  * @return FILE*
  *   The stream; NULL when it can't be made.
  */
-FILE *__wrap_fdopen(int descriptor, const char *mode);
+FILE* __wrap_fdopen(int descriptor, const char *mode);
 
 /**
  * Take the place of fopen(). The linker sends each call of it here.
@@ -263,7 +263,7 @@ FILE *__wrap_fdopen(int descriptor, const char *mode);
  * @return FILE*
  *   The stream; NULL when it can't be opened.
  */
-FILE *__wrap_fopen(const char *path, const char *mode);
+FILE* __wrap_fopen(const char *path, const char *mode);
 
 /**
  * Take the place of setvbuf(). The linker sends each call of it here.
@@ -377,7 +377,7 @@ long __wrap_sysconf(int name);
  *   The block; NULL when the count that system_wrapper_fail_nth_malloc() set
  *   names this call, or the system has no memory.
  */
-void *__wrap_malloc(size_t size);
+void* __wrap_malloc(size_t size);
 
 /**
  * Take the place of getcwd(). The linker sends each call of it here.
@@ -390,7 +390,7 @@ void *__wrap_malloc(size_t size);
  * @return char*
  *   The path; NULL when it can't be found out.
  */
-char *__wrap_getcwd(char *path, size_t size);
+char* __wrap_getcwd(char *path, size_t size);
 
 /**
  * Take the place of __getcwd_chk(), and do what __wrap_getcwd() does. With _FORTIFY_SOURCE,
@@ -406,7 +406,7 @@ char *__wrap_getcwd(char *path, size_t size);
  * @return char*
  *   The path; NULL when it can't be found out.
  */
-char *__wrap___getcwd_chk(char *path, size_t size, size_t room);
+char* __wrap___getcwd_chk(char *path, size_t size, size_t room);
 
 /**
  * Take the place of chdir(). The linker sends each call of it here.
@@ -428,7 +428,7 @@ int __wrap_chdir(const char *path);
  * @return char*
  *   The path; NULL when the folder can't be made.
  */
-char *__wrap_mkdtemp(char *path);
+char* __wrap_mkdtemp(char *path);
 
 /**
  * Take the place of mkstemp(). The linker sends each call of it here.

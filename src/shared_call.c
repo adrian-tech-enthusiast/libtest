@@ -55,7 +55,7 @@ size_t unit_test_internal_find_shared_array(const struct unit_test_shared_call *
  * @return const char*
  *   What is wrong; NULL when nothing is.
  */
-static const char *find_array_mistake(const struct unit_test_shared_call *call, size_t index) {
+static const char* find_array_mistake(const struct unit_test_shared_call *call, size_t index) {
   const struct unit_test_shared_array *array = &call->arrays[index];
   if (array->count == 0 || array->count > MOST_NUMBERS) {
     return "an array has no numbers, or too many";
@@ -98,7 +98,7 @@ static int has_every_name(const struct unit_test_shared_call *call) {
  * @return const char*
  *   What is wrong; NULL when nothing is.
  */
-static const char *find_call_mistake(const struct unit_test_shared_call *call) {
+static const char* find_call_mistake(const struct unit_test_shared_call *call) {
   if (call->run == NULL || call->arrays == NULL) {
     return "it has no function, or no arrays";
   }
