@@ -9,7 +9,7 @@
 #include "../include/test.h"
 
 /** {@inheritdoc} */
-FILE *unit_test_open_text(const char *text, size_t length) {
+FILE* unit_test_open_text(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;
   }
