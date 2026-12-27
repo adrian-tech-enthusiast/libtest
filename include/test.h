@@ -94,8 +94,7 @@ int unit_test_valuef(const char *name, float actual, float expected, float toler
 /**
  * Compare a long double with the one that is expected, as unit_test_value() does.
  *
- * Valgrind calculates with 64 bits here. An infinite long double and the largest one
- * are the same there, and a tolerance that is infinite is not refused.
+ * Valgrind calculates with 64 bits here, and the largest long double is an infinity there.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -619,7 +618,8 @@ struct unit_test_group {
  * Each file number from 0 up to the limit that sysconf(_SC_OPEN_MAX) gives, and
  * at most 65536, is asked about with poll(). The lowest free number alone isn't enough: a
  * file with a higher one could stay open behind it. It needs POSIX. On a system whose
- * poll() takes an open device for one that is closed, such a device isn't counted.
+ * poll() takes an open device for one that is closed, such a device isn't counted. On
+ * Linux, a file that is opened with O_PATH isn't counted either.
  *
  * Another thread can have a file open for a moment, such as the one with which
  * AddressSanitizer watches a memory limit. So the files are counted until two counts

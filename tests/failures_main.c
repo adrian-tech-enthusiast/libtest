@@ -229,6 +229,7 @@ static const struct value_case value_cases[] = {
   {"a tolerance of -0.0", 2.5F, 2.5F, -0.0F},
   {"a negative tolerance", 2.5F, 2.5F, -0.5F},
   {"a tolerance that is not a number", 2.5F, 2.5F, NAN},
+  {"an infinite tolerance", 2.5F, 2.5F, INFINITY},
   {NULL, 2.5F, 2.5F, 0},
 };
 
@@ -240,7 +241,6 @@ static const struct value_case infinity_cases[] = {
   {"the other infinity", INFINITY, -INFINITY, 1024},
   {"an infinity, not expected", INFINITY, 1, 1024},
   {"a number in place of an infinity", 1, INFINITY, 1024},
-  {"an infinite tolerance", 2.5F, 2.5F, INFINITY},
 };
 
 /**

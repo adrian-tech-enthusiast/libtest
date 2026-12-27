@@ -39,6 +39,8 @@ unit_test_value()
   1
 [Failed] a tolerance that is not a number: the tolerance has to be a finite number from 0 up, not nan.
   1
+[Failed] an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
+  1
 [Failed] a check has no name.
   1
 [Passed] an infinity, expected.
@@ -48,8 +50,6 @@ unit_test_value()
 [Failed] an infinity, not expected: it is inf, and 1 is expected, within 1024.
   1
 [Failed] a number in place of an infinity: it is 1, and inf is expected, within 1024.
-  1
-[Failed] an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
   1
 [Failed] the last digit of a double: it is 1.0000000000000002, and 1 is expected, within 0.
   1
@@ -85,6 +85,8 @@ unit_test_valuef()
   1
 [Failed] a tolerance that is not a number: the tolerance has to be a finite number from 0 up, not nan.
   1
+[Failed] an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
+  1
 [Failed] a check has no name.
   1
 [Passed] an infinity, expected.
@@ -94,8 +96,6 @@ unit_test_valuef()
 [Failed] an infinity, not expected: it is inf, and 1 is expected, within 1024.
   1
 [Failed] a number in place of an infinity: it is 1, and inf is expected, within 1024.
-  1
-[Failed] an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
   1
 [Failed] a difference that is too large for a float: it is 3.40282347e+38, and -3.40282347e+38 is expected, within 3.40282347e+38.
   1
@@ -129,6 +129,8 @@ unit_test_valuel()
   1
 [Failed] a tolerance that is not a number: the tolerance has to be a finite number from 0 up, not nan.
   1
+[Failed] an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
+  1
 [Failed] a check has no name.
   1
 [Passed] an infinity, expected.
@@ -138,8 +140,6 @@ unit_test_valuel()
 [Failed] an infinity, not expected: it is inf, and 1 is expected, within 1024.
   1
 [Failed] a number in place of an infinity: it is 1, and inf is expected, within 1024.
-  1
-[Failed] an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
   1
 
 unit_test_array()

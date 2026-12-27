@@ -46,13 +46,12 @@ int unit_test_refuse_name(const char *name);
  *
  * @param const char *name
  *   The name of the check.
- * @param double tolerance
- *   Its tolerance. It is never a long double: Valgrind can't tell whether one is
- *   infinite.
+ * @param long double tolerance
+ *   Its tolerance.
  *
  * @return int
  *   0 when it is a finite number from 0 up; otherwise 1.
  */
-int unit_test_refuse_tolerance(const char *name, double tolerance);
+int unit_test_refuse_tolerance(const char *name, long double tolerance);
 
 #endif // CHECK_H
