@@ -461,7 +461,7 @@ int __wrap_fcntl(int descriptor, int command, int number) {
  *   The question about it, with the system's answer.
  */
 static void flicker(struct pollfd *question) {
-  question->revents = (flicker_is_open == 1) ? 0 : POLLNVAL;
+  question->revents = (flicker_is_open != 0) ? 0 : POLLNVAL;
   flicker_is_open = 1 - flicker_is_open;
   flicker_count--;
 }

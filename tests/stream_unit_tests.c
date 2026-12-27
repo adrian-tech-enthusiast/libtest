@@ -239,7 +239,7 @@ static int check_file(void) {
   int status = fseek(stream, 0, SEEK_END);
   fputs("de", stream);
   int is_held = unit_test_stream_holds(stream, "abcde", 5);
-  failure_count += unit_test_report(HOLDS, status == 0 && is_held == 1, "a stream that was just written");
+  failure_count += unit_test_report(HOLDS, status == 0 && is_held != 0, "a stream that was just written");
   fclose(stream);
   return failure_count;
 }
@@ -266,7 +266,7 @@ static int check_pipe(void) {
   int status = fseek(stream, 0, SEEK_SET);
   failure_count += unit_test_report(PIPE, first == 'a' && status != 0, "a pipe can't go back");
   int is_rest_held = unit_test_stream_holds(stream, &text[1], PIPE_BUF - 1);
-  failure_count += unit_test_report(PIPE, is_rest_held == 1, "the longest text, from where the pipe is");
+  failure_count += unit_test_report(PIPE, is_rest_held != 0, "the longest text, from where the pipe is");
   fclose(stream);
   return failure_count;
 }
@@ -699,7 +699,7 @@ static int check_lost_writes(void) {
   // So the four bytes are there, and only the mark of the failure decided.
   clearerr(first);
   is_held = unit_test_stream_holds(first, "id;1", 4);
-  failure_count += unit_test_report(HOLDS, is_held == 1, "without the mark, it is what is left");
+  failure_count += unit_test_report(HOLDS, is_held != 0, "without the mark, it is what is left");
   fclose(first);
   fclose(second);
   return failure_count;

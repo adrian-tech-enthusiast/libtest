@@ -308,7 +308,7 @@ enum unit_test_number_type {
  * @return int
  *   0 when the tested function took the call; any other number when it refused it.
  */
-typedef int (*unit_test_shared_runner)(void *const *arrays, void *context);
+typedef int (*unit_test_shared_runner_function)(void *const *arrays, void *context);
 
 /**
  * An array of a call, for unit_test_shared_memory(). A field that is left out is 0 or NULL.
@@ -361,9 +361,9 @@ struct unit_test_shared_call {
   /**
    * The function that makes the call.
    *
-   * @var unit_test_shared_runner run.
+   * @var unit_test_shared_runner_function run.
    */
-  unit_test_shared_runner run;
+  unit_test_shared_runner_function run;
 
   /**
    * What it gets with each call; may be NULL.
@@ -775,7 +775,7 @@ typedef int (*unit_test_group_function)(void);
  * @return size_t
  *   The number of blocks; SIZE_MAX of <stdint.h> when it can't be found out.
  */
-typedef size_t (*unit_test_block_counter)(const void *context);
+typedef size_t (*unit_test_block_counter_function)(const void *context);
 
 /**
  * A group of tests.
@@ -835,7 +835,7 @@ int unit_test_count_open_files(void);
  *   The groups, in the order in which they run.
  * @param size_t group_count
  *   How many there are.
- * @param unit_test_block_counter count_blocks
+ * @param unit_test_block_counter_function count_blocks
  *   The function that counts the blocks in use, such as one that asks a counter of
  *   liballocator. NULL when only the checks and the open files count.
  * @param const void *context
@@ -845,7 +845,7 @@ int unit_test_count_open_files(void);
  *   EXIT_SUCCESS when every group passed. EXIT_FAILURE when one failed, has no name or
  *   no function, or when there is no group. main() can return it.
  */
-int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter count_blocks, const void *context);
+int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter_function count_blocks, const void *context);
 
 /**
  * A function that takes a text, or refuses it as it should, such as a reader of a
@@ -863,7 +863,7 @@ int unit_test_run_groups(const struct unit_test_group *groups, size_t group_coun
  *   0 when it did right: it took the text, or it refused it as it should. Any
  *   other number is a failed check.
  */
-typedef int (*unit_test_reader)(const char *text, size_t length, void *context);
+typedef int (*unit_test_reader_function)(const char *text, size_t length, void *context);
 
 /**
  * Give a reader every damaged copy of a text, and then the text as it is, and
@@ -901,7 +901,7 @@ typedef int (*unit_test_reader)(const char *text, size_t length, void *context);
  *   The text. It may hold zero bytes inside.
  * @param size_t length
  *   How many bytes the text has; 0 for an empty text.
- * @param unit_test_reader reader
+ * @param unit_test_reader_function reader
  *   The function that takes a text, or refuses it as it should.
  * @param void *context
  *   What the reader gets on every call; may be NULL.
@@ -911,6 +911,6 @@ typedef int (*unit_test_reader)(const char *text, size_t length, void *context);
  *   should be. A copy for which no memory was left is one more failure, and the copies
  *   behind it aren't tried. 1 when a pointer is NULL.
  */
-int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader reader, void *context);
+int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader_function reader, void *context);
 
 #endif // TEST_H

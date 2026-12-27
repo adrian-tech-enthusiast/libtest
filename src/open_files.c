@@ -1,6 +1,6 @@
 /**
  * @file open_files.c
- * @brief Count the open files of the process.
+ * @brief Count the open files of the process. group.c asks before and after each group.
  */
 
 /**

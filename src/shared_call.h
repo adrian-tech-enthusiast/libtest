@@ -22,7 +22,7 @@
  * @return size_t
  *   The number of bytes; 0 for a type that isn't known.
  */
-size_t unit_test_find_number_size(enum unit_test_number_type type);
+size_t unit_test_internal_find_number_size(enum unit_test_number_type type);
 
 /**
  * Find an array by its name.
@@ -35,7 +35,7 @@ size_t unit_test_find_number_size(enum unit_test_number_type type);
  * @return size_t
  *   The index of the first array with this name; the number of arrays when there is none.
  */
-size_t unit_test_find_shared_array(const struct unit_test_shared_call *call, const char *name);
+size_t unit_test_internal_find_shared_array(const struct unit_test_shared_call *call, const char *name);
 
 /**
  * Print a failure when the description of a call is wrong.
@@ -46,6 +46,6 @@ size_t unit_test_find_shared_array(const struct unit_test_shared_call *call, con
  * @return int
  *   0 when it is right; otherwise 1.
  */
-int unit_test_refuse_shared_call(const struct unit_test_shared_call *call);
+int unit_test_internal_refuse_shared_call(const struct unit_test_shared_call *call);
 
 #endif // SHARED_CALL_H

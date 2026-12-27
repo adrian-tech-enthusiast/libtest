@@ -1,13 +1,13 @@
 /**
- * @file stream.c
- * @brief The streams that a test needs, and the comparisons of streams, in plain C11.
+ * @file compare_streams.c
+ * @brief Compare a stream with a text, or with another stream. file.c asks it what a file holds.
  */
 
 #include <stdio.h>
 #include <string.h>
 #include "../include/test.h"
 #include "check.h"
-#include "text.h"
+#include "compare_texts.h"
 
 /**
  * How many bytes of a stream are read from a difference on: one more than a line shows,
@@ -69,26 +69,6 @@ struct stream_difference {
    */
   int second_byte;
 };
-
-/** {@inheritdoc} */
-FILE *unit_test_open_text(const char *text, size_t length) {
-  if (text == NULL) {
-    return NULL;
-  }
-  FILE *stream = tmpfile();
-  if (stream == NULL) {
-    return NULL;
-  }
-  size_t written_length = fwrite(text, 1, length, stream);
-  // This also writes what is still in the buffer, so a full disk is noticed here.
-  int status = fseek(stream, 0, SEEK_SET);
-  if (written_length != length || status != 0) {
-    // The stream is thrown away either way, so whether the close writes anything is not used.
-    (void)fclose(stream);
-    return NULL;
-  }
-  return stream;
-}
 
 /**
  * Go back to the start of a stream. One that can't go back, such as a pipe, stays where
@@ -160,7 +140,7 @@ int unit_test_stream_holds(FILE *stream, const char *expected, size_t length) {
 static int restart_stream(const char *name, FILE *stream, const char *subject) {
   if (go_to_start(stream) != 0) {
     printf("[Failed] %s: an earlier read or write of %s failed.\n", name, subject);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   return 0;
 }
@@ -181,7 +161,7 @@ static int restart_stream(const char *name, FILE *stream, const char *subject) {
 static int refuse_stream_text(const char *name, const FILE *stream, const char *expected) {
   if (stream == NULL || expected == NULL) {
     printf("[Failed] %s: the %s is missing.\n", name, (stream == NULL) ? "stream" : "expected text");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   return 0;
 }
@@ -205,7 +185,7 @@ static int refuse_stream_text(const char *name, const FILE *stream, const char *
 static int fail_stream_text(const char *name, struct stream_end *end, const char *expected, size_t length) {
   size_t stream_length = end->index + end->rest_length;
   size_t longest_length = (stream_length > length) ? stream_length : length;
-  size_t start = unit_test_find_shown_start(longest_length, end->index);
+  size_t start = unit_test_internal_find_shown_start(longest_length, end->index);
   // At most UNIT_TEST_SHOWN_LENGTH: in a longer text, the line starts later.
   size_t equal_length = end->index - start;
   char *shown = &end->bytes[UNIT_TEST_SHOWN_LENGTH - equal_length];
@@ -216,12 +196,12 @@ static int fail_stream_text(const char *name, struct stream_end *end, const char
     .actual = {.bytes = shown, .length = equal_length + end->rest_length},
     .expected = {.bytes = &expected[start], .length = length - start}
   };
-  return unit_test_fail_texts(name, &difference);
+  return unit_test_internal_fail_texts(name, &difference);
 }
 
 /** {@inheritdoc} */
 int unit_test_stream_text(const char *name, FILE *stream, const char *expected, size_t length) {
-  if (unit_test_refuse_name(name) != 0 || refuse_stream_text(name, stream, expected) != 0) {
+  if (unit_test_internal_refuse_name(name) != 0 || refuse_stream_text(name, stream, expected) != 0) {
     return 1;
   }
   if (restart_stream(name, stream, "the stream") != 0) {
@@ -232,10 +212,10 @@ int unit_test_stream_text(const char *name, FILE *stream, const char *expected, 
   end.rest_length = fread(&end.bytes[UNIT_TEST_SHOWN_LENGTH], 1, REST_SIZE, stream);
   if (ferror(stream) != 0) {
     printf("[Failed] %s: at index %zu, the stream can't be read.\n", name, end.index + end.rest_length);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   if (end.index == length && end.rest_length == 0) {
-    return unit_test_pass(name);
+    return unit_test_internal_pass(name);
   }
   return fail_stream_text(name, &end, expected, length);
 }
@@ -256,12 +236,12 @@ int unit_test_stream_text(const char *name, FILE *stream, const char *expected, 
 static int refuse_streams(const char *name, const FILE *first, const FILE *second) {
   if (first == NULL || second == NULL) {
     printf("[Failed] %s: the %s stream is missing.\n", name, (first == NULL) ? "first" : "second");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   // It would give its bytes in turns, and "aabb" would pass.
   if (first == second) {
     printf("[Failed] %s: both are the same stream, so there is nothing to compare.\n", name);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   return 0;
 }
@@ -303,7 +283,7 @@ static void print_stream_byte(const char *subject, int byte) {
     return;
   }
   printf("%s has \"", subject);
-  unit_test_print_byte((unsigned char)byte);
+  unit_test_internal_print_byte((unsigned char)byte);
   printf("\"");
 }
 
@@ -324,7 +304,7 @@ static int fail_streams(const char *name, const struct stream_difference *differ
   printf(", and ");
   print_stream_byte("the second", difference->second_byte);
   printf(".\n");
-  return unit_test_fail();
+  return unit_test_internal_fail();
 }
 
 /**
@@ -344,7 +324,7 @@ static int is_read_error(FILE *stream, int byte) {
 
 /** {@inheritdoc} */
 int unit_test_streams(const char *name, FILE *first, FILE *second) {
-  if (unit_test_refuse_name(name) != 0 || refuse_streams(name, first, second) != 0) {
+  if (unit_test_internal_refuse_name(name) != 0 || refuse_streams(name, first, second) != 0) {
     return 1;
   }
   if (restart_stream(name, first, "the first stream") != 0 || restart_stream(name, second, "the second stream") != 0) {
@@ -355,14 +335,14 @@ int unit_test_streams(const char *name, FILE *first, FILE *second) {
   int has_second_error = is_read_error(second, difference.second_byte);
   if (has_first_error != 0 || has_second_error != 0) {
     printf("[Failed] %s: at index %zu, the %s stream can't be read.\n", name, difference.index, (has_first_error != 0) ? "first" : "second");
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
   if (difference.first_byte != difference.second_byte) {
     return fail_streams(name, &difference);
   }
   if (difference.index == 0) {
     printf("[Failed] %s: there is nothing to compare.\n", name);
-    return unit_test_fail();
+    return unit_test_internal_fail();
   }
-  return unit_test_pass(name);
+  return unit_test_internal_pass(name);
 }

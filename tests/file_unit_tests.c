@@ -30,7 +30,7 @@ static int check_bytes(void) {
   int status = unit_test_write_file(PATH, "a\0\xFF\r\n", 5);
   int failure_count = unit_test_report(WRITE, status == 0, "a file with a zero byte and the byte 0xFF");
   int is_held = unit_test_file_holds(PATH, "a\0\xFF\r\n", 5);
-  failure_count += unit_test_report(HOLDS, is_held == 1, "every byte is there");
+  failure_count += unit_test_report(HOLDS, is_held != 0, "every byte is there");
   is_held = unit_test_file_holds(PATH, "a\0\xFF\r\n", 4);
   failure_count += unit_test_report(HOLDS, is_held == 0, "the file has one byte more");
   is_held = unit_test_file_holds(PATH, "a\0\xFF\r\n!", 6);
@@ -40,10 +40,10 @@ static int check_bytes(void) {
 
   status = unit_test_write_file(PATH, "xy", 2);
   is_held = unit_test_file_holds(PATH, "xy", 2);
-  failure_count += unit_test_report(WRITE, status == 0 && is_held == 1, "what the file held before is lost");
+  failure_count += unit_test_report(WRITE, status == 0 && is_held != 0, "what the file held before is lost");
   status = unit_test_write_file(PATH, "", 0);
   is_held = unit_test_file_holds(PATH, "", 0);
-  failure_count += unit_test_report(WRITE, status == 0 && is_held == 1, "an empty file");
+  failure_count += unit_test_report(WRITE, status == 0 && is_held != 0, "an empty file");
   remove(PATH);
   is_held = unit_test_file_holds(PATH, "", 0);
   return failure_count + unit_test_report(HOLDS, is_held == 0, "a file that isn't there isn't an empty one");

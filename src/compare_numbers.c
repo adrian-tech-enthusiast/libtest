@@ -1,6 +1,7 @@
 /**
- * @file value.c
- * @brief Compare two numbers: with a tolerance, or with their signs.
+ * @file compare_numbers.c
+ * @brief Compare two numbers: with a tolerance, or with their signs. compare_arrays.c takes the same
+ *   comparison for each number of an array.
  */
 
 #include <float.h>
@@ -8,7 +9,7 @@
 #include <stdio.h>
 #include "../include/test.h"
 #include "check.h"
-#include "value.h"
+#include "compare_numbers.h"
 
 /**
  * A comparison of two numbers, as a failure shows it.
@@ -45,7 +46,7 @@ struct comparison {
 };
 
 /** {@inheritdoc} */
-int unit_test_is_close(double actual, double expected, double tolerance) {
+int unit_test_internal_is_close(double actual, double expected, double tolerance) {
   // When only the first one is not a number, each comparison below says no.
   if (isnan(expected)) {
     return isnan(actual) ? 1 : 0;
@@ -59,7 +60,7 @@ int unit_test_is_close(double actual, double expected, double tolerance) {
 }
 
 /**
- * Tell whether two long doubles differ by a tolerance or less, as unit_test_is_close()
+ * Tell whether two long doubles differ by a tolerance or less, as unit_test_internal_is_close()
  * does.
  *
  * @param long double actual
@@ -95,17 +96,17 @@ static int is_closel(long double actual, long double expected, long double toler
  *   0 when the check passed; otherwise 1.
  */
 static int check_comparison(const char *name, const struct comparison *comparison) {
-  if (unit_test_is_close(comparison->actual, comparison->expected, comparison->tolerance)) {
-    return unit_test_pass(name);
+  if (unit_test_internal_is_close(comparison->actual, comparison->expected, comparison->tolerance)) {
+    return unit_test_internal_pass(name);
   }
   int precision = comparison->precision;
   printf("[Failed] %s: it is %.*g, and %.*g is expected, within %.*g.\n", name, precision, comparison->actual, precision, comparison->expected, precision, comparison->tolerance);
-  return unit_test_fail();
+  return unit_test_internal_fail();
 }
 
 /** {@inheritdoc} */
 int unit_test_value(const char *name, double actual, double expected, double tolerance) {
-  if (unit_test_refuse_name(name) != 0 || unit_test_refuse_tolerance(name, tolerance) != 0) {
+  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
   const struct comparison comparison = {.actual = actual, .expected = expected, .tolerance = tolerance, .precision = DBL_DECIMAL_DIG};
@@ -114,7 +115,7 @@ int unit_test_value(const char *name, double actual, double expected, double tol
 
 /** {@inheritdoc} */
 int unit_test_valuef(const char *name, float actual, float expected, float tolerance) {
-  if (unit_test_refuse_name(name) != 0 || unit_test_refuse_tolerance(name, tolerance) != 0) {
+  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
   // A double holds every float, and rounds their difference less.
@@ -124,14 +125,14 @@ int unit_test_valuef(const char *name, float actual, float expected, float toler
 
 /** {@inheritdoc} */
 int unit_test_valuel(const char *name, long double actual, long double expected, long double tolerance) {
-  if (unit_test_refuse_name(name) != 0 || unit_test_refuse_tolerance(name, tolerance) != 0) {
+  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
   if (is_closel(actual, expected, tolerance)) {
-    return unit_test_pass(name);
+    return unit_test_internal_pass(name);
   }
   printf("[Failed] %s: it is %.*Lg, and %.*Lg is expected, within %.*Lg.\n", name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, LDBL_DECIMAL_DIG, tolerance);
-  return unit_test_fail();
+  return unit_test_internal_fail();
 }
 
 /** {@inheritdoc} */

@@ -23,6 +23,6 @@
  * @return int
  *   0 on success; 1 when the folder is an empty text, or there is no room for the path.
  */
-int unit_test_build_path(char *path, const char *folder, const char *name);
+int unit_test_internal_build_path(char *path, const char *folder, const char *name);
 
 #endif // PATH_H

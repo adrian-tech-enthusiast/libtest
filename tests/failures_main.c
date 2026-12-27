@@ -1132,7 +1132,7 @@ static const struct unit_test_shared_array scale_arrays[] = {
  * @return int
  *   1 when they do; otherwise 0.
  */
-static int seem_shared(enum array_mistake mistake, void *const *arrays, size_t first, size_t second) {
+static int are_seen_as_shared(enum array_mistake mistake, void *const *arrays, size_t first, size_t second) {
   const double *first_start = arrays[first];
   const double *second_start = arrays[second];
   if (mistake == ARRAY_MISTAKE_LOOKS_AT_STARTS) {
@@ -1158,25 +1158,25 @@ static int seem_shared(enum array_mistake mistake, void *const *arrays, size_t f
  * @return int
  *   1 when it does; otherwise 0.
  */
-static int takes_arrays(enum array_mistake mistake, void *const *arrays) {
+static int are_arrays_taken(enum array_mistake mistake, void *const *arrays) {
   if (mistake == ARRAY_MISTAKE_REFUSES_ALL) {
     return 0;
   }
-  if (mistake == ARRAY_MISTAKE_REFUSES_READING && seem_shared(mistake, arrays, 0, 1)) {
+  if (mistake == ARRAY_MISTAKE_REFUSES_READING && are_seen_as_shared(mistake, arrays, 0, 1)) {
     return 0;
   }
-  if (mistake != ARRAY_MISTAKE_FORGETS_PAIR && seem_shared(mistake, arrays, 1, 2)) {
+  if (mistake != ARRAY_MISTAKE_FORGETS_PAIR && are_seen_as_shared(mistake, arrays, 1, 2)) {
     return 0;
   }
   int is_one_place = arrays[0] == arrays[2];
-  if (is_one_place == 1 && mistake == ARRAY_MISTAKE_REFUSES_ONE_PLACE) {
+  if (is_one_place != 0 && mistake == ARRAY_MISTAKE_REFUSES_ONE_PLACE) {
     return 0;
   }
-  if (is_one_place == 0 && seem_shared(mistake, arrays, 0, 2)) {
+  if (is_one_place == 0 && are_seen_as_shared(mistake, arrays, 0, 2)) {
     return 0;
   }
   for (size_t i = 0; i < 3; i++) {
-    if (seem_shared(mistake, arrays, i, 3)) {
+    if (are_seen_as_shared(mistake, arrays, i, 3)) {
       return 0;
     }
   }
@@ -1226,7 +1226,7 @@ static int scale(void *const *arrays, void *context) {
   if (*mistake == ARRAY_MISTAKE_WRITES_FIRST) {
     output[0] = 9.0;
   }
-  if (!takes_arrays(*mistake, arrays)) {
+  if (!are_arrays_taken(*mistake, arrays)) {
     return 2;
   }
   double total = 0.0;
