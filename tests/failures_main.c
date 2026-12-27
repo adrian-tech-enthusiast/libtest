@@ -1031,6 +1031,271 @@ static void show_damaged_texts(void) {
 }
 
 /**
+ * What a function with arrays does wrong.
+ */
+enum array_mistake {
+
+  /**
+   * Nothing.
+   */
+  ARRAY_MISTAKE_NONE,
+
+  /**
+   * It refuses every call.
+   */
+  ARRAY_MISTAKE_REFUSES_ALL,
+
+  /**
+   * It compares only where the arrays begin.
+   */
+  ARRAY_MISTAKE_LOOKS_AT_STARTS,
+
+  /**
+   * It forgets to compare the gain with the output.
+   */
+  ARRAY_MISTAKE_FORGETS_PAIR,
+
+  /**
+   * It writes the first number before it compares anything.
+   */
+  ARRAY_MISTAKE_WRITES_FIRST,
+
+  /**
+   * It refuses arrays that stand side by side.
+   */
+  ARRAY_MISTAKE_REFUSES_NEIGHBOURS,
+
+  /**
+   * It refuses the output in the place of the input.
+   */
+  ARRAY_MISTAKE_REFUSES_ONE_PLACE,
+
+  /**
+   * It reads the first number of the input again, after it was written over.
+   */
+  ARRAY_MISTAKE_READS_TWICE,
+
+  /**
+   * It refuses two arrays that it only reads.
+   */
+  ARRAY_MISTAKE_REFUSES_READING,
+
+  /**
+   * It writes a number behind the last array.
+   */
+  ARRAY_MISTAKE_WRITES_BEHIND,
+
+  /**
+   * It writes over the last number of the gain.
+   */
+  ARRAY_MISTAKE_WRITES_GAIN,
+
+  /**
+   * It writes over the first number of the input.
+   */
+  ARRAY_MISTAKE_WRITES_INPUT,
+
+  /**
+   * How many there are.
+   */
+  ARRAY_MISTAKE_COUNT,
+};
+
+/**
+ * The names of the mistakes.
+ */
+static const char *const array_mistake_names[ARRAY_MISTAKE_COUNT] = {"scale() without a mistake", "scale() that refuses all", "scale() that looks at the starts", "scale() that forgets a pair", "scale() that writes first", "scale() that refuses neighbours", "scale() that refuses one place", "scale() that reads twice", "scale() that refuses shared reading", "scale() that writes behind", "scale() that writes the gain", "scale() that writes the input"};
+
+/**
+ * The arrays of the function. The numbers of all of them are different, or there is one more
+ * array between two with the same number.
+ */
+static const struct unit_test_call_array scale_arrays[] = {
+  {.name = "the input", .count = 3},
+  {.name = "the gain", .count = 2},
+  {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the input"},
+  {.name = "the sum", .count = 1, .is_written = 1},
+};
+
+/**
+ * Tell whether two arrays share a number, as a function with a mistake sees it.
+ *
+ * @param enum array_mistake mistake
+ *   The mistake.
+ * @param void *const *arrays
+ *   The places of all arrays.
+ * @param size_t first
+ *   The index of the one array.
+ * @param size_t second
+ *   The index of the other array.
+ *
+ * @return int
+ *   1 when they do; otherwise 0.
+ */
+static int seem_shared(enum array_mistake mistake, void *const *arrays, size_t first, size_t second) {
+  const double *first_start = arrays[first];
+  const double *second_start = arrays[second];
+  if (mistake == ARRAY_MISTAKE_LOOKS_AT_STARTS) {
+    return first_start == second_start;
+  }
+  // All arrays stand in one block, so C lets a program compare their places.
+  const double *first_end = &first_start[scale_arrays[first].count];
+  const double *second_end = &second_start[scale_arrays[second].count];
+  if (mistake == ARRAY_MISTAKE_REFUSES_NEIGHBOURS) {
+    return first_start <= second_end && second_start <= first_end;
+  }
+  return first_start < second_end && second_start < first_end;
+}
+
+/**
+ * Tell whether a function with a mistake takes its arrays.
+ *
+ * @param enum array_mistake mistake
+ *   The mistake.
+ * @param void *const *arrays
+ *   The places of the input, the gain, the output and the sum.
+ *
+ * @return int
+ *   1 when it does; otherwise 0.
+ */
+static int takes_arrays(enum array_mistake mistake, void *const *arrays) {
+  if (mistake == ARRAY_MISTAKE_REFUSES_ALL) {
+    return 0;
+  }
+  if (mistake == ARRAY_MISTAKE_REFUSES_READING && seem_shared(mistake, arrays, 0, 1)) {
+    return 0;
+  }
+  if (mistake != ARRAY_MISTAKE_FORGETS_PAIR && seem_shared(mistake, arrays, 1, 2)) {
+    return 0;
+  }
+  int is_one_place = arrays[0] == arrays[2];
+  if (is_one_place == 1 && mistake == ARRAY_MISTAKE_REFUSES_ONE_PLACE) {
+    return 0;
+  }
+  if (is_one_place == 0 && seem_shared(mistake, arrays, 0, 2)) {
+    return 0;
+  }
+  for (size_t i = 0; i < 3; i++) {
+    if (seem_shared(mistake, arrays, i, 3)) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/**
+ * Write where a function may not write, when that is its mistake.
+ *
+ * @param enum array_mistake mistake
+ *   The mistake.
+ * @param void *const *arrays
+ *   The places of the input, the gain, the output and the sum.
+ */
+static void write_wrongly(enum array_mistake mistake, void *const *arrays) {
+  double *input = arrays[0];
+  double *gain = arrays[1];
+  double *sum = arrays[3];
+  if (mistake == ARRAY_MISTAKE_WRITES_BEHIND) {
+    sum[1] = 9.0;
+  }
+  if (mistake == ARRAY_MISTAKE_WRITES_GAIN) {
+    gain[1] = 9.0;
+  }
+  if (mistake == ARRAY_MISTAKE_WRITES_INPUT) {
+    input[0] = 9.0;
+  }
+}
+
+/**
+ * Multiply three numbers with a gain, add them up, and make a mistake.
+ *
+ * @param void *const *arrays
+ *   The places of the input, the gain, the output and the sum.
+ * @param void *context
+ *   The mistake: an enum array_mistake.
+ *
+ * @return int
+ *   0 when the call is taken; 2 when it is refused.
+ */
+static int scale(void *const *arrays, void *context) {
+  const enum array_mistake *mistake = context;
+  const double *input = arrays[0];
+  const double *gain = arrays[1];
+  double *output = arrays[2];
+  double *sum = arrays[3];
+  if (*mistake == ARRAY_MISTAKE_WRITES_FIRST) {
+    output[0] = 9.0;
+  }
+  if (!takes_arrays(*mistake, arrays)) {
+    return 2;
+  }
+  double total = 0.0;
+  for (size_t i = 0; i < 3; i++) {
+    size_t read_index = (*mistake == ARRAY_MISTAKE_READS_TWICE) ? 0 : i;
+    output[i] = input[read_index] * gain[i % 2];
+    total = total + output[i];
+  }
+  sum[0] = total;
+  write_wrongly(*mistake, arrays);
+  return 0;
+}
+
+/**
+ * Let the arrays of a function share memory, with each mistake that it can make.
+ */
+static void show_shared_memory(void) {
+  printf("\nunit_test_shared_memory()\n");
+  for (int i = 0; i < ARRAY_MISTAKE_COUNT; i++) {
+    enum array_mistake mistake = (enum array_mistake)i;
+    const struct unit_test_array_call call = {.name = array_mistake_names[i], .run = scale, .context = &mistake, .arrays = scale_arrays, .array_count = 4};
+    int result = unit_test_shared_memory(&call);
+    show(result);
+  }
+}
+
+/**
+ * Lists of arrays in which something is wrong.
+ */
+static const struct unit_test_call_array wrong_arrays[][3] = {
+  {{.count = 3}, {.name = "the output", .count = 3, .is_written = 1}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.count = 3, .is_written = 1}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = 0, .is_written = 1}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = SIZE_MAX, .is_written = 1}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = 1}, {.name = "the input", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the gain"}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the output"}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the gain", .count = 3}, {.name = "the sum", .count = 1}},
+};
+
+/**
+ * Give descriptions of a call that are wrong. The function itself is never called.
+ */
+static void show_wrong_descriptions(void) {
+  printf("\nunit_test_shared_memory(), with a wrong description\n");
+  int result = unit_test_shared_memory(NULL);
+  show(result);
+  const struct unit_test_array_call right_call = {.name = "scale()", .run = scale, .arrays = scale_arrays, .array_count = 4};
+  struct unit_test_array_call calls[] = {right_call, right_call, right_call, right_call, right_call, right_call};
+  calls[0].name = NULL;
+  calls[1].run = NULL;
+  calls[2].arrays = NULL;
+  calls[3].array_count = 1;
+  calls[4].array_count = 17;
+  calls[5].number_type = (enum unit_test_number_type)3;
+  for (size_t i = 0; i < sizeof(calls) / sizeof(calls[0]); i++) {
+    result = unit_test_shared_memory(&calls[i]);
+    show(result);
+  }
+  for (size_t i = 0; i < sizeof(wrong_arrays) / sizeof(wrong_arrays[0]); i++) {
+    struct unit_test_array_call call = right_call;
+    call.arrays = wrong_arrays[i];
+    call.array_count = 3;
+    result = unit_test_shared_memory(&call);
+    show(result);
+  }
+}
+
+/**
  * Call every function that prints, also with what has to fail. The output is
  * compared with expected/failures.txt.
  *
@@ -1060,5 +1325,7 @@ int main(void) {
   show_uncounted_groups();
   show_refused_groups();
   show_damaged_texts();
+  show_shared_memory();
+  show_wrong_descriptions();
   return EXIT_SUCCESS;
 }

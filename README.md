@@ -31,9 +31,12 @@ passes by accident.
   block of memory behind, or leaves a file open.
 - **Every damaged copy of a text** for a function that reads one: cut short at each place, and with
   each byte changed, left out or doubled.
+- **Arrays that share memory:** a function has to refuse a call that would write a result over a
+  number it still needs. One check tries each two arrays of a call in every way that matters.
+- **Marked arrays:** a test sees whether a refused call has written anything.
 - **No dependencies:** plain C11 and its standard library, but for the ten functions under
-  [Requirements](#requirements). It needs no framework, and only the damaged copies take memory:
-  each one is freed before the next.
+  [Requirements](#requirements). It needs no framework, and only two checks take memory, which they
+  free before they return: the damaged copies, and the arrays that share memory.
 
 ## Requirements
 
@@ -492,6 +495,76 @@ It prints:
 - **Each copy is a block of exactly its length,** with no zero byte behind it. So AddressSanitizer
   and Valgrind see a reader that looks one byte too far.
 
+### Example: find a call whose arrays share memory
+
+`scale()` stands for the function that you test. It writes a result for each number of its input, so
+it has to refuse an output that begins inside the input or the gains: it would write over numbers
+that it still needs. Only the input's own place is allowed.
+
+```c
+#include <stdlib.h>
+#include <test.h>
+
+#define COUNT 3
+
+/** Tell whether two arrays share a number. Both are parts of one array here. */
+static int share_numbers(const double *first, const double *second) {
+  return first < &second[COUNT] && second < &first[COUNT];
+}
+
+/** The function to test: multiply each number with its gain. 1 when it refuses the call. */
+static int scale(const double *input, const double *gains, double *output) {
+  if (share_numbers(gains, output) || (input != output && share_numbers(input, output))) {
+    return 1;
+  }
+  for (int i = 0; i < COUNT; i++) {
+    output[i] = input[i] * gains[i];
+  }
+  return 0;
+}
+
+/** Call it with its arrays where the check wants them. */
+static int run_scale(void *const *arrays, void *context) {
+  (void)context;
+  return scale(arrays[0], arrays[1], arrays[2]);
+}
+
+int main(void) {
+  const struct unit_test_call_array arrays[] = {
+    {.name = "the input", .count = COUNT},
+    {.name = "the gains", .count = COUNT},
+    {.name = "the output", .count = COUNT, .is_written = 1, .in_place_of = "the input"},
+  };
+  const struct unit_test_array_call call = {
+    .name = "scale()",
+    .run = run_scale,
+    .arrays = arrays,
+    .array_count = 3,
+  };
+  int failures = unit_test_shared_memory(&call);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints a line for each two arrays:
+
+```
+[Passed] scale(): the input and the gains.
+[Passed] scale(): the input and the output.
+[Passed] scale(): the gains and the output.
+```
+
+- **A failure says how the arrays stood.** A function that compares only where its arrays begin
+  gives `[Failed] scale(): the gains and the output: with the output at index 1 of the gains, it is
+  taken, and has to be refused.`
+- **The results count too.** The function gets the same numbers each time, so a call that is taken
+  has to write what it writes with all arrays apart. A function that works in place, and gives other
+  numbers there, fails.
+- **Name every array that the call uses,** also those that stand in an object, such as the weights
+  of a layer. `run_scale()` is the place to put them there.
+- **`float` and `long double`:** say it with `.number_type = UNIT_TEST_FLOAT` or
+  `UNIT_TEST_LONG_DOUBLE`. All arrays of a call have one type.
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -504,6 +577,7 @@ It prints:
 | Is a text the right one? | `unit_test_text()` |
 | Did a function write the right text to a file? | `unit_test_stream_text()` |
 | Did two runs write the same file? | `unit_test_streams()` |
+| Did a refused call write anything into my array? | `unit_test_mark_values()` before it, and `unit_test_count_changes()` after it |
 | Anything else, such as a pointer | your own comparison, with `unit_test_report()` |
 
 ### Compiling
@@ -546,6 +620,8 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_enter_folder()`, `unit_test_leave_folder()` | make a folder for one run of the tests and go there, and go back when nothing is left in it |
 | `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
+| `unit_test_shared_memory()` | lets each two arrays of a call share memory, and reports those with which the function did wrong |
+| `unit_test_mark_values()`, `unit_test_count_changes()` | mark an array, and count the values that a call has changed in it |
 
 ## From version 1 to version 2
 

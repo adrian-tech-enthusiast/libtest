@@ -487,3 +487,101 @@ unit_test_damaged_texts()
   1
 [Failed] unit_test_damaged_texts(): a pointer is NULL.
   1
+
+unit_test_shared_memory()
+[Passed] scale() without a mistake: the input and the gain.
+[Passed] scale() without a mistake: the input and the output.
+[Passed] scale() without a mistake: the gain and the output.
+[Passed] scale() without a mistake: the input and the sum.
+[Passed] scale() without a mistake: the gain and the sum.
+[Passed] scale() without a mistake: the output and the sum.
+  0
+[Failed] scale() that refuses all: with all arrays apart, it is refused, and has to be taken.
+  1
+[Passed] scale() that looks at the starts: the input and the gain.
+[Failed] scale() that looks at the starts: the input and the output: with the output at index 1 of the input, it is taken, and has to be refused.
+[Failed] scale() that looks at the starts: the gain and the output: with the output at index 1 of the gain, it is taken, and has to be refused.
+[Failed] scale() that looks at the starts: the input and the sum: with the sum at index 1 of the input, it is taken, and has to be refused.
+[Failed] scale() that looks at the starts: the gain and the sum: with the sum at index 1 of the gain, it is taken, and has to be refused.
+[Failed] scale() that looks at the starts: the output and the sum: with the sum at index 1 of the output, it is taken, and has to be refused.
+  5
+[Passed] scale() that forgets a pair: the input and the gain.
+[Passed] scale() that forgets a pair: the input and the output.
+[Failed] scale() that forgets a pair: the gain and the output: with both in one place, it is taken, and has to be refused.
+[Passed] scale() that forgets a pair: the input and the sum.
+[Passed] scale() that forgets a pair: the gain and the sum.
+[Passed] scale() that forgets a pair: the output and the sum.
+  1
+[Passed] scale() that writes first: the input and the gain.
+[Failed] scale() that writes first: the input and the output: with both in one place, it is taken, and index 0 of the sum isn't the same as with all arrays apart.
+[Failed] scale() that writes first: the gain and the output: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] scale() that writes first: the input and the sum: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] scale() that writes first: the gain and the sum: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] scale() that writes first: the output and the sum: with both in one place, it is refused, and index 0 of the sum has changed.
+  5
+[Passed] scale() that refuses neighbours: the input and the gain.
+[Failed] scale() that refuses neighbours: the input and the output: with the output right behind the input, it is refused, and has to be taken.
+[Failed] scale() that refuses neighbours: the gain and the output: with the output right behind the gain, it is refused, and has to be taken.
+[Failed] scale() that refuses neighbours: the input and the sum: with the input right behind the sum, it is refused, and has to be taken.
+[Failed] scale() that refuses neighbours: the gain and the sum: with the gain right behind the sum, it is refused, and has to be taken.
+[Failed] scale() that refuses neighbours: the output and the sum: with the output right behind the sum, it is refused, and has to be taken.
+  5
+[Passed] scale() that refuses one place: the input and the gain.
+[Failed] scale() that refuses one place: the input and the output: with both in one place, it is refused, and has to be taken.
+[Passed] scale() that refuses one place: the gain and the output.
+[Passed] scale() that refuses one place: the input and the sum.
+[Passed] scale() that refuses one place: the gain and the sum.
+[Passed] scale() that refuses one place: the output and the sum.
+  1
+[Passed] scale() that reads twice: the input and the gain.
+[Failed] scale() that reads twice: the input and the output: with both in one place, it is taken, and index 0 of the sum isn't the same as with all arrays apart.
+[Passed] scale() that reads twice: the gain and the output.
+[Passed] scale() that reads twice: the input and the sum.
+[Passed] scale() that reads twice: the gain and the sum.
+[Passed] scale() that reads twice: the output and the sum.
+  1
+[Failed] scale() that refuses shared reading: the input and the gain: with both in one place, it is refused, and has to be taken.
+[Passed] scale() that refuses shared reading: the input and the output.
+[Passed] scale() that refuses shared reading: the gain and the output.
+[Passed] scale() that refuses shared reading: the input and the sum.
+[Passed] scale() that refuses shared reading: the gain and the sum.
+[Passed] scale() that refuses shared reading: the output and the sum.
+  1
+[Failed] scale() that writes behind: with all arrays apart, it is taken, and a number outside of its arrays has changed.
+  1
+[Failed] scale() that writes the gain: with all arrays apart, it is taken, and index 1 of the gain has changed.
+  1
+[Failed] scale() that writes the input: with all arrays apart, it is taken, and index 0 of the input has changed.
+  1
+
+unit_test_shared_memory(), with a wrong description
+[Failed] unit_test_shared_memory(): the call is NULL, or has no name.
+  1
+[Failed] unit_test_shared_memory(): the call is NULL, or has no name.
+  1
+[Failed] scale(): it has no function, or no arrays.
+  1
+[Failed] scale(): it has no function, or no arrays.
+  1
+[Failed] scale(): it needs 2 to 16 arrays.
+  1
+[Failed] scale(): it needs 2 to 16 arrays.
+  1
+[Failed] scale(): the type of its numbers isn't known.
+  1
+[Failed] scale(): an array has no name.
+  1
+[Failed] scale(): an array has no name.
+  1
+[Failed] scale(): an array has no numbers, or too many.
+  1
+[Failed] scale(): an array has no numbers, or too many.
+  1
+[Failed] scale(): two arrays have one name.
+  1
+[Failed] scale(): an array stands in the place of one that isn't there.
+  1
+[Failed] scale(): an array stands in the place of one that isn't there.
+  1
+[Failed] scale(): it writes no array.
+  1
