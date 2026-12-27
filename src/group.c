@@ -1,27 +1,71 @@
+/**
+ * @file group.c
+ * @brief Run the groups of a test program, and find what each one leaves behind.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
 
 /**
- * Ask the program how many blocks of memory are in use.
+ * What the program has in use at one moment.
+ */
+struct resource_use {
+
+  /**
+   * The blocks of memory; 0 when nobody counts them.
+   *
+   * @var size_t block_count.
+   */
+  size_t block_count;
+
+  /**
+   * The open files; -1 when their number can't be found out.
+   *
+   * @var int file_count.
+   */
+  int file_count;
+};
+
+/**
+ * Count what the program has in use now.
  *
  * @param unit_test_block_counter count_blocks
- *   The function that counts them; NULL when nobody does.
+ *   The function that counts the blocks; NULL when nobody does.
  * @param const void *context
  *   What the function gets.
  *
- * @return size_t
- *   The number of blocks; 0 when nobody counts them.
+ * @return struct resource_use
+ *   The two numbers.
  */
-static size_t blocks_in_use(unit_test_block_counter count_blocks, const void *context) {
-  if (count_blocks == NULL) {
-    return 0;
+static struct resource_use measure_use(unit_test_block_counter count_blocks, const void *context) {
+  struct resource_use use = {.block_count = 0};
+  if (count_blocks != NULL) {
+    use.block_count = count_blocks(context);
   }
-  return count_blocks(context);
+  use.file_count = unit_test_count_open_files();
+  return use;
 }
 
 /**
- * Print the end of a group's line: how many blocks it left, or freed too many.
+ * Tell whether a group left everything as it was.
+ *
+ * @param const struct resource_use *before
+ *   What was in use before the group.
+ * @param const struct resource_use *after
+ *   What was in use after it.
+ *
+ * @return int
+ *   1 when both numbers are the same, and that of the files is known; otherwise 0.
+ */
+static int is_same_use(const struct resource_use *before, const struct resource_use *after) {
+  // -1 before and -1 after prove nothing.
+  int are_files_known = before->file_count != -1 && after->file_count != -1;
+  return are_files_known != 0 && after->file_count == before->file_count && after->block_count == before->block_count;
+}
+
+/**
+ * Print the part of a group's line for its blocks: how many it left, or freed too many.
  *
  * @param size_t count_before
  *   The blocks in use before the group.
@@ -32,33 +76,34 @@ static void print_blocks(size_t count_before, size_t count_after) {
   if (count_after < count_before) {
     size_t freed_count = count_before - count_after;
     printf("; blocks freed that it didn't take: %zu", freed_count);
-  } else {
-    size_t left_count = count_after - count_before;
-    printf("; blocks left: %zu", left_count);
+    return;
   }
+  size_t left_count = count_after - count_before;
+  printf("; blocks left: %zu", left_count);
 }
 
 /**
- * Print the end of a group's line for its files: how many it left open, closed
- * that it didn't open, or whether the number can't be found out. Nothing is
- * printed when the counts are the same.
+ * Print the part of a group's line for its files: how many it left open, closed
+ * that it didn't open, or that the number can't be found out. Nothing is printed
+ * when the counts are the same.
  *
- * @param int files_before
- *   The files open before the group.
- * @param int files_after
- *   Those after it; -1 when the number can't be found out.
+ * @param int count_before
+ *   The files open before the group; -1 when the number can't be found out.
+ * @param int count_after
+ *   Those after it, or -1.
  */
-static void print_files(int files_before, int files_after) {
-  if ((files_before == -1) || (files_after == -1)) {
+static void print_files(int count_before, int count_after) {
+  if (count_before == -1 || count_after == -1) {
     printf("; the number of open files can't be found out");
-  } else if (files_after > files_before) {
-    int left_count = files_after - files_before;
+    return;
+  }
+  if (count_after > count_before) {
+    int left_count = count_after - count_before;
     printf("; files left open: %d", left_count);
-  } else if (files_after < files_before) {
-    int closed_count = files_before - files_after;
+  }
+  if (count_after < count_before) {
+    int closed_count = count_before - count_after;
     printf("; files closed that it didn't open: %d", closed_count);
-  } else {
-    // The same number is open: the line stays as it is.
   }
 }
 
@@ -76,39 +121,36 @@ static void print_files(int files_before, int files_after) {
  *   0 when the group passed; otherwise 1.
  */
 static int run_group(const struct unit_test_group *group, unit_test_block_counter count_blocks, const void *context) {
-  if ((group->name == NULL) || (group->run == NULL)) {
+  if (group->name == NULL || group->run == NULL) {
     printf("[Failed] unit_test_run_groups(): a group has no name or no function.\n");
     return 1;
   }
-  size_t count_before = blocks_in_use(count_blocks, context);
-  int files_before = unit_test_count_open_files();
+  struct resource_use before = measure_use(count_blocks, context);
   int group_status = group->run();
-  size_t count_after = blocks_in_use(count_blocks, context);
-  int files_after = unit_test_count_open_files();
+  struct resource_use after = measure_use(count_blocks, context);
 
-  int files_ok = (files_before != -1) && (files_after != -1) && (files_after == files_before);
-  int has_passed = (group_status == EXIT_SUCCESS) && (count_after == count_before) && files_ok;
-  const char *mark = (has_passed == 1) ? "Passed" : "Failed";
+  int has_passed = group_status == EXIT_SUCCESS && is_same_use(&before, &after);
+  const char *mark = (has_passed != 0) ? "Passed" : "Failed";
   const char *result = (group_status == EXIT_SUCCESS) ? "every check passed" : "a check failed";
   printf("[%s] %s: %s", mark, group->name, result);
   if (count_blocks != NULL) {
-    print_blocks(count_before, count_after);
+    print_blocks(before.block_count, after.block_count);
   }
-  print_files(files_before, files_after);
+  print_files(before.file_count, after.file_count);
   printf(".\n");
-  return (has_passed == 1) ? 0 : 1;
+  return (has_passed != 0) ? 0 : 1;
 }
 
 /** {@inheritdoc} */
 int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter count_blocks, const void *context) {
-  if ((groups == NULL) || (group_count == 0)) {
+  if (groups == NULL || group_count == 0) {
     printf("[Failed] unit_test_run_groups(): there is no group to run.\n");
     return EXIT_FAILURE;
   }
   int status = EXIT_SUCCESS;
   for (size_t i = 0; i < group_count; i++) {
-    int group_status = run_group(&groups[i], count_blocks, context);
-    if (group_status != 0) {
+    // The others run too, so that one run shows every group with a mistake.
+    if (run_group(&groups[i], count_blocks, context) != 0) {
       status = EXIT_FAILURE;
     }
   }

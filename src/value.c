@@ -1,14 +1,54 @@
+/**
+ * @file value.c
+ * @brief Compare two numbers: with a tolerance, or with their signs.
+ */
+
 #include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include "../include/test.h"
+#include "check.h"
 #include "value.h"
+
+/**
+ * A comparison of two numbers, as a failure shows it.
+ */
+struct comparison {
+
+  /**
+   * The number to check.
+   *
+   * @var double actual.
+   */
+  double actual;
+
+  /**
+   * What it has to be.
+   *
+   * @var double expected.
+   */
+  double expected;
+
+  /**
+   * The largest difference that passes.
+   *
+   * @var double tolerance.
+   */
+  double tolerance;
+
+  /**
+   * The digits that tell any two numbers of their type apart.
+   *
+   * @var int precision.
+   */
+  int precision;
+};
 
 /** {@inheritdoc} */
 int unit_test_is_close(double actual, double expected, double tolerance) {
   // When only the first one is not a number, each comparison below says no.
-  if (isnan(expected) != 0) {
-    return isnan(actual) != 0;
+  if (isnan(expected)) {
+    return isnan(actual) ? 1 : 0;
   }
   // The difference of two infinities is not a number, so they are compared first.
   if (actual == expected) {
@@ -19,7 +59,8 @@ int unit_test_is_close(double actual, double expected, double tolerance) {
 }
 
 /**
- * Tell whether two long doubles differ by a tolerance or less.
+ * Tell whether two long doubles differ by a tolerance or less, as unit_test_is_close()
+ * does.
  *
  * @param long double actual
  *   The number to check.
@@ -32,8 +73,8 @@ int unit_test_is_close(double actual, double expected, double tolerance) {
  *   1 when they do; otherwise 0.
  */
 static int is_closel(long double actual, long double expected, long double tolerance) {
-  if (isnan(expected) != 0) {
-    return isnan(actual) != 0;
+  if (isnan(expected)) {
+    return isnan(actual) ? 1 : 0;
   }
   if (actual == expected) {
     return 1;
@@ -42,92 +83,86 @@ static int is_closel(long double actual, long double expected, long double toler
   return difference <= tolerance;
 }
 
-/** {@inheritdoc} */
-int unit_test_refuse(const char *name, double tolerance) {
-  if (name == NULL) {
-    printf("[Failed] a check has no name.\n");
-    return 1;
-  }
-  if ((isfinite(tolerance) == 0) || (tolerance < 0)) {
-    printf("[Failed] %s: the tolerance has to be a finite number from 0 up, not %g.\n", name, tolerance);
+/**
+ * Print a failure when a tolerance can't decide anything, as unit_test_refuse_tolerance()
+ * does.
+ *
+ * @param const char *name
+ *   The name of the check.
+ * @param long double tolerance
+ *   Its tolerance.
+ *
+ * @return int
+ *   0 when it is a finite number from 0 up; otherwise 1.
+ */
+static int refuse_tolerancel(const char *name, long double tolerance) {
+  if (!isfinite(tolerance) || tolerance < 0) {
+    printf("[Failed] %s: the tolerance has to be a finite number from 0 up, not %Lg.\n", name, tolerance);
     return 1;
   }
   return 0;
 }
 
 /**
- * Print the result of comparing one double, or one float.
+ * Compare two numbers, and print the result.
  *
  * @param const char *name
  *   The name of the check.
- * @param int has_passed
- *   1 when it passed; otherwise 0.
- * @param double actual
- *   The number that was checked.
- * @param double expected
- *   What it had to be.
- * @param double tolerance
- *   The largest difference that passes.
- * @param int precision
- *   The digits that tell any two numbers of their type apart.
+ * @param const struct comparison *comparison
+ *   The two numbers, and the tolerance.
  *
  * @return int
- *   0 when it passed; otherwise 1.
+ *   0 when the check passed; otherwise 1.
  */
-static int report_value(const char *name, int has_passed, double actual, double expected, double tolerance, int precision) {
-  if (has_passed != 0) {
-    printf("[Passed] %s.\n", name);
-    return 0;
+static int check_comparison(const char *name, const struct comparison *comparison) {
+  if (unit_test_is_close(comparison->actual, comparison->expected, comparison->tolerance)) {
+    return unit_test_pass(name);
   }
-  printf("[Failed] %s: it is %.*g, and %.*g is expected, within %.*g.\n", name, precision, actual, precision, expected, precision, tolerance);
+  int precision = comparison->precision;
+  printf("[Failed] %s: it is %.*g, and %.*g is expected, within %.*g.\n", name, precision, comparison->actual, precision, comparison->expected, precision, comparison->tolerance);
   return 1;
 }
 
 /** {@inheritdoc} */
 int unit_test_value(const char *name, double actual, double expected, double tolerance) {
-  if (unit_test_refuse(name, tolerance) != 0) {
+  if (unit_test_refuse_name(name) != 0 || unit_test_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
-  int is_close = unit_test_is_close(actual, expected, tolerance);
-  return report_value(name, is_close, actual, expected, tolerance, DBL_DECIMAL_DIG);
+  const struct comparison comparison = {.actual = actual, .expected = expected, .tolerance = tolerance, .precision = DBL_DECIMAL_DIG};
+  return check_comparison(name, &comparison);
 }
 
 /** {@inheritdoc} */
 int unit_test_valuef(const char *name, float actual, float expected, float tolerance) {
-  if (unit_test_refuse(name, (double)tolerance) != 0) {
+  if (unit_test_refuse_name(name) != 0 || unit_test_refuse_tolerance(name, (double)tolerance) != 0) {
     return 1;
   }
   // A double holds every float, and rounds their difference less.
-  int is_close = unit_test_is_close((double)actual, (double)expected, (double)tolerance);
-  return report_value(name, is_close, (double)actual, (double)expected, (double)tolerance, FLT_DECIMAL_DIG);
+  const struct comparison comparison = {.actual = (double)actual, .expected = (double)expected, .tolerance = (double)tolerance, .precision = FLT_DECIMAL_DIG};
+  return check_comparison(name, &comparison);
 }
 
 /** {@inheritdoc} */
 int unit_test_valuel(const char *name, long double actual, long double expected, long double tolerance) {
-  if (unit_test_refuse(name, 0) != 0) {
+  if (unit_test_refuse_name(name) != 0 || refuse_tolerancel(name, tolerance) != 0) {
     return 1;
   }
-  if ((isfinite(tolerance) == 0) || (tolerance < 0)) {
-    printf("[Failed] %s: the tolerance has to be a finite number from 0 up, not %Lg.\n", name, tolerance);
-    return 1;
+  if (is_closel(actual, expected, tolerance)) {
+    return unit_test_pass(name);
   }
-  int is_close = is_closel(actual, expected, tolerance);
-  if (is_close == 0) {
-    printf("[Failed] %s: it is %.*Lg, and %.*Lg is expected, within %.*Lg.\n", name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, LDBL_DECIMAL_DIG, tolerance);
-    return 1;
-  }
-  printf("[Passed] %s.\n", name);
-  return 0;
+  printf("[Failed] %s: it is %.*Lg, and %.*Lg is expected, within %.*Lg.\n", name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, LDBL_DECIMAL_DIG, tolerance);
+  return 1;
 }
 
 /** {@inheritdoc} */
 int unit_test_is_same_number(double first, double second) {
-  if (isnan(first) != 0) {
-    return isnan(second) != 0;
+  if (isnan(first) || isnan(second)) {
+    return isnan(first) && isnan(second);
   }
-  int is_first_negative = (signbit(first) != 0);
-  int is_second_negative = (signbit(second) != 0);
-  return (first == second) && (is_first_negative == is_second_negative);
+  // signbit() gives any number but 0 for a minus.
+  int is_first_negative = signbit(first) ? 1 : 0;
+  int is_second_negative = signbit(second) ? 1 : 0;
+  return first == second && is_first_negative == is_second_negative;
 }
 
 /** {@inheritdoc} */
@@ -138,10 +173,10 @@ int unit_test_is_same_numberf(float first, float second) {
 
 /** {@inheritdoc} */
 int unit_test_is_same_numberl(long double first, long double second) {
-  if (isnan(first) != 0) {
-    return isnan(second) != 0;
+  if (isnan(first) || isnan(second)) {
+    return isnan(first) && isnan(second);
   }
-  int is_first_negative = (signbit(first) != 0);
-  int is_second_negative = (signbit(second) != 0);
-  return (first == second) && (is_first_negative == is_second_negative);
+  int is_first_negative = signbit(first) ? 1 : 0;
+  int is_second_negative = signbit(second) ? 1 : 0;
+  return first == second && is_first_negative == is_second_negative;
 }
