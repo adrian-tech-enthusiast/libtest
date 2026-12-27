@@ -8,17 +8,12 @@
  */
 
 #include <stddef.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../include/test.h"
 #include "check.h"
-
-/**
- * The most arrays of a call.
- */
-#define MOST_ARRAYS 16
+#include "shared_call.h"
 
 /**
  * The size of the room for two arrays, in arrays of the largest size: one in the middle, and
@@ -45,9 +40,9 @@ struct shared_run {
   /**
    * The call.
    *
-   * @var const struct unit_test_array_call *call.
+   * @var const struct unit_test_shared_call *call.
    */
-  const struct unit_test_array_call *call;
+  const struct unit_test_shared_call *call;
 
   /**
    * How many bytes a number has.
@@ -101,9 +96,9 @@ struct shared_run {
   /**
    * Where each array begins in the room.
    *
-   * @var size_t starts[MOST_ARRAYS].
+   * @var size_t starts[SHARED_MOST_ARRAYS].
    */
-  size_t starts[MOST_ARRAYS];
+  size_t starts[SHARED_MOST_ARRAYS];
 };
 
 /**
@@ -135,164 +130,17 @@ struct placement {
 };
 
 /**
- * Find how many bytes a number of a call has.
- *
- * @param enum unit_test_number_type type
- *   The type of the numbers.
- *
- * @return size_t
- *   The number of bytes; 0 for a type that isn't known.
- */
-static size_t find_number_size(enum unit_test_number_type type) {
-  switch (type) {
-    case UNIT_TEST_DOUBLE:
-      return sizeof(double);
-    case UNIT_TEST_FLOAT:
-      return sizeof(float);
-    case UNIT_TEST_LONG_DOUBLE:
-      return sizeof(long double);
-    default:
-      return 0;
-  }
-}
-
-/**
- * Find an array by its name.
- *
- * @param const struct unit_test_array_call *call
- *   The call.
- * @param const char *name
- *   The name, or NULL.
- *
- * @return size_t
- *   The index of the first array with this name; the number of arrays when there is none.
- */
-static size_t find_array(const struct unit_test_array_call *call, const char *name) {
-  size_t index = 0;
-  while (index < call->array_count) {
-    if (name != NULL && strcmp(call->arrays[index].name, name) == 0) {
-      return index;
-    }
-    index++;
-  }
-  return index;
-}
-
-/**
- * Find what is wrong in the description of an array. Every array has a name already.
- *
- * @param const struct unit_test_array_call *call
- *   The call.
- * @param size_t index
- *   The index of the array.
- *
- * @return const char*
- *   What is wrong; NULL when nothing is.
- */
-static const char *find_array_mistake(const struct unit_test_array_call *call, size_t index) {
-  const struct unit_test_call_array *array = &call->arrays[index];
-  // So many numbers that no size_t could count the bytes of the room and its copies.
-  size_t most_numbers = SIZE_MAX / sizeof(long double) / (size_t)(4 * (MOST_ARRAYS + PAIR_PARTS));
-  if (array->count == 0 || array->count > most_numbers) {
-    return "an array has no numbers, or too many";
-  }
-  size_t same_name = find_array(call, array->name);
-  if (same_name != index) {
-    return "two arrays have one name";
-  }
-  size_t owner = find_array(call, array->in_place_of);
-  if (array->in_place_of != NULL && (owner == call->array_count || owner == index)) {
-    return "an array stands in the place of one that isn't there";
-  }
-  return NULL;
-}
-
-/**
- * Tell whether every array has a name.
- *
- * @param const struct unit_test_array_call *call
- *   The call.
- *
- * @return int
- *   1 when it has; otherwise 0.
- */
-static int has_every_name(const struct unit_test_array_call *call) {
-  for (size_t i = 0; i < call->array_count; i++) {
-    if (call->arrays[i].name == NULL) {
-      return 0;
-    }
-  }
-  return 1;
-}
-
-/**
- * Find what is wrong in the description of a call.
- *
- * @param const struct unit_test_array_call *call
- *   The call, which has a name.
- *
- * @return const char*
- *   What is wrong; NULL when nothing is.
- */
-static const char *find_call_mistake(const struct unit_test_array_call *call) {
-  if (call->run == NULL || call->arrays == NULL) {
-    return "it has no function, or no arrays";
-  }
-  if (call->array_count < 2 || call->array_count > MOST_ARRAYS) {
-    return "it needs 2 to 16 arrays";
-  }
-  size_t number_size = find_number_size(call->number_type);
-  if (number_size == 0) {
-    return "the type of its numbers isn't known";
-  }
-  if (!has_every_name(call)) {
-    return "an array has no name";
-  }
-  int written_count = 0;
-  for (size_t i = 0; i < call->array_count; i++) {
-    const char *mistake = find_array_mistake(call, i);
-    if (mistake != NULL) {
-      return mistake;
-    }
-    written_count += (call->arrays[i].is_written != 0) ? 1 : 0;
-  }
-  return (written_count == 0) ? "it writes no array" : NULL;
-}
-
-/**
- * Print a failure when the description of a call is wrong.
- *
- * @param const struct unit_test_array_call *call
- *   The call, or NULL.
- *
- * @return int
- *   0 when it is right; otherwise 1.
- */
-static int refuse_call(const struct unit_test_array_call *call) {
-  if (call == NULL || call->name == NULL) {
-    printf("[Failed] unit_test_shared_memory(): the call is NULL, or has no name.\n");
-    return unit_test_fail();
-  }
-  const char *mistake = find_call_mistake(call);
-  if (mistake != NULL) {
-    printf("[Failed] %s: %s.\n", call->name, mistake);
-    return unit_test_fail();
-  }
-  return 0;
-}
-
-/**
  * Take the memory of a run: the room, its copy, and the results.
  *
- * @param const struct unit_test_array_call *call
+ * @param const struct unit_test_shared_call *call
  *   The call, whose description is right.
  *
  * @return struct shared_run
  *   The run. Its room is NULL when the memory is missing; otherwise the caller frees it.
  */
-static struct shared_run start_run(const struct unit_test_array_call *call) {
+static struct shared_run start_run(const struct unit_test_shared_call *call) {
   struct shared_run run = {.call = call};
-  run.number_size = find_number_size(call->number_type);
+  run.number_size = unit_test_find_number_size(call->number_type);
   for (size_t i = 0; i < call->array_count; i++) {
     size_t count = call->arrays[i].count;
     run.apart_count += count + GAP;
@@ -371,7 +219,7 @@ static int is_number_right(const struct shared_run *run, size_t place) {
  */
 static void fill_array(const struct shared_run *run, size_t index) {
   for (size_t i = 0; i < run->call->arrays[index].count; i++) {
-    double divisor = (double)((i * MOST_ARRAYS) + index + 2);
+    double divisor = (double)((i * SHARED_MOST_ARRAYS) + index + 2);
     write_number(run, run->starts[index] + i, 1.0 / divisor);
   }
 }
@@ -406,16 +254,16 @@ static void place_apart(struct shared_run *run) {
  *   the two don't stand in one place, or may not stand there.
  */
 static size_t find_owner(const struct shared_run *run, const struct placement *placement) {
-  const struct unit_test_call_array *arrays = run->call->arrays;
+  const struct unit_test_shared_array *arrays = run->call->arrays;
   size_t no_owner = run->call->array_count;
   if (placement->distance != 0) {
     return no_owner;
   }
-  size_t owner = find_array(run->call, arrays[placement->second].in_place_of);
+  size_t owner = unit_test_find_shared_array(run->call, arrays[placement->second].in_place_of);
   if (owner == placement->first) {
     return owner;
   }
-  owner = find_array(run->call, arrays[placement->first].in_place_of);
+  owner = unit_test_find_shared_array(run->call, arrays[placement->first].in_place_of);
   return (owner == placement->second) ? owner : no_owner;
 }
 
@@ -452,7 +300,7 @@ static void place_pair(struct shared_run *run, const struct placement *placement
  */
 static int run_call(const struct shared_run *run) {
   memcpy(run->wanted, run->room, run->room_count * run->number_size);
-  void *arrays[MOST_ARRAYS] = {NULL};
+  void *arrays[SHARED_MOST_ARRAYS] = {NULL};
   for (size_t i = 0; i < run->call->array_count; i++) {
     arrays[i] = &run->room[run->starts[i] * run->number_size];
   }
@@ -469,7 +317,7 @@ static int run_call(const struct shared_run *run) {
 static void want_same_results(const struct shared_run *run) {
   size_t start = 0;
   for (size_t i = 0; i < run->call->array_count; i++) {
-    const struct unit_test_call_array *array = &run->call->arrays[i];
+    const struct unit_test_shared_array *array = &run->call->arrays[i];
     if (array->is_written != 0) {
       memcpy(&run->wanted[run->starts[i] * run->number_size], &run->results[start * run->number_size], array->count * run->number_size);
     }
@@ -485,7 +333,7 @@ static void want_same_results(const struct shared_run *run) {
  */
 static void want_any_results(const struct shared_run *run) {
   for (size_t i = 0; i < run->call->array_count; i++) {
-    const struct unit_test_call_array *array = &run->call->arrays[i];
+    const struct unit_test_shared_array *array = &run->call->arrays[i];
     size_t start = run->starts[i] * run->number_size;
     if (array->is_written != 0) {
       memcpy(&run->wanted[start], &run->room[start], array->count * run->number_size);
@@ -526,7 +374,7 @@ static size_t find_array_at(const struct shared_run *run, size_t place) {
   for (size_t i = 0; i < run->call->array_count; i++) {
     int is_inside = place >= run->starts[i] && place - run->starts[i] < run->call->arrays[i].count;
     // Where two arrays share the number, the one that is written is to blame.
-    if (is_inside == 1 && (found == run->call->array_count || run->call->arrays[i].is_written != 0)) {
+    if (is_inside != 0 && (found == run->call->array_count || run->call->arrays[i].is_written != 0)) {
       found = i;
     }
   }
@@ -549,9 +397,9 @@ static void print_wrong_number(const struct shared_run *run, size_t place, int i
     printf("a number outside of its arrays has changed.\n");
     return;
   }
-  const struct unit_test_call_array *array = &run->call->arrays[index];
+  const struct unit_test_shared_array *array = &run->call->arrays[index];
   printf("index %zu of %s ", place - run->starts[index], array->name);
-  if (is_refused == 1 || array->is_written == 0) {
+  if (is_refused != 0 || array->is_written == 0) {
     printf("has changed.\n");
   } else {
     printf("isn't the same as with all arrays apart.\n");
@@ -619,7 +467,7 @@ static int is_mixed(const struct shared_run *run, const struct placement *placem
  *   1 when it has to; otherwise 0.
  */
 static int needs_refusal(const struct shared_run *run, const struct placement *placement) {
-  const struct unit_test_call_array *arrays = run->call->arrays;
+  const struct unit_test_shared_array *arrays = run->call->arrays;
   if (arrays[placement->first].is_written == 0 && arrays[placement->second].is_written == 0) {
     return 0;
   }
@@ -635,16 +483,16 @@ static int needs_refusal(const struct shared_run *run, const struct placement *p
  *   The two arrays, and their distance.
  */
 static void print_placement(const struct shared_run *run, const struct placement *placement) {
-  const struct unit_test_call_array *first = &run->call->arrays[placement->first];
-  const struct unit_test_call_array *second = &run->call->arrays[placement->second];
+  const struct unit_test_shared_array *first = &run->call->arrays[placement->first];
+  const struct unit_test_shared_array *second = &run->call->arrays[placement->second];
   printf("[Failed] %s: %s and %s: ", run->call->name, first->name, second->name);
   if (placement->distance == 0) {
     printf("with both in one place, ");
     return;
   }
   // The one that begins later stands in the other one, or right behind it.
-  const struct unit_test_call_array *later = (placement->distance > 0) ? second : first;
-  const struct unit_test_call_array *earlier = (placement->distance > 0) ? first : second;
+  const struct unit_test_shared_array *later = (placement->distance > 0) ? second : first;
+  const struct unit_test_shared_array *earlier = (placement->distance > 0) ? first : second;
   size_t index = (size_t)((placement->distance > 0) ? placement->distance : -placement->distance);
   if (index == earlier->count) {
     printf("with %s right behind %s, ", later->name, earlier->name);
@@ -680,7 +528,7 @@ static int check_numbers(const struct shared_run *run, const struct placement *p
     return 0;
   }
   print_placement(run, placement);
-  printf("it is %s, and ", (is_refused == 1) ? "refused" : "taken");
+  printf("it is %s, and ", (is_refused != 0) ? "refused" : "taken");
   print_wrong_number(run, wrong_place, is_refused);
   return unit_test_fail();
 }
@@ -704,7 +552,7 @@ static int check_placement(struct shared_run *run, const struct placement *place
     return check_numbers(run, placement, is_refused);
   }
   print_placement(run, placement);
-  printf("%s.\n", (is_refused == 1) ? "it is refused, and has to be taken" : "it is taken, and has to be refused");
+  printf("%s.\n", (is_refused != 0) ? "it is refused, and has to be taken" : "it is taken, and has to be refused");
   return unit_test_fail();
 }
 
@@ -722,7 +570,7 @@ static int check_placement(struct shared_run *run, const struct placement *place
  *   0 when the call did right with each distance; otherwise 1.
  */
 static int check_pair(struct shared_run *run, size_t first, size_t second) {
-  const struct unit_test_call_array *arrays = run->call->arrays;
+  const struct unit_test_shared_array *arrays = run->call->arrays;
   ptrdiff_t first_count = (ptrdiff_t)arrays[first].count;
   ptrdiff_t second_count = (ptrdiff_t)arrays[second].count;
   // One place, one number behind the other start, one number in common, and side by side.
@@ -739,8 +587,8 @@ static int check_pair(struct shared_run *run, size_t first, size_t second) {
 }
 
 /** {@inheritdoc} */
-int unit_test_shared_memory(const struct unit_test_array_call *call) {
-  if (refuse_call(call) != 0) {
+int unit_test_shared_memory(const struct unit_test_shared_call *call) {
+  if (unit_test_refuse_shared_call(call) != 0) {
     return 1;
   }
   struct shared_run run = start_run(call);

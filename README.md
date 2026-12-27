@@ -530,12 +530,12 @@ static int run_scale(void *const *arrays, void *context) {
 }
 
 int main(void) {
-  const struct unit_test_call_array arrays[] = {
+  const struct unit_test_shared_array arrays[] = {
     {.name = "the input", .count = COUNT},
     {.name = "the gains", .count = COUNT},
     {.name = "the output", .count = COUNT, .is_written = 1, .in_place_of = "the input"},
   };
-  const struct unit_test_array_call call = {
+  const struct unit_test_shared_call call = {
     .name = "scale()",
     .run = run_scale,
     .arrays = arrays,
@@ -563,7 +563,8 @@ It prints a line for each two arrays:
 - **Name every array that the call uses,** also those that stand in an object, such as the weights
   of a layer. `run_scale()` is the place to put them there.
 - **`float` and `long double`:** say it with `.number_type = UNIT_TEST_FLOAT` or
-  `UNIT_TEST_LONG_DOUBLE`. All arrays of a call have one type.
+  `UNIT_TEST_LONG_DOUBLE`. All arrays of a call have one type. An array of another type, such as
+  whole numbers for the labels, goes into the context, and this check doesn't try it.
 
 ### Which comparison to use
 

@@ -1110,7 +1110,7 @@ static const char *const array_mistake_names[ARRAY_MISTAKE_COUNT] = {"scale() wi
  * The arrays of the function. The numbers of all of them are different, or there is one more
  * array between two with the same number.
  */
-static const struct unit_test_call_array scale_arrays[] = {
+static const struct unit_test_shared_array scale_arrays[] = {
   {.name = "the input", .count = 3},
   {.name = "the gain", .count = 2},
   {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the input"},
@@ -1263,11 +1263,62 @@ static int repeat_first(void *const *arrays, void *context) {
 }
 
 /**
- * The arrays of repeat_first(): the one that is written stands first.
+ * Do the same as repeat_first() with floats.
+ *
+ * @param void *const *arrays
+ *   The places of the output and the input, 3 numbers each.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   Always 0.
  */
-static const struct unit_test_call_array repeat_arrays[] = {
+static int repeat_first_float(void *const *arrays, void *context) {
+  (void)context;
+  float *output = arrays[0];
+  const float *input = arrays[1];
+  for (size_t i = 0; i < 3; i++) {
+    output[i] = 2.0F * input[0];
+  }
+  return 0;
+}
+
+/**
+ * Do the same as repeat_first() with long doubles.
+ *
+ * @param void *const *arrays
+ *   The places of the output and the input, 3 numbers each.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   Always 0.
+ */
+static int repeat_first_long(void *const *arrays, void *context) {
+  (void)context;
+  long double *output = arrays[0];
+  const long double *input = arrays[1];
+  for (size_t i = 0; i < 3; i++) {
+    output[i] = 2.0L * input[0];
+  }
+  return 0;
+}
+
+/**
+ * The arrays of these functions: the one that is written stands first.
+ */
+static const struct unit_test_shared_array repeat_arrays[] = {
   {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the input"},
   {.name = "the input", .count = 3},
+};
+
+/**
+ * One of them for each type of numbers.
+ */
+static const struct unit_test_shared_call repeat_calls[] = {
+  {.name = "repeat_first()", .run = repeat_first, .arrays = repeat_arrays, .array_count = 2, .number_type = UNIT_TEST_DOUBLE},
+  {.name = "repeat_first_float()", .run = repeat_first_float, .arrays = repeat_arrays, .array_count = 2, .number_type = UNIT_TEST_FLOAT},
+  {.name = "repeat_first_long()", .run = repeat_first_long, .arrays = repeat_arrays, .array_count = 2, .number_type = UNIT_TEST_LONG_DOUBLE},
 };
 
 /**
@@ -1277,19 +1328,20 @@ static void show_shared_memory(void) {
   printf("\nunit_test_shared_memory()\n");
   for (int i = 0; i < ARRAY_MISTAKE_COUNT; i++) {
     enum array_mistake mistake = (enum array_mistake)i;
-    const struct unit_test_array_call call = {.name = array_mistake_names[i], .run = scale, .context = &mistake, .arrays = scale_arrays, .array_count = 4};
+    const struct unit_test_shared_call call = {.name = array_mistake_names[i], .run = scale, .context = &mistake, .arrays = scale_arrays, .array_count = 4};
     int result = unit_test_shared_memory(&call);
     show(result);
   }
-  const struct unit_test_array_call call = {.name = "repeat_first()", .run = repeat_first, .arrays = repeat_arrays, .array_count = 2};
-  int result = unit_test_shared_memory(&call);
-  show(result);
+  for (size_t i = 0; i < sizeof(repeat_calls) / sizeof(repeat_calls[0]); i++) {
+    int result = unit_test_shared_memory(&repeat_calls[i]);
+    show(result);
+  }
 }
 
 /**
  * Lists of arrays in which something is wrong.
  */
-static const struct unit_test_call_array wrong_arrays[][3] = {
+static const struct unit_test_shared_array wrong_arrays[][3] = {
   {{.count = 3}, {.name = "the output", .count = 3, .is_written = 1}, {.name = "the sum", .count = 1}},
   {{.name = "the input", .count = 3}, {.count = 3, .is_written = 1}, {.name = "the sum", .count = 1}},
   {{.name = "the input", .count = 3}, {.name = "the output", .count = 0, .is_written = 1}, {.name = "the sum", .count = 1}},
@@ -1307,8 +1359,8 @@ static void show_wrong_descriptions(void) {
   printf("\nunit_test_shared_memory(), with a wrong description\n");
   int result = unit_test_shared_memory(NULL);
   show(result);
-  const struct unit_test_array_call right_call = {.name = "scale()", .run = scale, .arrays = scale_arrays, .array_count = 4};
-  struct unit_test_array_call calls[] = {right_call, right_call, right_call, right_call, right_call, right_call};
+  const struct unit_test_shared_call right_call = {.name = "scale()", .run = scale, .arrays = scale_arrays, .array_count = 4};
+  struct unit_test_shared_call calls[] = {right_call, right_call, right_call, right_call, right_call, right_call};
   calls[0].name = NULL;
   calls[1].run = NULL;
   calls[2].arrays = NULL;
@@ -1320,7 +1372,7 @@ static void show_wrong_descriptions(void) {
     show(result);
   }
   for (size_t i = 0; i < sizeof(wrong_arrays) / sizeof(wrong_arrays[0]); i++) {
-    struct unit_test_array_call call = right_call;
+    struct unit_test_shared_call call = right_call;
     call.arrays = wrong_arrays[i];
     call.array_count = 3;
     result = unit_test_shared_memory(&call);

@@ -244,13 +244,13 @@ static int crash_at_second_pair(void *const *arrays, void *context) {
  *   What the call gave.
  */
 static int share_memory(void) {
-  static const struct unit_test_call_array arrays[] = {
+  static const struct unit_test_shared_array arrays[] = {
     {.name = "the input", .count = 2},
     {.name = "the gain", .count = 2},
     {.name = "the output", .count = 2, .is_written = 1},
   };
   size_t call_count = 0;
-  const struct unit_test_array_call call = {.name = "scale()", .run = crash_at_second_pair, .context = &call_count, .arrays = arrays, .array_count = 3};
+  const struct unit_test_shared_call call = {.name = "scale()", .run = crash_at_second_pair, .context = &call_count, .arrays = arrays, .array_count = 3};
   return unit_test_shared_memory(&call);
 }
 

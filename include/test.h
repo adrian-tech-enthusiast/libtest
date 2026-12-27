@@ -303,17 +303,17 @@ enum unit_test_number_type {
  * @param void *const *arrays
  *   Where the arrays begin, in the order of their list. They hold numbers between 0 and 1.
  * @param void *context
- *   The context of the struct unit_test_array_call.
+ *   The context of the struct unit_test_shared_call.
  *
  * @return int
  *   0 when the tested function took the call; any other number when it refused it.
  */
-typedef int (*unit_test_array_runner)(void *const *arrays, void *context);
+typedef int (*unit_test_shared_runner)(void *const *arrays, void *context);
 
 /**
  * An array of a call, for unit_test_shared_memory(). A field that is left out is 0 or NULL.
  */
-struct unit_test_call_array {
+struct unit_test_shared_array {
 
   /**
    * What it is, such as "the output". Each array of a call has a name of its own.
@@ -349,7 +349,7 @@ struct unit_test_call_array {
 /**
  * A call of a function that takes arrays, for unit_test_shared_memory().
  */
-struct unit_test_array_call {
+struct unit_test_shared_call {
 
   /**
    * The name of the function, such as "dense_layer_forward()".
@@ -361,9 +361,9 @@ struct unit_test_array_call {
   /**
    * The function that makes the call.
    *
-   * @var unit_test_array_runner run.
+   * @var unit_test_shared_runner run.
    */
-  unit_test_array_runner run;
+  unit_test_shared_runner run;
 
   /**
    * What it gets with each call; may be NULL.
@@ -376,9 +376,9 @@ struct unit_test_array_call {
    * The list of all arrays that the call reads or writes, also those that stand in an object
    * of the caller.
    *
-   * @var const struct unit_test_call_array *arrays.
+   * @var const struct unit_test_shared_array *arrays.
    */
-  const struct unit_test_call_array *arrays;
+  const struct unit_test_shared_array *arrays;
 
   /**
    * How many arrays there are, from 2 to 16.
@@ -419,14 +419,14 @@ struct unit_test_array_call {
  *   [Failed] dense_layer_forward(): the bias and the output: with the output at index 1 of
  *   the bias, it is taken, and has to be refused.
  *
- * @param const struct unit_test_array_call *call
+ * @param const struct unit_test_shared_call *call
  *   The call.
  *
  * @return int
  *   How many of the lines are failures. 1 when the call isn't right with all arrays apart, its
  *   description is wrong, the memory is missing, or a pointer is NULL.
  */
-int unit_test_shared_memory(const struct unit_test_array_call *call);
+int unit_test_shared_memory(const struct unit_test_shared_call *call);
 
 /**
  * Open a temporary file that holds a text, to test a function that reads.

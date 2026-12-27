@@ -555,6 +555,10 @@ unit_test_shared_memory()
   1
 [Failed] repeat_first(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
   1
+[Failed] repeat_first_float(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
+  1
+[Failed] repeat_first_long(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
+  1
 
 unit_test_shared_memory(), with a wrong description
 [Failed] unit_test_shared_memory(): the call is NULL, or has no name.

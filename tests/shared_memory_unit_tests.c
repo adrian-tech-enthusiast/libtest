@@ -4,12 +4,14 @@
  * mistake are in failures_main.c.
  */
 
+#include <float.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
 #include "kept_output.h"
+#include "long_digits.h"
 #include "shared_memory_unit_tests.h"
 #include "system_wrapper.h"
 
@@ -186,9 +188,9 @@ struct copy_function {
   /**
    * The function.
    *
-   * @var unit_test_array_runner run.
+   * @var unit_test_shared_runner run.
    */
-  unit_test_array_runner run;
+  unit_test_shared_runner run;
 
   /**
    * The type.
@@ -219,12 +221,12 @@ static const struct copy_function copy_functions[] = {
  *   How many checks failed.
  */
 static int check_right_function(const struct copy_function *function, size_t count) {
-  const struct unit_test_call_array arrays[] = {
+  const struct unit_test_shared_array arrays[] = {
     {.name = "the source", .count = count},
     {.name = "the target", .count = count, .is_written = 1, .in_place_of = "the source"},
   };
   struct copy_job job = {.count = count};
-  const struct unit_test_array_call call = {.name = function->name, .run = function->run, .context = &job, .arrays = arrays, .array_count = 2, .number_type = function->type};
+  const struct unit_test_shared_call call = {.name = function->name, .run = function->run, .context = &job, .arrays = arrays, .array_count = 2, .number_type = function->type};
   int failure_count = unit_test_shared_memory(&call);
   failure_count += unit_test_report(function->name, job.wrong_count == 0, "it gets numbers between 0 and 1");
   // With one number, three of the distances are 0.
@@ -256,13 +258,61 @@ static int copy_backwards(void *const *arrays, void *context) {
  *   How many checks failed.
  */
 static int check_target_first(void) {
-  static const struct unit_test_call_array arrays[] = {
+  static const struct unit_test_shared_array arrays[] = {
     {.name = "the target", .count = 3, .is_written = 1, .in_place_of = "the source"},
     {.name = "the source", .count = 3},
   };
   struct copy_job job = {.count = 3};
-  const struct unit_test_array_call call = {.name = "copy_backwards()", .run = copy_backwards, .context = &job, .arrays = arrays, .array_count = 2};
+  const struct unit_test_shared_call call = {.name = "copy_backwards()", .run = copy_backwards, .context = &job, .arrays = arrays, .array_count = 2};
   return unit_test_shared_memory(&call);
+}
+
+/**
+ * Fill an array with the first number of another one, a little enlarged. The first number is
+ * read again for each result, so in one place, the results are wrong, by less than a double
+ * can tell.
+ *
+ * @param void *const *arrays
+ *   The places of the source and the target, 3 numbers each.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   Always 0.
+ */
+static int enlarge_first(void *const *arrays, void *context) {
+  (void)context;
+  const long double *source = arrays[0];
+  long double *target = arrays[1];
+  for (size_t i = 0; i < 3; i++) {
+    target[i] = source[0] * (1.0L + (4.0L * LDBL_EPSILON));
+  }
+  return 0;
+}
+
+/**
+ * Check that a wrong long double is found when a double would be the same. Where a long double
+ * has no digits of its own, there is nothing to check.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_last_digits(void) {
+  if (!has_long_digits()) {
+    return 0;
+  }
+  static const struct unit_test_shared_array arrays[] = {
+    {.name = "the source", .count = 3},
+    {.name = "the target", .count = 3, .is_written = 1, .in_place_of = "the source"},
+  };
+  const struct unit_test_shared_call call = {.name = "enlarge_first()", .run = enlarge_first, .arrays = arrays, .array_count = 2, .number_type = UNIT_TEST_LONG_DOUBLE};
+  struct kept_output output;
+  char text[TEXT_SIZE];
+  kept_output_start(&output);
+  int result = unit_test_shared_memory(&call);
+  kept_output_end(&output, text, sizeof(text));
+  int failure_count = unit_test_report("unit_test_shared_memory()", result == 1, "the last digits of a long double count");
+  return failure_count + unit_test_text("the line of a wrong long double", text, "[Failed] enlarge_first(): the source and the target: with both in one place, it is taken, and index 1 of the target isn't the same as with all arrays apart.\n");
 }
 
 /**
@@ -327,14 +377,14 @@ static int add_arrays(void *const *arrays, void *context) {
  */
 static int check_most_arrays(void) {
   char names[MOST_ARRAYS][SMALL_COUNT] = {{'\0'}};
-  struct unit_test_call_array arrays[MOST_ARRAYS];
+  struct unit_test_shared_array arrays[MOST_ARRAYS];
   for (size_t i = 0; i < MOST_ARRAYS; i++) {
     names[i][0] = (char)('a' + (char)i);
-    arrays[i] = (struct unit_test_call_array){.name = names[i], .count = SMALL_COUNT};
+    arrays[i] = (struct unit_test_shared_array){.name = names[i], .count = SMALL_COUNT};
   }
   arrays[MOST_ARRAYS - 1].is_written = 1;
   size_t bad_count = SIZE_MAX;
-  const struct unit_test_array_call call = {.name = "add_arrays()", .run = add_arrays, .context = &bad_count, .arrays = arrays, .array_count = MOST_ARRAYS};
+  const struct unit_test_shared_call call = {.name = "add_arrays()", .run = add_arrays, .context = &bad_count, .arrays = arrays, .array_count = MOST_ARRAYS};
   int failure_count = unit_test_shared_memory(&call);
   return failure_count + unit_test_report("add_arrays()", bad_count == 0, "it gets another number between 0 and 1 at each place");
 }
@@ -346,12 +396,12 @@ static int check_most_arrays(void) {
  *   How many checks failed.
  */
 static int check_missing_memory(void) {
-  static const struct unit_test_call_array arrays[] = {
+  static const struct unit_test_shared_array arrays[] = {
     {.name = "the source", .count = 3},
     {.name = "the target", .count = 3, .is_written = 1, .in_place_of = "the source"},
   };
   struct copy_job job = {.count = 3};
-  const struct unit_test_array_call call = {.name = "copy_doubles()", .run = copy_doubles, .context = &job, .arrays = arrays, .array_count = 2};
+  const struct unit_test_shared_call call = {.name = "copy_doubles()", .run = copy_doubles, .context = &job, .arrays = arrays, .array_count = 2};
   struct kept_output output;
   char text[TEXT_SIZE];
   kept_output_start(&output);
@@ -424,6 +474,7 @@ int run_shared_memory_unit_tests(void) {
     }
   }
   failure_count += check_target_first();
+  failure_count += check_last_digits();
   failure_count += check_most_arrays();
   failure_count += check_missing_memory();
   failure_count += check_marks();
