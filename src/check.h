@@ -43,6 +43,17 @@ int unit_test_internal_fail(void);
 int unit_test_internal_refuse_name(const char *name);
 
 /**
+ * Tell whether a tolerance can decide anything. With an infinite one, every number would be close.
+ *
+ * @param long double tolerance
+ *   The tolerance.
+ *
+ * @return int
+ *   1 when it is a finite number from 0 up; otherwise 0.
+ */
+int unit_test_internal_is_tolerance(long double tolerance);
+
+/**
  * Print a failure when a tolerance can't decide anything.
  *
  * @param const char *name

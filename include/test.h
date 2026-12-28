@@ -253,7 +253,8 @@ int unit_test_are_same_numbers(const double *first, const double *second, size_t
  *   The largest difference that is close: 0 or more, and finite.
  *
  * @return int
- *   1 when it is; otherwise 0, also for "not a number" where another one is expected.
+ *   1 when it is; otherwise 0, also for "not a number" where another one is expected, and for a
+ *   tolerance that unit_test_value() refuses.
  */
 int unit_test_is_close(double actual, double expected, double tolerance);
 

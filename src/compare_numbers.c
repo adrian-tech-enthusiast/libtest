@@ -127,6 +127,10 @@ int unit_test_is_same_numberl(long double first, long double second) {
 
 /** {@inheritdoc} */
 int unit_test_is_close(double actual, double expected, double tolerance) {
+  if (!unit_test_internal_is_tolerance(tolerance)) {
+    return 0;
+  }
+
   // When only the first one is not a number, each comparison below says no.
   if (isnan(expected)) {
     return isnan(actual) ? 1 : 0;
@@ -142,6 +146,9 @@ int unit_test_is_close(double actual, double expected, double tolerance) {
 
 /** {@inheritdoc} */
 int unit_test_is_closel(long double actual, long double expected, long double tolerance) {
+  if (!unit_test_internal_is_tolerance(tolerance)) {
+    return 0;
+  }
   if (isnan(expected)) {
     return isnan(actual) ? 1 : 0;
   }
