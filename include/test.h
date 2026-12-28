@@ -728,9 +728,10 @@ int unit_test_file_holds(const char *path, const char *bytes, size_t length);
  *   The path.
  *
  * @return int
- *   1 when something has it, and 0 when nothing does. -1 when the system can't look, as in a
- *   folder that the program may not enter, or the path is NULL. So a test compares the result
- *   with 1 or with 0: a file that has to be gone isn't gone because nobody could look.
+ *   1 when something has it, and 0 when nothing does. A path below a file is 0 too. -1 when
+ *   the system can't look, as in a folder that the program may not enter, or the path is NULL.
+ *   So a test compares the result with 1 or with 0: a file that has to be gone isn't gone
+ *   because nobody could look.
  */
 int unit_test_file_exists(const char *path);
 
