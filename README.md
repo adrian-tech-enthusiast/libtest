@@ -66,12 +66,12 @@ it that a compiler may leave out:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libtest/releases). These commands install
-version 3.2.0:
+version 3.3.0:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v3.2.0
+   VERSION=v3.3.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libtest/releases/download/$VERSION/libtest.so -o /usr/local/lib/libtest.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libtest/$VERSION/include/test.h -o /usr/local/include/test.h
    ```
