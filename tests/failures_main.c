@@ -1051,7 +1051,7 @@ enum array_mistake {
   /**
    * It refuses arrays that stand side by side.
    */
-  ARRAY_MISTAKE_REFUSES_NEIGHBOURS,
+  ARRAY_MISTAKE_REFUSES_NEIGHBORS,
 
   /**
    * It refuses the output in the place of the input.
@@ -1092,7 +1092,7 @@ enum array_mistake {
 /**
  * The names of the mistakes.
  */
-static const char *const array_mistake_names[ARRAY_MISTAKE_COUNT] = {"scale() without a mistake", "scale() that refuses all", "scale() that looks at the starts", "scale() that forgets a pair", "scale() that writes first", "scale() that refuses neighbours", "scale() that refuses one place", "scale() that reads twice", "scale() that refuses shared reading", "scale() that writes behind", "scale() that writes the gain", "scale() that writes the input"};
+static const char *const array_mistake_names[ARRAY_MISTAKE_COUNT] = {"scale() without a mistake", "scale() that refuses all", "scale() that looks at the starts", "scale() that forgets a pair", "scale() that writes first", "scale() that refuses neighbors", "scale() that refuses one place", "scale() that reads twice", "scale() that refuses shared reading", "scale() that writes behind", "scale() that writes the gain", "scale() that writes the input"};
 
 /**
  * The arrays of the function. The numbers of all of them are different, or there is one more
@@ -1129,7 +1129,7 @@ static int are_seen_as_shared(enum array_mistake mistake, void *const *arrays, s
   // All arrays stand in one block, so C lets a program compare their places.
   const double *first_end = &first_start[scale_arrays[first].count];
   const double *second_end = &second_start[scale_arrays[second].count];
-  if (mistake == ARRAY_MISTAKE_REFUSES_NEIGHBOURS) {
+  if (mistake == ARRAY_MISTAKE_REFUSES_NEIGHBORS) {
     return first_start <= second_end && second_start <= first_end;
   }
   return first_start < second_end && second_start < first_end;
