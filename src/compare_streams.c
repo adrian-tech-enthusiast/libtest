@@ -21,33 +21,6 @@
 #define NEXT_BYTE_SIZE (UNIT_TEST_SHOWN_BYTE_SIZE + 6)
 
 /**
- * What a stream has from the place on where it stops being the same as a text.
- */
-struct stream_end {
-
-  /**
-   * How many bytes both have before it.
-   *
-   * @var size_t index.
-   */
-  size_t index;
-
-  /**
-   * The bytes that the stream has from there on.
-   *
-   * @var char rest[REST_SIZE].
-   */
-  char rest[REST_SIZE];
-
-  /**
-   * How many of them there are, REST_SIZE at most.
-   *
-   * @var size_t rest_length.
-   */
-  size_t rest_length;
-};
-
-/**
  * Where two streams stop being the same.
  */
 struct stream_difference {
@@ -177,32 +150,32 @@ static int refuse_stream_text(const char *name, const FILE *stream, const char *
  *
  * @param const char *name
  *   The name of the check.
- * @param const struct stream_end *end
- *   What the stream has from the difference on.
- * @param const char *expected
- *   The text.
- * @param size_t length
- *   Its length.
+ * @param size_t index
+ *   How many bytes both have before they differ.
+ * @param const struct shown_text *rest
+ *   What the stream has from there on, REST_SIZE bytes at most.
+ * @param const struct shown_text *expected
+ *   The whole text.
  *
  * @return int
  *   Always 1, the result of such a check.
  */
-static int fail_stream_text(const char *name, const struct stream_end *end, const char *expected, size_t length) {
-  size_t stream_length = end->index + end->rest_length;
-  size_t longest_length = (stream_length > length) ? stream_length : length;
-  size_t start = unit_test_internal_find_shown_start(longest_length, end->index);
+static int fail_stream_text(const char *name, size_t index, const struct shown_text *rest, const struct shown_text *expected) {
+  size_t stream_length = index + rest->length;
+  size_t longest_length = (stream_length > expected->length) ? stream_length : expected->length;
+  size_t start = unit_test_internal_find_shown_start(longest_length, index);
 
   // The line shows the equal bytes and the rest as one text. There are UNIT_TEST_SHOWN_LENGTH equal
   // bytes at most: in a longer text, the line starts later.
   char shown[UNIT_TEST_SHOWN_LENGTH + REST_SIZE];
-  size_t equal_length = end->index - start;
-  memcpy(shown, &expected[start], equal_length);
-  memcpy(&shown[equal_length], end->rest, end->rest_length);
+  size_t equal_length = index - start;
+  memcpy(shown, &expected->bytes[start], equal_length);
+  memcpy(&shown[equal_length], rest->bytes, rest->length);
   const struct text_difference difference = {
-    .index = end->index,
+    .index = index,
     .start = start,
-    .actual = {.bytes = shown, .length = equal_length + end->rest_length},
-    .expected = {.bytes = &expected[start], .length = length - start},
+    .actual = {.bytes = shown, .length = equal_length + rest->length},
+    .expected = {.bytes = &expected->bytes[start], .length = expected->length - start},
   };
   return unit_test_internal_fail_texts(name, &difference);
 }
@@ -215,17 +188,19 @@ int unit_test_stream_text(const char *name, FILE *stream, const char *expected, 
   if (restart_stream(name, stream, "the stream") != 0) {
     return 1;
   }
-  struct stream_end end = {.index = 0};
-  end.index = skip_equal_bytes(stream, expected, length);
-  end.rest_length = fread(end.rest, 1, REST_SIZE, stream);
+  size_t index = skip_equal_bytes(stream, expected, length);
+  char rest[REST_SIZE] = "";
+  size_t rest_length = fread(rest, 1, REST_SIZE, stream);
   if (ferror(stream) != 0) {
-    printf("[Failed] %s: at index %zu, the stream can't be read.\n", name, end.index + end.rest_length);
+    printf("[Failed] %s: at index %zu, the stream can't be read.\n", name, index + rest_length);
     return unit_test_internal_fail();
   }
-  if (end.index == length && end.rest_length == 0) {
+  if (index == length && rest_length == 0) {
     return unit_test_internal_pass(name);
   }
-  return fail_stream_text(name, &end, expected, length);
+  const struct shown_text shown_rest = {.bytes = rest, .length = rest_length};
+  const struct shown_text whole_text = {.bytes = expected, .length = length};
+  return fail_stream_text(name, index, &shown_rest, &whole_text);
 }
 
 /**
@@ -293,7 +268,7 @@ static void describe_next_byte(char next[NEXT_BYTE_SIZE], int byte) {
     return;
   }
   char shown[UNIT_TEST_SHOWN_BYTE_SIZE];
-  unit_test_internal_show_byte(shown, (unsigned char)byte);
+  (void)unit_test_internal_show_byte(shown, (unsigned char)byte); // Its zero byte says how long it is.
 
   // NEXT_BYTE_SIZE has room for all of it.
   (void)snprintf(next, NEXT_BYTE_SIZE, "has \"%s\"", shown);

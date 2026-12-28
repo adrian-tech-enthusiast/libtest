@@ -213,14 +213,14 @@ static int fail_stream_text(void) {
 }
 
 /**
- * Open a file, and leave it open. The process ends soon after that.
+ * Close the standard input, which the group didn't open. The process has no use for it.
  *
  * @return int
- *   EXIT_SUCCESS; EXIT_FAILURE when there is no second number for the standard error.
+ *   EXIT_SUCCESS; EXIT_FAILURE when it was closed already.
  */
-static int leave_file(void) {
-  int descriptor = dup(STDERR_FILENO);
-  return (descriptor != -1) ? EXIT_SUCCESS : EXIT_FAILURE;
+static int close_input(void) {
+  int status = close(STDIN_FILENO);
+  return (status == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 /**
@@ -244,7 +244,7 @@ static size_t count_nothing(const void *context) {
  *   The result of the group.
  */
 static int fail_group(void) {
-  const struct unit_test_group group = {"a group", leave_file};
+  const struct unit_test_group group = {"a group", close_input};
   return unit_test_run_groups(&group, 1, count_nothing, NULL);
 }
 
