@@ -1175,8 +1175,8 @@ size_t unit_test_run_threads(unit_test_thread_function function, void *const *ar
  *
  * With a mistake in the tested code, the other threads may never come. A loop of the test's own
  * would hang then, and nobody would see which check it was. This wait ends, and the test reports
- * the 0 as a failed check. No later wait in the program lasts after that, so such a mistake costs
- * one minute in all.
+ * the 0 as a failed check. After that every other wait in the program lasts a second at most, so
+ * such a mistake costs little more than a minute in all.
  *
  * It needs the threads and the atomics of C11, and a clock of POSIX.
  *
@@ -1186,7 +1186,8 @@ size_t unit_test_run_threads(unit_test_thread_function function, void *const *ar
  *   What it has to reach.
  *
  * @return int
- *   1 when the number is that large or larger. 0 when it wasn't in time, or is NULL.
+ *   1 when the number is that large or larger. 0 when it wasn't in time, the clock can't be read,
+ *   or the number is NULL.
  */
 int unit_test_wait_for(const atomic_int *number, int expected);
 

@@ -354,19 +354,29 @@ static int is_thread_slow = 0;
 static atomic_size_t thread_count = 0;
 
 /**
- * The number that grows at a second of the planned clock; NULL while the clock is the real one.
+ * How many milliseconds later the planned clock is each time that somebody asks for it.
+ */
+#define CLOCK_STEP 250
+
+/**
+ * The milliseconds at which the planned clock starts: no whole second.
+ */
+#define CLOCK_START 750
+
+/**
+ * The number that grows at a time of the planned clock; NULL while the clock is the real one.
  */
 static atomic_int *planned_number = NULL;
 
 /**
- * The second at which it grows.
+ * When it grows, in milliseconds from the start.
  */
 static int planned_arrival = 0;
 
 /**
- * What the planned clock says next.
+ * What the planned clock says next, in milliseconds from the start.
  */
-static int next_second = 0;
+static int next_time = 0;
 
 /**
  * How many bytes the last malloc() asked for.
@@ -445,12 +455,12 @@ size_t system_wrapper_thread_count(void) {
 void system_wrapper_plan_clock(atomic_int *number, int arrival) {
   planned_number = number;
   planned_arrival = arrival;
-  next_second = 0;
+  next_time = 0;
 }
 
 /** {@inheritdoc} */
-int system_wrapper_clock_seconds(void) {
-  return next_second - 1;
+int system_wrapper_clock_time(void) {
+  return next_time - CLOCK_STEP;
 }
 
 /** {@inheritdoc} */
@@ -720,10 +730,15 @@ int __wrap_clock_gettime(clockid_t clock, struct timespec *now) {
   if (planned_number == NULL || clock != CLOCK_MONOTONIC) {
     return __real_clock_gettime(clock, now);
   }
-  *now = (struct timespec){.tv_sec = next_second};
-  if (next_second == planned_arrival) {
+  int time = next_time;
+  next_time += CLOCK_STEP;
+  if (time == planned_arrival) {
     atomic_fetch_add(planned_number, 1);
   }
-  next_second++;
+  if (failing_call == SYSTEM_CALL_CLOCK_GETTIME) {
+    return -1;
+  }
+  int milliseconds = CLOCK_START + time;
+  *now = (struct timespec){.tv_sec = milliseconds / 1000, .tv_nsec = (milliseconds % 1000) * 1000000L};
   return 0;
 }

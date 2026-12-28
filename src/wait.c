@@ -15,9 +15,14 @@
 #include "../include/test.h"
 
 /**
- * How many seconds a wait lasts at most.
+ * How many milliseconds a wait lasts at most.
  */
-#define LONGEST_WAIT 60
+#define LONGEST_WAIT 60000
+
+/**
+ * How many milliseconds it lasts at most when another one has ended without its number.
+ */
+#define LONGEST_LATER_WAIT 1000
 
 /**
  * 1 as soon as a wait has ended without its number.
@@ -25,15 +30,17 @@
 static atomic_int has_given_up = 0;
 
 /**
- * Give the seconds of a clock that nobody can set.
+ * Read a clock that nobody can set.
  *
- * @return time_t
- *   The seconds since some moment in the past.
+ * @return long long
+ *   The milliseconds since some moment in the past; -1 when it can't be read.
  */
-static time_t read_seconds(void) {
+static long long read_clock(void) {
   struct timespec now = {.tv_sec = 0};
-  (void)clock_gettime(CLOCK_MONOTONIC, &now); // Each Linux has this clock.
-  return now.tv_sec;
+  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+    return -1;
+  }
+  return ((long long)now.tv_sec * 1000) + (now.tv_nsec / 1000000);
 }
 
 /** {@inheritdoc} */
@@ -41,13 +48,17 @@ int unit_test_wait_for(const atomic_int *number, int expected) {
   if (number == NULL) {
     return 0;
   }
-  time_t start = read_seconds();
+  long long start = read_clock();
   while (atomic_load(number) < expected) {
-    time_t now = read_seconds();
-    if (now - start >= LONGEST_WAIT) {
-      atomic_store(&has_given_up, 1);
+    long long now = read_clock();
+    if (now == -1) {
+      return 0;
     }
-    if (atomic_load(&has_given_up) != 0) {
+
+    // A start that couldn't be read is -1. The wait seems to be a long one then, and ends too.
+    long long longest_wait = (atomic_load(&has_given_up) != 0) ? LONGEST_LATER_WAIT : LONGEST_WAIT;
+    if (now - start >= longest_wait) {
+      atomic_store(&has_given_up, 1);
       return 0;
     }
     thrd_yield();

@@ -114,6 +114,11 @@ enum system_call {
    * thrd_join() waits for the thread, and doesn't say what it gave.
    */
   SYSTEM_CALL_THRD_JOIN,
+
+  /**
+   * clock_gettime() can't read the planned clock, which goes on.
+   */
+  SYSTEM_CALL_CLOCK_GETTIME,
 };
 
 /**
@@ -161,14 +166,15 @@ void system_wrapper_slow_threads(int is_slow);
 size_t system_wrapper_thread_count(void);
 
 /**
- * Give clock_gettime() a planned clock in the place of the one that nobody can set. It starts at 0,
- * and is one second later each time that somebody asks for it. At a planned second a number grows
- * by 1, as if another thread had come. A wait that asks for another clock never sees it grow.
+ * Give clock_gettime() a planned clock in the place of the one that nobody can set. It starts
+ * between two whole seconds, and is a quarter of a second later each time that somebody asks for
+ * it. At a planned time a number grows by 1, as if another thread had come. A wait that asks for
+ * another clock never sees it grow.
  *
  * @param atomic_int *number
  *   The number; NULL for the real clock again.
  * @param int arrival
- *   The second at which it grows.
+ *   When it grows, in milliseconds from the start: a multiple of 250.
  */
 void system_wrapper_plan_clock(atomic_int *number, int arrival);
 
@@ -176,9 +182,9 @@ void system_wrapper_plan_clock(atomic_int *number, int arrival);
  * Tell what the planned clock has said last.
  *
  * @return int
- *   The second.
+ *   The milliseconds from its start.
  */
-int system_wrapper_clock_seconds(void);
+int system_wrapper_clock_time(void);
 
 /**
  * Give the size of the block that the last malloc() was asked for.
