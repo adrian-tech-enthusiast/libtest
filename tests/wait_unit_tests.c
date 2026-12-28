@@ -69,6 +69,36 @@ static int check_reached_number(const char *name) {
   return unit_test_report(WAIT, is_equal_enough != 0 && is_more_enough != 0, name);
 }
 
+/**
+ * Wait for a second thread that never comes.
+ *
+ * @param void *argument
+ *   The number, an atomic_int.
+ *
+ * @return int
+ *   0 when the wait ended without it; otherwise 1.
+ */
+static int wait_in_vain(void *argument) {
+  const atomic_int *number = argument;
+  return unit_test_wait_for(number, 2);
+}
+
+/**
+ * Check that a wait on another thread doesn't last either, after one has ended without its number.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_other_thread(void) {
+  atomic_int number = 1;
+  void *arguments[1] = {&number};
+  system_wrapper_plan_clock(&number, MUCH_TOO_LATE);
+  size_t failed_count = unit_test_run_threads(wait_in_vain, arguments, 1);
+  int seconds = system_wrapper_clock_seconds();
+  system_wrapper_plan_clock(NULL, 0);
+  return unit_test_report(WAIT, failed_count == 0 && seconds == 1, "the next wait on another thread doesn't last");
+}
+
 /** {@inheritdoc} */
 int run_wait_unit_tests(void) {
   int failure_count = check_reached_number("a number that is there already");
@@ -80,6 +110,7 @@ int run_wait_unit_tests(void) {
   // From here on no wait lasts.
   failure_count += check_wait(MUCH_TOO_LATE, 0, 60, "the number never comes");
   failure_count += check_wait(MUCH_TOO_LATE, 0, 1, "the next wait doesn't last");
+  failure_count += check_other_thread();
   failure_count += check_reached_number("a number that is there already, after a wait that failed");
   if (failure_count > 0) {
     printf("%d checks of the wait failed.\n", failure_count);
