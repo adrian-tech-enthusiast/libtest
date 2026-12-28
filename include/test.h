@@ -1126,8 +1126,9 @@ typedef double (*unit_test_loss_function)(void *context);
  *   Receives a slope for each value.
  *
  * @return int
- *   0 on success. 1 when a slope isn't finite, because a loss is an infinity or NAN; the
- *   others are right then. Also 1 when there is no value, the step is wrong, or a pointer
+ *   0 on success. 1 when a slope isn't finite, because a loss is an infinity or NAN, or because
+ *   the step is too small to move its value, such as 1e-4 at 1e13; the slope is NAN then, and the
+ *   others are right. Also 1 when there is no value, the step is wrong, or a pointer
  *   other than the context is NULL; nothing is written then.
  */
 int unit_test_measure_slopes(double *values, size_t count, double step, unit_test_loss_function calculate_loss, void *context, double *slopes_out);
