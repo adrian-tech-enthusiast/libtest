@@ -33,19 +33,18 @@ struct stream_end {
   size_t index;
 
   /**
-   * How many bytes the stream has from there on, REST_SIZE at most.
+   * The bytes that the stream has from there on.
+   *
+   * @var char rest[REST_SIZE].
+   */
+  char rest[REST_SIZE];
+
+  /**
+   * How many of them there are, REST_SIZE at most.
    *
    * @var size_t rest_length.
    */
   size_t rest_length;
-
-  /**
-   * Room for the equal bytes that the line shows, and behind them, from
-   * UNIT_TEST_SHOWN_LENGTH on, the rest. So a line has both as one text.
-   *
-   * @var char bytes[UNIT_TEST_SHOWN_LENGTH + REST_SIZE].
-   */
-  char bytes[UNIT_TEST_SHOWN_LENGTH + REST_SIZE];
 };
 
 /**
@@ -178,9 +177,8 @@ static int refuse_stream_text(const char *name, const FILE *stream, const char *
  *
  * @param const char *name
  *   The name of the check.
- * @param struct stream_end *end
- *   What the stream has from the difference on. The equal bytes that the line shows are
- *   written before it.
+ * @param const struct stream_end *end
+ *   What the stream has from the difference on.
  * @param const char *expected
  *   The text.
  * @param size_t length
@@ -189,15 +187,17 @@ static int refuse_stream_text(const char *name, const FILE *stream, const char *
  * @return int
  *   Always 1, the result of such a check.
  */
-static int fail_stream_text(const char *name, struct stream_end *end, const char *expected, size_t length) {
+static int fail_stream_text(const char *name, const struct stream_end *end, const char *expected, size_t length) {
   size_t stream_length = end->index + end->rest_length;
   size_t longest_length = (stream_length > length) ? stream_length : length;
   size_t start = unit_test_internal_find_shown_start(longest_length, end->index);
 
-  // At most UNIT_TEST_SHOWN_LENGTH: in a longer text, the line starts later.
+  // The line shows the equal bytes and the rest as one text. There are UNIT_TEST_SHOWN_LENGTH equal
+  // bytes at most: in a longer text, the line starts later.
+  char shown[UNIT_TEST_SHOWN_LENGTH + REST_SIZE];
   size_t equal_length = end->index - start;
-  char *shown = &end->bytes[UNIT_TEST_SHOWN_LENGTH - equal_length];
   memcpy(shown, &expected[start], equal_length);
+  memcpy(&shown[equal_length], end->rest, end->rest_length);
   const struct text_difference difference = {
     .index = end->index,
     .start = start,
@@ -217,7 +217,7 @@ int unit_test_stream_text(const char *name, FILE *stream, const char *expected, 
   }
   struct stream_end end = {.index = 0};
   end.index = skip_equal_bytes(stream, expected, length);
-  end.rest_length = fread(&end.bytes[UNIT_TEST_SHOWN_LENGTH], 1, REST_SIZE, stream);
+  end.rest_length = fread(end.rest, 1, REST_SIZE, stream);
   if (ferror(stream) != 0) {
     printf("[Failed] %s: at index %zu, the stream can't be read.\n", name, end.index + end.rest_length);
     return unit_test_internal_fail();
