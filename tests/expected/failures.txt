@@ -261,6 +261,8 @@ unit_test_text()
   1
 [Failed] a long text where a short one was expected: at index 30, it is ..."b123456789c123456789d123456789e123456789f123456789g123456789", and ..."b123456789c123456789" is expected.
   1
+[Failed] the longest line, with dots on both sides: at index 40, it is ..."<0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a>"..., and ..."<0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a>a" is expected.
+  1
 [Failed] a long text that goes on behind the expected end: at index 50, it is ..."d123456789e123456789f123456789g123456789", and ..."d123456789e123456789" is expected.
   1
 [Failed] a check has no name.
@@ -306,6 +308,8 @@ unit_test_stream_text()
 [Failed] a long text was expected: at index 30, it is ..."b123456789c123456789", and ..."b123456789c123456789d123456789e123456789f123456789g123456789" is expected.
   1
 [Failed] a long text where a short one was expected: at index 30, it is ..."b123456789c123456789d123456789e123456789f123456789g123456789", and ..."b123456789c123456789" is expected.
+  1
+[Failed] the longest line, with dots on both sides: at index 40, it is ..."<0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a>"..., and ..."<0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a>a" is expected.
   1
 [Failed] a long text that goes on behind the expected end: at index 50, it is ..."d123456789e123456789f123456789g123456789", and ..."d123456789e123456789" is expected.
   1

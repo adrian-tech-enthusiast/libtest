@@ -252,6 +252,11 @@ static const struct value_case infinity_cases[] = {
 #define INFINITY_COUNT (sizeof(infinity_cases) / sizeof(infinity_cases[0]))
 
 /**
+ * Ten bytes that a line shows with four characters each.
+ */
+#define TEN_LINE_ENDS "\n\n\n\n\n\n\n\n\n\n"
+
+/**
  * The texts, for unit_test_text() and unit_test_stream_text().
  */
 static const struct text_case text_cases[] = {
@@ -275,6 +280,7 @@ static const struct text_case text_cases[] = {
   {"a long text that ends too early", TEXT_OF_70, TEXT_OF_70 "h123456789i123456789"},
   {"a long text was expected", "a123456789b123456789c123456789", TEXT_OF_70},
   {"a long text where a short one was expected", TEXT_OF_70, "a123456789b123456789c123456789"},
+  {"the longest line, with dots on both sides", TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS, TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS TEN_LINE_ENDS "a"},
   {"a long text that goes on behind the expected end", TEXT_OF_70, "a123456789b123456789c123456789d123456789e123456789"},
   {NULL, "id", "id"},
 };
