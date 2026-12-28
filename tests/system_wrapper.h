@@ -6,7 +6,6 @@
 #ifndef SYSTEM_WRAPPER_H
 #define SYSTEM_WRAPPER_H
 
-#include <poll.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -84,11 +83,6 @@ enum system_call {
    * fcntl() can't set a flag, or give a file a second number.
    */
   SYSTEM_CALL_FCNTL,
-
-  /**
-   * poll() fails.
-   */
-  SYSTEM_CALL_POLL,
 
   /**
    * getcwd() can't find out the folder.
@@ -219,7 +213,7 @@ void system_wrapper_open_max(long value);
 void system_wrapper_restore_open_max(void);
 
 /**
- * Let a file seem to come and go: of the next questions about this file number, poll()
+ * Let a file seem to come and go: of the next questions about this file number, fcntl()
  * says to the first that a file is open, to the second that none is, and so on.
  *
  * @param int descriptor
@@ -230,7 +224,7 @@ void system_wrapper_restore_open_max(void);
 void system_wrapper_flicker(int descriptor, int answer_count);
 
 /**
- * Tell how many file numbers poll() was asked about.
+ * Tell how many times fcntl() was asked about a file number, with F_GETFD.
  *
  * @return size_t
  *   Their number in all calls since the program started.
@@ -394,39 +388,6 @@ int __wrap_dup2(int descriptor, int second_descriptor);
  *   What the command gives; -1 when it fails.
  */
 int __wrap_fcntl(int descriptor, int command, int number);
-
-/**
- * Take the place of poll(). The linker sends each call of it here.
- *
- * @param struct pollfd *questions
- *   The file numbers; each one gets its answer.
- * @param nfds_t count
- *   How many there are.
- * @param int time
- *   How long to wait for an event, in milliseconds.
- *
- * @return int
- *   How many numbers have an answer; -1 when it fails.
- */
-int __wrap_poll(struct pollfd *questions, nfds_t count, int time);
-
-/**
- * Take the place of __poll_chk(), and do what __wrap_poll() does. With _FORTIFY_SOURCE, gcc
- * calls this one in place of poll() where it can't prove that the count fits.
- *
- * @param struct pollfd *questions
- *   The file numbers; each one gets its answer.
- * @param nfds_t count
- *   How many there are.
- * @param int time
- *   How long to wait for an event, in milliseconds.
- * @param size_t room
- *   How many bytes the questions have; not used.
- *
- * @return int
- *   How many numbers have an answer; -1 when it fails.
- */
-int __wrap___poll_chk(struct pollfd *questions, nfds_t count, int time, size_t room);
 
 /**
  * Take the place of sysconf(). The linker sends each call of it here.

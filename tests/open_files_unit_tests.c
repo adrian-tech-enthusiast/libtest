@@ -13,7 +13,6 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/resource.h>
 #include <unistd.h>
 #include "../include/test.h"
 #include "kept_output.h"
@@ -26,6 +25,12 @@
 #define COUNT "unit_test_count_open_files()"
 #define INHERITED "unit_test_count_inherited_files()"
 #define GROUPS "unit_test_run_groups()"
+
+/**
+ * O_PATH of Linux: it opens a file as a path only, without a way to read it. POSIX doesn't have it,
+ * so the headers don't name it here.
+ */
+#define OPEN_PATH 0x200000
 
 /**
  * The largest number of file numbers that unit_test_count_open_files() asks
@@ -42,12 +47,6 @@
  * A limit above that number, for a test that counts the questions.
  */
 #define SMALL_LIMIT 250
-
-/**
- * The limit for files with numbers on both sides of 256 and of 512. One call of poll() asks
- * about 256 numbers, so the last call has one number only.
- */
-#define EDGE_LIMIT 513
 
 /**
  * The room for the line of a group.
@@ -153,6 +152,25 @@ static int check_close_on_exec(void) {
 }
 
 /**
+ * Check that a file counts that is open only as a path, and can't be read.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_open_path(void) {
+  int before = unit_test_count_open_files();
+  int inherited_before = unit_test_count_inherited_files();
+  int descriptor = open("/dev/null", OPEN_PATH);
+  int opened = unit_test_count_open_files();
+  int inherited = unit_test_count_inherited_files();
+  if (descriptor != -1) {
+    close(descriptor);
+  }
+  int failure_count = unit_test_report(COUNT, descriptor != -1 && opened == before + 1, "a file that is opened with O_PATH is counted");
+  return failure_count + unit_test_report(INHERITED, descriptor != -1 && inherited == inherited_before + 1, "a file that is opened with O_PATH is counted");
+}
+
+/**
  * Check the count of the files that another program would get: without the one of
  * check_close_on_exec(), and with an ordinary one.
  *
@@ -181,106 +199,6 @@ static int check_inherited_files(void) {
 }
 
 /**
- * Find how many files the system lets this program open.
- *
- * @return rlim_t
- *   The limit; 0 when it can't be found out.
- */
-static rlim_t find_system_limit(void) {
-  struct rlimit limits = {.rlim_cur = 0};
-  getrlimit(RLIMIT_NOFILE, &limits);
-  return limits.rlim_cur;
-}
-
-/**
- * Set how many files the system lets this program open.
- *
- * @param rlim_t limit
- *   The new limit.
- */
-static void set_system_limit(rlim_t limit) {
-  struct rlimit limits = {.rlim_cur = 0};
-  getrlimit(RLIMIT_NOFILE, &limits);
-  limits.rlim_cur = limit;
-  setrlimit(RLIMIT_NOFILE, &limits);
-}
-
-/**
- * Check a system that lets the program open fewer files than one call of poll() asks about:
- * Linux refuses a call with more numbers than that.
- *
- * @return int
- *   How many checks failed.
- */
-static int check_small_system_limit(void) {
-  int before = unit_test_count_open_files();
-  rlim_t earlier_limit = find_system_limit();
-  set_system_limit(SMALL_LIMIT);
-  rlim_t small_limit = find_system_limit();
-  int count = unit_test_count_open_files();
-  set_system_limit(earlier_limit);
-  return unit_test_report(COUNT, small_limit == SMALL_LIMIT && count == before, "a system that allows 250 open files");
-}
-
-/**
- * Count the open files while there is one more, with a number that the test wants.
- *
- * @param int number
- *   The number of this file. No other file has it.
- *
- * @return int
- *   The count; -1 when the file can't get the number.
- */
-static int count_with_file_at(int number) {
-  int descriptor = dup2(STDOUT_FILENO, number);
-  if (descriptor == -1) {
-    return -1;
-  }
-  int count = unit_test_count_open_files();
-  close(descriptor);
-  return count;
-}
-
-/**
- * Check files whose numbers are the first and the last ones of a call of poll().
- *
- * @return int
- *   How many checks failed.
- */
-static int check_edge_numbers(void) {
-  const int numbers[] = {255, 256, 511, 512};
-  int before = unit_test_count_open_files();
-  rlim_t earlier_limit = find_system_limit();
-  set_system_limit(EDGE_LIMIT);
-  int right_count = 0;
-  for (size_t i = 0; i < 4; i++) {
-    int count = count_with_file_at(numbers[i]);
-    right_count += (count == before + 1);
-  }
-  set_system_limit(earlier_limit);
-  return unit_test_report(COUNT, right_count == 4, "a file with the number 255, 256, 511 or 512");
-}
-
-/**
- * Check one end of a pipe whose other end is closed: poll() gives an event for it that
- * nobody asked for, and it is open all the same.
- *
- * @return int
- *   How many checks failed.
- */
-static int check_half_pipe(void) {
-  int before = unit_test_count_open_files();
-  int ends[2];
-  if (pipe(ends) != 0) {
-    return unit_test_report(COUNT, 0, "there is a pipe");
-  }
-  close(ends[1]);
-  int count = unit_test_count_open_files();
-  close(ends[0]);
-  return unit_test_report(COUNT, count == before + 1, "a pipe whose other end is closed");
-}
-
-/**
  * Count the open files with another limit of the system.
  *
  * @param long limit
@@ -294,6 +212,39 @@ static int count_with_limit(long limit) {
   int count = unit_test_count_open_files();
   system_wrapper_restore_open_max();
   return count;
+}
+
+/**
+ * Count the open files below SMALL_LIMIT while there is one more, with a number that the test wants.
+ *
+ * @param int number
+ *   The number of this file. No other file has it.
+ *
+ * @return int
+ *   The count; -1 when the file can't get the number.
+ */
+static int count_with_file_at(int number) {
+  int descriptor = dup2(STDOUT_FILENO, number);
+  if (descriptor == -1) {
+    return -1;
+  }
+  int count = count_with_limit(SMALL_LIMIT);
+  close(descriptor);
+  return count;
+}
+
+/**
+ * Check a file with the last number below the limit, and one with the limit as its number.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_edge_numbers(void) {
+  int before = count_with_limit(SMALL_LIMIT);
+  int last = count_with_file_at(SMALL_LIMIT - 1);
+  int first_above = count_with_file_at(SMALL_LIMIT);
+  int failure_count = unit_test_report(COUNT, last == before + 1, "a file with the last number below the limit");
+  return failure_count + unit_test_report(COUNT, first_above == before, "a file whose number is the limit");
 }
 
 /**
@@ -391,22 +342,6 @@ static int check_group_without_count(void) {
 }
 
 /**
- * Check a poll() that fails each time: the two counts are the same, and still nothing is
- * known.
- *
- * @return int
- *   How many checks failed.
- */
-static int check_failing_poll(void) {
-  const struct unit_test_group group = {"a good group without poll()", run_good_group};
-  system_wrapper_fail(SYSTEM_CALL_POLL);
-  int count = unit_test_count_open_files();
-  int failure_count = check_uncounted_files(&group, "a group fails when poll() fails before it and after it");
-  system_wrapper_fail(SYSTEM_CALL_NONE);
-  return failure_count + unit_test_report(COUNT, count == -1, "a poll() that fails gives -1");
-}
-
-/**
  * How many blocks the next counts give, as a counter that stops working.
  */
 struct planned_counts {
@@ -481,14 +416,12 @@ int run_open_files_unit_tests(void) {
   int failure_count = check_one_file();
   failure_count += check_two_files();
   failure_count += check_close_on_exec();
+  failure_count += check_open_path();
   failure_count += check_inherited_files();
   failure_count += check_limits();
-  failure_count += check_small_system_limit();
   failure_count += check_edge_numbers();
-  failure_count += check_half_pipe();
   failure_count += check_passing_file();
   failure_count += check_group_without_count();
-  failure_count += check_failing_poll();
   failure_count += check_group_without_blocks();
   if (failure_count > 0) {
     printf("%d checks of the open files failed.\n", failure_count);
