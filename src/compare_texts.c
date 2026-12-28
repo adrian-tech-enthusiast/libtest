@@ -15,14 +15,28 @@
  */
 #define LENGTH_BEFORE_DIFFERENCE 20
 
+/**
+ * The room for the bytes of a text as a line shows them, and a zero byte.
+ */
+#define SHOWN_SIZE (UNIT_TEST_SHOWN_LENGTH * (UNIT_TEST_SHOWN_BYTE_SIZE - 1) + 1)
+
+/**
+ * The room for them between two quotes, with three dots on each side.
+ */
+#define QUOTED_SIZE (SHOWN_SIZE + 8)
+
 /** {@inheritdoc} */
-void unit_test_internal_print_byte(unsigned char byte) {
+size_t unit_test_internal_show_byte(char *shown, unsigned char byte) {
   // isprint() would answer by the language of the system.
   if (byte >= 0x20 && byte <= 0x7E) {
-    putchar(byte);
-    return;
+    shown[0] = (char)byte;
+    shown[1] = '\0';
+    return 1;
   }
-  printf("<%02x>", byte);
+
+  // Every byte has two digits, so the length is known.
+  (void)snprintf(shown, UNIT_TEST_SHOWN_BYTE_SIZE, "<%02x>", byte);
+  return UNIT_TEST_SHOWN_BYTE_SIZE - 1;
 }
 
 /** {@inheritdoc} */
@@ -34,43 +48,39 @@ size_t unit_test_internal_find_shown_start(size_t longest_length, size_t index) 
 }
 
 /**
- * Print a text between quotes, or a part of it with dots where it is cut.
+ * Write a text between quotes, or a part of it with dots where it is cut.
  *
+ * @param char quoted[QUOTED_SIZE]
+ *   Receives it with a zero byte.
  * @param const struct shown_text *text
- *   The text; one without bytes is printed as NULL, without quotes.
+ *   The text. One that is missing is written as NULL, without quotes.
  * @param size_t start
  *   The index of its first byte. Above 0, the text is cut before it.
  */
-static void print_text(const struct shown_text *text, size_t start) {
+static void quote_text(char quoted[QUOTED_SIZE], const struct shown_text *text, size_t start) {
   if (text->bytes == NULL) {
-    printf("NULL");
+    memcpy(quoted, "NULL", sizeof("NULL"));
     return;
   }
-  printf((start > 0) ? "...\"" : "\"");
+  char shown[SHOWN_SIZE] = "";
+  size_t shown_length = 0;
   for (size_t i = 0; i < text->length && i < UNIT_TEST_SHOWN_LENGTH; i++) {
-    unit_test_internal_print_byte((unsigned char)text->bytes[i]);
+    shown_length += unit_test_internal_show_byte(&shown[shown_length], (unsigned char)text->bytes[i]);
   }
-  printf((text->length > UNIT_TEST_SHOWN_LENGTH) ? "\"..." : "\"");
-}
+  const char *dots_before = (start > 0) ? "..." : "";
+  const char *dots_behind = (text->length > UNIT_TEST_SHOWN_LENGTH) ? "..." : "";
 
-/**
- * Print two texts that differ, as the end of a failure's line.
- *
- * @param const struct text_difference *difference
- *   What is shown of them.
- */
-static void print_texts(const struct text_difference *difference) {
-  printf("it is ");
-  print_text(&difference->actual, difference->start);
-  printf(", and ");
-  print_text(&difference->expected, difference->start);
-  printf(" is expected.\n");
+  // QUOTED_SIZE has room for all of it.
+  (void)snprintf(quoted, QUOTED_SIZE, "%s\"%s\"%s", dots_before, shown, dots_behind);
 }
 
 /** {@inheritdoc} */
 int unit_test_internal_fail_texts(const char *name, const struct text_difference *difference) {
-  printf("[Failed] %s: at index %zu, ", name, difference->index);
-  print_texts(difference);
+  char actual[QUOTED_SIZE];
+  char expected[QUOTED_SIZE];
+  quote_text(actual, &difference->actual, difference->start);
+  quote_text(expected, &difference->expected, difference->start);
+  printf("[Failed] %s: at index %zu, it is %s, and %s is expected.\n", name, difference->index, actual, expected);
   return unit_test_internal_fail();
 }
 
@@ -105,13 +115,15 @@ static struct shown_text show_from_start(const char *text) {
  *   Always 1, the result of such a check.
  */
 static int fail_missing_text(const char *name, const char *actual, const char *expected) {
-  struct text_difference difference = {.index = 0};
-  difference.actual = show_from_start(actual);
-  difference.expected = show_from_start(expected);
+  const struct shown_text shown_actual = show_from_start(actual);
+  const struct shown_text shown_expected = show_from_start(expected);
+  char quoted_actual[QUOTED_SIZE];
+  char quoted_expected[QUOTED_SIZE];
+  quote_text(quoted_actual, &shown_actual, 0);
+  quote_text(quoted_expected, &shown_expected, 0);
 
   // There is no index: a text that is missing has no byte that differs.
-  printf("[Failed] %s: ", name);
-  print_texts(&difference);
+  printf("[Failed] %s: it is %s, and %s is expected.\n", name, quoted_actual, quoted_expected);
   return unit_test_internal_fail();
 }
 

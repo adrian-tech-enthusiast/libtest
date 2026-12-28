@@ -16,6 +16,11 @@
 #define REST_SIZE (UNIT_TEST_SHOWN_LENGTH + 1)
 
 /**
+ * The room for what a line says of the next byte of a stream: has "<0a>" at most.
+ */
+#define NEXT_BYTE_SIZE (UNIT_TEST_SHOWN_BYTE_SIZE + 6)
+
+/**
  * What a stream has from the place on where it stops being the same as a text.
  */
 struct stream_end {
@@ -274,21 +279,24 @@ static struct stream_difference find_stream_difference(FILE *first, FILE *second
 }
 
 /**
- * Print a byte of a stream between quotes, or that the stream ends.
+ * Write what a line says of the next byte of a stream: the byte between quotes, or that the
+ * stream ends.
  *
- * @param const char *subject
- *   Which stream it is.
+ * @param char next[NEXT_BYTE_SIZE]
+ *   Receives it with a zero byte.
  * @param int byte
  *   What fgetc() gave: the byte, or EOF at the end.
  */
-static void print_stream_byte(const char *subject, int byte) {
+static void describe_next_byte(char next[NEXT_BYTE_SIZE], int byte) {
   if (byte == EOF) {
-    printf("%s ends", subject);
+    memcpy(next, "ends", sizeof("ends"));
     return;
   }
-  printf("%s has \"", subject);
-  unit_test_internal_print_byte((unsigned char)byte);
-  printf("\"");
+  char shown[UNIT_TEST_SHOWN_BYTE_SIZE];
+  unit_test_internal_show_byte(shown, (unsigned char)byte);
+
+  // NEXT_BYTE_SIZE has room for all of it.
+  (void)snprintf(next, NEXT_BYTE_SIZE, "has \"%s\"", shown);
 }
 
 /**
@@ -303,11 +311,11 @@ static void print_stream_byte(const char *subject, int byte) {
  *   Always 1, the result of such a check.
  */
 static int fail_streams(const char *name, const struct stream_difference *difference) {
-  printf("[Failed] %s: at index %zu, ", name, difference->index);
-  print_stream_byte("the first stream", difference->first_byte);
-  printf(", and ");
-  print_stream_byte("the second", difference->second_byte);
-  printf(".\n");
+  char first[NEXT_BYTE_SIZE];
+  char second[NEXT_BYTE_SIZE];
+  describe_next_byte(first, difference->first_byte);
+  describe_next_byte(second, difference->second_byte);
+  printf("[Failed] %s: at index %zu, the first stream %s, and the second %s.\n", name, difference->index, first, second);
   return unit_test_internal_fail();
 }
 

@@ -10,6 +10,7 @@
 #include "file_unit_tests.h"
 #include "folder_unit_tests.h"
 #include "language_unit_tests.h"
+#include "lines_unit_tests.h"
 #include "number_unit_tests.h"
 #include "open_files_unit_tests.h"
 #include "output_unit_tests.h"
@@ -40,6 +41,7 @@ int main(void) {
     {"the slopes", run_slopes_unit_tests},
     {"the language", run_language_unit_tests},
     {"the threads", run_threads_unit_tests},
+    {"the lines of several threads", run_lines_unit_tests},
     {"the wait for a thread", run_wait_unit_tests},
   };
 
