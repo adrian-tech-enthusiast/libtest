@@ -161,8 +161,9 @@ void system_wrapper_slow_threads(int is_slow);
 size_t system_wrapper_thread_count(void);
 
 /**
- * Give clock_gettime() a planned clock. It starts at 0, and is one second later each time that
- * somebody asks for it. At a planned second a number grows by 1, as if another thread had come.
+ * Give clock_gettime() a planned clock in the place of the one that nobody can set. It starts at 0,
+ * and is one second later each time that somebody asks for it. At a planned second a number grows
+ * by 1, as if another thread had come. A wait that asks for another clock never sees it grow.
  *
  * @param atomic_int *number
  *   The number; NULL for the real clock again.

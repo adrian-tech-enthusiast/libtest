@@ -717,7 +717,7 @@ int __wrap_thrd_join(thrd_t thread, int *result) {
 
 /** {@inheritdoc} */
 int __wrap_clock_gettime(clockid_t clock, struct timespec *now) {
-  if (planned_number == NULL) {
+  if (planned_number == NULL || clock != CLOCK_MONOTONIC) {
     return __real_clock_gettime(clock, now);
   }
   *now = (struct timespec){.tv_sec = next_second};

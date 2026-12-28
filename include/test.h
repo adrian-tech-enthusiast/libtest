@@ -32,9 +32,9 @@
  * unit_test_enter_folder(), unit_test_leave_folder(), unit_test_file_exists(),
  * unit_test_limit_file_size(), unit_test_lift_file_limit(), unit_test_count_open_files(),
  * unit_test_count_inherited_files(), unit_test_wait_for() and unit_test_run_groups(), which counts
- * the open files, need POSIX, unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk() needs
- * Linux with glibc. unit_test_run_threads() and unit_test_wait_for() need the threads of C11, which
- * a compiler may leave out.
+ * the open files, need POSIX, unit_test_open_full_disk() needs Linux, and
+ * unit_test_open_nearly_full_disk() needs Linux with glibc. unit_test_run_threads() and
+ * unit_test_wait_for() need the threads of C11, which a compiler may leave out.
  */
 
 #ifndef TEST_H
