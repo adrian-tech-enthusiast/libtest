@@ -22,23 +22,25 @@
  * The library keeps nothing between two calls, but for three pairs of functions:
  * unit_test_keep_errors() keeps the way back to the standard error,
  * unit_test_enter_folder() the way back to the folder before, and
- * unit_test_limit_file_size() the limit before. Only two functions allocate:
+ * unit_test_limit_file_size() the limit before. unit_test_wait_for() keeps whether one of its waits
+ * has ended without its number. Only two functions allocate:
  * unit_test_damaged_texts() takes a block for each copy, which is freed before the next one,
  * and unit_test_shared_memory() takes one for all its arrays.
  *
- * It is plain C11, but for 14 functions: unit_test_open_pipe(),
+ * It is plain C11, but for 15 functions: unit_test_open_pipe(),
  * unit_test_open_unfinished_pipe(), unit_test_keep_errors(), unit_test_take_errors(),
  * unit_test_enter_folder(), unit_test_leave_folder(), unit_test_file_exists(),
  * unit_test_limit_file_size(), unit_test_lift_file_limit(), unit_test_count_open_files(),
- * unit_test_count_inherited_files() and unit_test_run_groups(), which counts the open files, need
- * POSIX, unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk() needs
- * Linux with glibc. unit_test_run_threads() needs the threads of C11, which a compiler may leave
- * out.
+ * unit_test_count_inherited_files(), unit_test_wait_for() and unit_test_run_groups(), which counts
+ * the open files, need POSIX, unit_test_open_full_disk() needs Linux, and
+ * unit_test_open_nearly_full_disk() needs Linux with glibc. unit_test_run_threads() and
+ * unit_test_wait_for() need the threads of C11, which a compiler may leave out.
  */
 
 #ifndef TEST_H
 #define TEST_H
 
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
 
@@ -1165,5 +1167,25 @@ typedef int (*unit_test_thread_function)(void *argument);
  *   then.
  */
 size_t unit_test_run_threads(unit_test_thread_function function, void *const *arguments, size_t count);
+
+/**
+ * Wait until a number that other threads count up is large enough, for 60 seconds at most.
+ *
+ * With a mistake in the tested code, the other threads may never come. A loop of the test's own
+ * would hang then, and nobody would see which check it was. This wait ends, and the test reports
+ * the 0 as a failed check. No later wait in the program lasts after that, so such a mistake costs
+ * one minute in all.
+ *
+ * It needs the threads and the atomics of C11, and a clock of POSIX.
+ *
+ * @param const atomic_int *number
+ *   The number. For a flag, wait until it is 1.
+ * @param int expected
+ *   What it has to reach.
+ *
+ * @return int
+ *   1 when the number is that large or larger. 0 when it wasn't in time, or is NULL.
+ */
+int unit_test_wait_for(const atomic_int *number, int expected);
 
 #endif // TEST_H

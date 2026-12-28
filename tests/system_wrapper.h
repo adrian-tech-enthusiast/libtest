@@ -7,11 +7,13 @@
 #define SYSTEM_WRAPPER_H
 
 #include <poll.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <sys/resource.h>
 #include <sys/types.h>
 #include <threads.h>
+#include <time.h>
 
 /**
  * A path where no file is.
@@ -157,6 +159,26 @@ void system_wrapper_slow_threads(int is_slow);
  *   Their number.
  */
 size_t system_wrapper_thread_count(void);
+
+/**
+ * Give clock_gettime() a planned clock in the place of the one that nobody can set. It starts at 0,
+ * and is one second later each time that somebody asks for it. At a planned second a number grows
+ * by 1, as if another thread had come. A wait that asks for another clock never sees it grow.
+ *
+ * @param atomic_int *number
+ *   The number; NULL for the real clock again.
+ * @param int arrival
+ *   The second at which it grows.
+ */
+void system_wrapper_plan_clock(atomic_int *number, int arrival);
+
+/**
+ * Tell what the planned clock has said last.
+ *
+ * @return int
+ *   The second.
+ */
+int system_wrapper_clock_seconds(void);
 
 /**
  * Give the size of the block that the last malloc() was asked for.
@@ -539,5 +561,18 @@ int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument);
  *   thrd_success, or what went wrong.
  */
 int __wrap_thrd_join(thrd_t thread, int *result);
+
+/**
+ * Take the place of clock_gettime(). The linker sends each call of it here.
+ *
+ * @param clockid_t clock
+ *   Which clock it is.
+ * @param struct timespec *now
+ *   Receives the time.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __wrap_clock_gettime(clockid_t clock, struct timespec *now);
 
 #endif // SYSTEM_WRAPPER_H
