@@ -18,6 +18,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "close_stream.h"
 
 /**
  * The next smaller number than 0.5 for a float.
@@ -303,19 +304,6 @@ static const struct stream_case stream_cases[] = {
  */
 static void show(int result) {
   printf("  %d\n", result);
-}
-
-/**
- * Close a stream, or do nothing for one that couldn't be opened: its checks have failed
- * then, and the others still run.
- *
- * @param FILE *stream
- *   The stream, or NULL.
- */
-static void close_stream(FILE *stream) {
-  if (stream != NULL) {
-    fclose(stream);
-  }
 }
 
 /**

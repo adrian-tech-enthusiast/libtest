@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../include/test.h"
+#include "close_stream.h"
 #include "kept_output.h"
 #include "lines_unit_tests.h"
 
@@ -67,12 +68,8 @@ static int fail_checks(void *argument) {
     failure_count += unit_test_identical("the bits", first_numbers, second_numbers, 2);
     failure_count += unit_test_streams("the streams", first, second);
   }
-  if (first != NULL) {
-    fclose(first);
-  }
-  if (second != NULL) {
-    fclose(second);
-  }
+  close_stream(first);
+  close_stream(second);
   return (failure_count == ROUND_COUNT * CHECK_COUNT) ? 0 : 1;
 }
 

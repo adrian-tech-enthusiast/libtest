@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "close_stream.h"
 #include "kept_output.h"
 #include "open_files_unit_tests.h"
 #include "system_wrapper.h"
@@ -49,9 +50,9 @@
 #define SMALL_LIMIT 250
 
 /**
- * The room for the line of a group.
+ * The room for the lines of some groups.
  */
-#define TEXT_SIZE 256
+#define TEXT_SIZE 512
 
 /**
  * Run a group whose checks pass, and that opens and closes nothing.
@@ -83,18 +84,6 @@ static int run_breaking_count_group(void) {
 static int run_repairing_count_group(void) {
   system_wrapper_restore_open_max();
   return EXIT_SUCCESS;
-}
-
-/**
- * Close a file, or do nothing for one that couldn't be opened: its check has failed then.
- *
- * @param FILE *stream
- *   The file, or NULL.
- */
-static void close_stream(FILE *stream) {
-  if (stream != NULL) {
-    fclose(stream);
-  }
 }
 
 /**
@@ -400,11 +389,21 @@ static int check_group_without_blocks(void) {
     {.before = SIZE_MAX, .after = SIZE_MAX},
   };
   int results[4];
+  struct kept_output output;
+  kept_output_start(&output);
   for (size_t i = 0; i < 4; i++) {
     struct planned_counts *planned = &counts[i];
     results[i] = unit_test_run_groups(&group, 1, count_planned_blocks, &planned);
   }
-  int failure_count = unit_test_report(GROUPS, results[0] == EXIT_SUCCESS, "a group passes with the same number of blocks");
+  char lines[TEXT_SIZE];
+  kept_output_end(&output, lines, sizeof(lines));
+  const char expected_lines[] =
+    "[Passed] a good group: every check passed; blocks left: 0.\n"
+    "[Failed] a good group: every check passed; the number of blocks can't be found out.\n"
+    "[Failed] a good group: every check passed; the number of blocks can't be found out.\n"
+    "[Failed] a good group: every check passed; the number of blocks can't be found out.\n";
+  int failure_count = unit_test_text("the lines of the groups with a count of blocks", lines, expected_lines);
+  failure_count += unit_test_report(GROUPS, results[0] == EXIT_SUCCESS, "a group passes with the same number of blocks");
   failure_count += unit_test_report(GROUPS, results[1] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out before it");
   failure_count += unit_test_report(GROUPS, results[2] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out after it");
   failure_count += unit_test_report(GROUPS, results[3] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out at all");

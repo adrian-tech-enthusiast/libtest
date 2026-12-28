@@ -16,6 +16,8 @@
 #include <string.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "close_stream.h"
+#include "kept_output.h"
 #include "stream_unit_tests.h"
 #include "system_wrapper.h"
 
@@ -33,6 +35,11 @@
 #define FULL_DISK "unit_test_open_full_disk()"
 #define NEARLY_FULL_DISK "unit_test_open_nearly_full_disk()"
 #define HOLDS "unit_test_stream_holds()"
+
+/**
+ * The room for the lines of two checks.
+ */
+#define LINES_SIZE 256
 
 /**
  * The largest buffer of a nearly full disk that is tried. glibc changes its way at
@@ -167,19 +174,6 @@ static const struct holds_case holds_cases[] = {
   {"both are empty", "", 0, "", 0, 1},
   {"only the expected text is empty", "a", 1, "", 0, 0},
 };
-
-/**
- * Close a stream, or do nothing for one that couldn't be opened: its checks have failed
- * then, and the others still run.
- *
- * @param FILE *stream
- *   The stream, or NULL.
- */
-static void close_stream(FILE *stream) {
-  if (stream != NULL) {
-    fclose(stream);
-  }
-}
 
 /**
  * Check one text of the table, in a file and in a pipe.
@@ -692,12 +686,20 @@ static int check_lost_writes(void) {
     close_stream(second);
     return unit_test_report("a lost write", 0, "there are two files for it");
   }
-  int result = unit_test_streams("two streams that lost a write", first, second);
-  int failure_count = unit_test_report("unit_test_streams()", result == 1, "two streams that lost their ends aren't the same");
+  struct kept_output output;
+  kept_output_start(&output);
+  int streams_result = unit_test_streams("two streams", first, second);
+  int text_result = unit_test_stream_text("a stream", first, "id;1", 4);
+  char lines[LINES_SIZE];
+  kept_output_end(&output, lines, sizeof(lines));
+  int failure_count = unit_test_report("unit_test_streams()", streams_result == 1, "two streams that lost their ends aren't the same");
+  failure_count += unit_test_report("unit_test_stream_text()", text_result == 1, "a stream that lost its end isn't compared");
+  const char expected_lines[] =
+    "[Failed] two streams: an earlier read or write of the first stream failed.\n"
+    "[Failed] a stream: an earlier read or write of the stream failed.\n";
+  failure_count += unit_test_text("the lines of the lost writes", lines, expected_lines);
   int is_held = unit_test_stream_holds(first, "id;1", 4);
   failure_count += unit_test_report(HOLDS, is_held == 0, "a stream that lost its end doesn't hold what is left");
-  result = unit_test_stream_text("a stream that lost a write", first, "id;1", 4);
-  failure_count += unit_test_report("unit_test_stream_text()", result == 1, "a stream that lost its end isn't compared");
 
   // So the four bytes are there, and only the mark of the failure decided.
   clearerr(first);
