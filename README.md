@@ -34,19 +34,29 @@ passes by accident.
 - **Arrays that share memory:** a function has to refuse a call that would write a result over a
   number it still needs. One check tries each two arrays of a call in every way that matters.
 - **Marked arrays:** a test sees whether a refused call has written anything.
-- **No dependencies:** plain C11 and its standard library, but for the ten functions under
+- **The slopes for a gradient:** measured from four losses for each value, so a test can compare
+  them with what a backward pass has calculated.
+- **Threads that begin together:** a function runs on up to 64 threads at once, and the test learns
+  how many of them failed.
+- **Another language:** a test sees whether a number is still written and read right where 0.5 is
+  `0,5`. A machine without the language is a failure, and not a test that is left out.
+- **No dependencies:** plain C11 and its standard library, but for the 15 functions under
   [Requirements](#requirements). It needs no framework, and only two checks take memory, which they
   free before they return: the damaged copies, and the arrays that share memory.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Ten functions need more than C11:
+You need a C compiler, such as `gcc` or `clang`. Fifteen functions need more than C11, or a part of
+it that a compiler may leave out:
 
 - `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()`,
   `unit_test_take_errors()`, `unit_test_enter_folder()`, `unit_test_leave_folder()`,
-  `unit_test_count_open_files()` and `unit_test_run_groups()` need POSIX.
+  `unit_test_file_exists()`, `unit_test_limit_file_size()`, `unit_test_lift_file_limit()`,
+  `unit_test_count_open_files()`, `unit_test_count_inherited_files()` and `unit_test_run_groups()`
+  need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
+- `unit_test_run_threads()` needs the threads of C11, `<threads.h>`.
 
 ## Installation
 
@@ -569,6 +579,102 @@ It prints a line for each two arrays:
   `UNIT_TEST_LONG_DOUBLE`. All arrays of a call have one type. An array of another type, such as
   whole numbers for the labels, goes into the context, and this check doesn't try it.
 
+### Example: check a gradient
+
+A backward pass calculates how the loss changes with each weight. `unit_test_measure_slopes()`
+measures the same: it moves each weight a little, up and down, and looks at the loss.
+
+```c
+#include <stdlib.h>
+#include <test.h>
+
+#define COUNT 3
+
+/** The loss: the sum of the third powers of the weights. */
+static double calculate_loss(void *context) {
+  const double *weights = context;
+  double loss = 0;
+  for (int i = 0; i < COUNT; i++) {
+    loss += weights[i] * weights[i] * weights[i];
+  }
+  return loss;
+}
+
+/** The function to test: how the loss changes with each weight. */
+static void calculate_gradient(const double *weights, double *gradient) {
+  for (int i = 0; i < COUNT; i++) {
+    gradient[i] = 3 * weights[i] * weights[i];
+  }
+}
+
+int main(void) {
+  double weights[COUNT] = {0.5, -0.25, 1.5};
+  double gradient[COUNT];
+  calculate_gradient(weights, gradient);
+  double slopes[COUNT] = {0};
+  int status = unit_test_measure_slopes(weights, COUNT, 1e-4, calculate_loss, weights, slopes);
+  int failures = unit_test_report("the slopes", status == 0, "can be measured");
+  failures += unit_test_array("calculate_gradient()", gradient, slopes, COUNT, 1e-9);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+[Passed] the slopes: can be measured.
+[Passed] calculate_gradient().
+```
+
+- **The step 1e-4 fits weights around 1.** The error shrinks with the fourth power of the step,
+  until the digits of a `double` run out: with 1e-6 it is about a hundred times as large.
+- **Each weight has its own bits again** afterwards.
+- **A loss that isn't a finite number gives a 1,** so a test doesn't compare with a slope that was
+  never measured.
+- **Give the loss the same draws in each call,** when it has a dropout.
+
+### Example: run a function on several threads
+
+A function that several threads may use has to be tested with threads that are inside at the same
+time. `unit_test_run_threads()` lets none begin before the last one has started:
+
+```c
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <test.h>
+
+#define THREAD_COUNT 4
+#define ROUND_COUNT 10000
+
+/** The counter to test. */
+static atomic_int counter = 0;
+
+/** What each thread runs. It gives 0 when all went well. */
+static int count_up(void *argument) {
+  (void)argument;
+  for (int i = 0; i < ROUND_COUNT; i++) {
+    atomic_fetch_add(&counter, 1);
+  }
+  return 0;
+}
+
+int main(void) {
+  void *const arguments[THREAD_COUNT] = {NULL};
+  size_t failed_count = unit_test_run_threads(count_up, arguments, THREAD_COUNT);
+  int failures = unit_test_report("count_up()", failed_count == 0, "each thread went well");
+  int count = atomic_load(&counter);
+  failures += unit_test_value("count_up(): no step is lost", count, THREAD_COUNT * ROUND_COUNT, 0);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+[Passed] count_up(): each thread went well.
+[Passed] count_up(): no step is lost.
+```
+
 ### Which comparison to use
 
 | You want to know | Use |
@@ -578,6 +684,8 @@ It prints a line for each two arrays:
 | Are all numbers of an array right? | `unit_test_array()` |
 | Do two runs give the same result, to the last bit? | `unit_test_identical()` |
 | Is the sign of a zero right? | `unit_test_is_same_number()`, and report the answer |
+| Are several numbers or arrays right, in one check? | `unit_test_is_close()` or `unit_test_are_same_numbers()` for each, and report the answer |
+| How far may a result be from a large or a small number? | `unit_test_tolerance()` with a part such as `4 * DBL_EPSILON` |
 | Is a text the right one? | `unit_test_text()` |
 | Did a function write the right text to a file? | `unit_test_stream_text()` |
 | Did two runs write the same file? | `unit_test_streams()` |
@@ -614,6 +722,10 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_array()` | compares two arrays of `double` with a tolerance |
 | `unit_test_identical()`, `unit_test_identicalf()` | compare the bits of two arrays of `double` or `float` |
 | `unit_test_is_same_number()`, `unit_test_is_same_numberf()`, `unit_test_is_same_numberl()` | tell whether two numbers have the same value and the same sign, and print nothing |
+| `unit_test_are_same_numbers()` | tells the same of two arrays of `double` |
+| `unit_test_is_close()`, `unit_test_is_closel()` | tell whether a `double` or a `long double` is close to the one that is expected, and print nothing |
+| `unit_test_tolerance()` | calculates a tolerance that is a part of the expected number |
+| `unit_test_long_double_epsilon()` | gives the distance from 1 to the next `long double`, as the program really calculates |
 | `unit_test_open_text()`, `unit_test_open_pipe()`, `unit_test_open_full_disk()` | open a file with a text, a pipe with a text, and a disk that is full |
 | `unit_test_open_unfinished_pipe()` | open a pipe that gives a text, and whose next read fails |
 | `unit_test_open_nearly_full_disk()` | opens a disk that takes some bytes and is full then |
@@ -622,13 +734,18 @@ Each function is described in [`include/test.h`](include/test.h):
 | `unit_test_stream_text()` | compares what a stream holds with a text |
 | `unit_test_streams()` | compares what two streams hold |
 | `unit_test_write_file()`, `unit_test_file_holds()` | write a file, and tell whether one holds some bytes and nothing else |
+| `unit_test_file_exists()` | tells whether something has a path: 1 or 0, and -1 when the system can't look |
+| `unit_test_limit_file_size()`, `unit_test_lift_file_limit()` | let no file grow above a size, as on a full disk, and end it |
 | `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails, leaves a block, or leaves a file open |
-| `unit_test_count_open_files()` | counts how many files the process has open |
+| `unit_test_count_open_files()`, `unit_test_count_inherited_files()` | count how many files the process has open, and how many of them a program would get that it starts |
 | `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_enter_folder()`, `unit_test_leave_folder()` | make a folder for one run of the tests and go there, and go back when nothing is left in it |
 | `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |
+| `unit_test_enter_language()`, `unit_test_leave_language()` | set the program to a language in which numbers look different, and back |
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
 | `unit_test_shared_memory()` | lets each two arrays of a call share memory, and reports those with which the function did wrong |
+| `unit_test_measure_slopes()` | measures how a loss changes with each value, to check a gradient |
+| `unit_test_run_threads()` | runs a function on several threads at the same time, and counts those that fail |
 | `unit_test_mark_values()`, `unit_test_count_changes()` | mark an array, and count the values that a call has changed in it |
 
 ## How it is built
@@ -640,9 +757,9 @@ five groups around that line:
 |---|---|
 | **The line of a check** | `check.c` prints that a check passed, writes each line out at once, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
 | **The comparisons** | `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it |
-| **What a test needs** | `file.c` has files, `system_stream.c` pipes and full disks, `folder.c` a folder for one run, `errors.c` what a call writes to the standard error, and `planned_numbers.c` numbers in the place of random ones. `path.c` joins the paths for two of them |
-| **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand. `marks.c` shows whether a call has written into an array |
-| **The groups of a test program** | `group.c` runs them, and `open_files.c` counts the open files before and after each one |
+| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `folder.c` a folder for one run, `errors.c` what a call writes to the standard error, `language.c` a language in which numbers look different, and `planned_numbers.c` numbers in the place of random ones. `path.c` joins the paths for two of them |
+| **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand. `marks.c` shows whether a call has written into an array |
+| **The groups of a test program** | `group.c` runs them, and `open_files.c` counts the open files before and after each one. It also counts those that another program would get |
 
 A comparison goes the same way in each file. `unit_test_text()`, for example:
 

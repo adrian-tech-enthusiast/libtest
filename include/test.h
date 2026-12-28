@@ -1,8 +1,8 @@
 /**
  * @file test.h
  * @brief Report the checks of a test, compare numbers, arrays, texts and streams, give a
- *   test the streams, files and numbers it needs, find calls whose arrays share memory, and run
- *   the groups of a test program.
+ *   test the streams, files, numbers and threads it needs, measure the slopes for a gradient,
+ *   find calls whose arrays share memory, and run the groups of a test program.
  *
  * Each function that checks something prints one line that starts with [Passed]
  * or [Failed]. It returns 0 when the check passed and 1 when it failed, so a test
@@ -19,17 +19,21 @@
  * The numbers in a line have the decimal sign of the language that the program has set with
  * setlocale(), such as "it is 1,5".
  *
- * The library keeps nothing between two calls, but for two pairs of functions:
- * unit_test_keep_errors() keeps the way back to the standard error, and
- * unit_test_enter_folder() the way back to the folder before. Only two functions allocate:
+ * The library keeps nothing between two calls, but for three pairs of functions:
+ * unit_test_keep_errors() keeps the way back to the standard error,
+ * unit_test_enter_folder() the way back to the folder before, and
+ * unit_test_limit_file_size() the limit before. Only two functions allocate:
  * unit_test_damaged_texts() takes a block for each copy, which is freed before the next one,
  * and unit_test_shared_memory() takes one for all its arrays.
  *
- * It is plain C11, but for ten functions: unit_test_open_pipe(),
+ * It is plain C11, but for 14 functions: unit_test_open_pipe(),
  * unit_test_open_unfinished_pipe(), unit_test_keep_errors(), unit_test_take_errors(),
- * unit_test_enter_folder(), unit_test_leave_folder(), unit_test_count_open_files() and
- * unit_test_run_groups(), which calls it, need POSIX, unit_test_open_full_disk() needs
- * Linux, and unit_test_open_nearly_full_disk() needs Linux with glibc.
+ * unit_test_enter_folder(), unit_test_leave_folder(), unit_test_file_exists(),
+ * unit_test_limit_file_size(), unit_test_lift_file_limit(), unit_test_count_open_files(),
+ * unit_test_count_inherited_files() and unit_test_run_groups(), which counts the open files, need
+ * POSIX, unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk() needs
+ * Linux with glibc. unit_test_run_threads() needs the threads of C11, which a compiler may leave
+ * out.
  */
 #ifndef TEST_H
 #define TEST_H
@@ -215,6 +219,87 @@ int unit_test_is_same_numberf(float first, float second);
  *   1 when they are the same; otherwise 0.
  */
 int unit_test_is_same_numberl(long double first, long double second);
+
+/**
+ * Tell whether two arrays hold the same numbers, by the rule of unit_test_is_same_number(),
+ * without printing anything. It is for a test with several arrays in one check;
+ * unit_test_identical() shows where two arrays differ.
+ *
+ * @param const double *first
+ *   One array.
+ * @param const double *second
+ *   The other array.
+ * @param size_t count
+ *   How many numbers each array has, at least 1.
+ *
+ * @return int
+ *   1 when all of them are the same. 0 when two differ, there is nothing to compare, both are
+ *   one array, or a pointer is NULL.
+ */
+int unit_test_are_same_numbers(const double *first, const double *second, size_t count);
+
+/**
+ * Tell whether a number is as close to the expected one as unit_test_value() asks for, without
+ * printing anything. It is for a check that counts, or that looks at several numbers at once.
+ *
+ * @param double actual
+ *   The number to check.
+ * @param double expected
+ *   What it has to be.
+ * @param double tolerance
+ *   The largest difference that is close: 0 or more, and finite.
+ *
+ * @return int
+ *   1 when it is; otherwise 0, also for "not a number" where another one is expected.
+ */
+int unit_test_is_close(double actual, double expected, double tolerance);
+
+/**
+ * Tell whether a long double is close to the expected one, as unit_test_is_close() does.
+ *
+ * @param long double actual
+ *   The number to check.
+ * @param long double expected
+ *   What it has to be.
+ * @param long double tolerance
+ *   The largest difference that is close: 0 or more, and finite.
+ *
+ * @return int
+ *   1 when it is; otherwise 0.
+ */
+int unit_test_is_closel(long double actual, long double expected, long double tolerance);
+
+/**
+ * Calculate how far a result may be from the expected number, as a part of that number. It is
+ * the tolerance for unit_test_value(), and for its forms for a float and a long double.
+ *
+ * A result that is rounded a few times is right to a part of its own size: with the part
+ * 4 * DBL_EPSILON, the expected number 1000 allows 1000 times as much as 1 does.
+ *
+ * @param long double expected
+ *   The number that is expected.
+ * @param double part
+ *   The part of it: 0 or more, and finite. 0 asks for exactly this number.
+ *
+ * @return long double
+ *   The tolerance, 0 or more. It is 0 when the expected number is 0, an infinity or "not a
+ *   number": only this number itself is right then.
+ */
+long double unit_test_tolerance(long double expected, double part);
+
+/**
+ * Give the distance from 1 to the next long double, as the program really calculates.
+ *
+ * Mostly this is LDBL_EPSILON. Valgrind calculates a long double with the digits of a double,
+ * and there it is DBL_EPSILON. So a test can ask for the digits that are there, and leave out
+ * a check that needs more:
+ *
+ *   int has_long_digits = unit_test_long_double_epsilon() < DBL_EPSILON;
+ *
+ * @return double
+ *   The distance.
+ */
+double unit_test_long_double_epsilon(void);
 
 /**
  * Compare a text with the one that is expected.
@@ -636,6 +721,44 @@ int unit_test_write_file(const char *path, const char *bytes, size_t length);
 int unit_test_file_holds(const char *path, const char *bytes, size_t length);
 
 /**
+ * Tell whether something has this path: a file, a folder, or a link, also one that leads
+ * nowhere. It prints nothing, and needs POSIX.
+ *
+ * @param const char *path
+ *   The path.
+ *
+ * @return int
+ *   1 when something has it, and 0 when nothing does. -1 when the system can't look, as in a
+ *   folder that the program may not enter, or the path is NULL. So a test compares the result
+ *   with 1 or with 0: a file that has to be gone isn't gone because nobody could look.
+ */
+int unit_test_file_exists(const char *path);
+
+/**
+ * Let no file grow above a size, to test what a program does on a full disk: a write fails
+ * with EFBIG there. unit_test_lift_file_limit() ends it. Both need POSIX.
+ *
+ * It holds for the whole process and each file it writes, also for one that takes its results.
+ * So a test prints nothing in between. A file that is larger already stays as it is.
+ *
+ * @param size_t size
+ *   How many bytes a file may have.
+ *
+ * @return int
+ *   0 on success; 1 when a limit is set already, or the system refuses it.
+ */
+int unit_test_limit_file_size(size_t size);
+
+/**
+ * Set the size that a file may have back to what it was before unit_test_limit_file_size(). errno
+ * stays as it is, so that a test can look at the reason of its call afterwards.
+ *
+ * @return int
+ *   0 on success; 1 when no limit is set, or the system refuses it.
+ */
+int unit_test_lift_file_limit(void);
+
+/**
  * Keep what the program writes to the standard error from here on, to test the
  * message of one call, or that there is none. unit_test_take_errors() gives it, and
  * brings the standard error back. Both need POSIX.
@@ -759,6 +882,31 @@ struct unit_test_planned_numbers {
 double unit_test_next_number(void *planned);
 
 /**
+ * Set the program to a language in which numbers look different, and check that 0.5 does. A
+ * failure prints a line. unit_test_leave_language() ends it.
+ *
+ * A machine without the language is a failure, and no reason to leave the tests out: nobody
+ * would notice that they don't run.
+ *
+ * No other thread may run in between: the language belongs to the whole program.
+ *
+ * @param const char *language
+ *   The language, as setlocale() takes it, such as "es_ES.utf8".
+ * @param const char *half
+ *   How it writes 0.5, such as "0,5".
+ *
+ * @return int
+ *   0 on success. 1 when the machine doesn't have the language, it writes 0.5 in another way,
+ *   or a pointer is NULL. The program is set to "C" then.
+ */
+int unit_test_enter_language(const char *language, const char *half);
+
+/**
+ * Set the program back to "C", the language in which each program starts.
+ */
+void unit_test_leave_language(void);
+
+/**
  * A function that runs one group of tests, such as run_parser_unit_tests().
  *
  * @return int
@@ -815,6 +963,19 @@ struct unit_test_group {
  *   when ten counts never gave the same number twice in a row.
  */
 int unit_test_count_open_files(void);
+
+/**
+ * Count the open files that a program would get when this one started it: those without
+ * FD_CLOEXEC, with the three standard streams.
+ *
+ * A test counts before a file is opened and while it is open. The rules of
+ * unit_test_count_open_files() hold for it too, also the one for other threads.
+ *
+ * @return int
+ *   How many there are; -1 when the limit can't be found out, or when ten counts never gave
+ *   the same number twice in a row.
+ */
+int unit_test_count_inherited_files(void);
 
 /**
  * Run the groups of a test program one after the other, and print a line for each
@@ -913,5 +1074,94 @@ typedef int (*unit_test_reader_function)(const char *text, size_t length, void *
  *   behind it aren't tried. 1 when a pointer is NULL.
  */
 int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader_function reader, void *context);
+
+/**
+ * A function that calculates one number, mostly a loss, from the values that
+ * unit_test_measure_slopes() moves.
+ *
+ * It finds the values in its context, and gives the same number for the same values each time:
+ * a dropout needs the same draws in each call, and a training a learning rate of 0.
+ *
+ * @param void *context
+ *   What the caller of unit_test_measure_slopes() has given.
+ *
+ * @return double
+ *   The number; NAN when it can't be calculated.
+ */
+typedef double (*unit_test_loss_function)(void *context);
+
+/**
+ * Measure how a loss changes with each of some values, to check the gradient that a backward
+ * pass has calculated: unit_test_array() compares the two.
+ *
+ * Each value is moved by one step and by two steps, up and down, and gets its own number back.
+ * The slope comes from these four losses. Its error shrinks with the fourth power of the step.
+ * But a very small step loses digits: with values around 1, 1e-4 is a good step, and with 1e-6
+ * the error is about a hundred times as large.
+ *
+ *   int status = unit_test_measure_slopes(weights, count, 1e-4, calculate_loss, &network, slopes);
+ *   failure_count += unit_test_report("the slopes", status == 0, "can be measured");
+ *   failure_count += unit_test_array("the gradient", gradient, slopes, count, 1e-8);
+ *
+ * A function with a kink, such as max(0, x), has no slope there: no value may lie within two
+ * steps of it.
+ *
+ * @param double *values
+ *   The values: weights, or an input. The loss function reads them here.
+ * @param size_t count
+ *   How many values there are, at least 1.
+ * @param double step
+ *   How far a value is moved: more than 0, and finite.
+ * @param unit_test_loss_function calculate_loss
+ *   Calculates the loss. When it also writes a gradient, as a training does, that has to be
+ *   another array than the one that is checked, or a copy is checked.
+ * @param void *context
+ *   What it gets with each call.
+ * @param double *slopes_out
+ *   Receives a slope for each value.
+ *
+ * @return int
+ *   0 on success. 1 when a slope isn't finite, because a loss is an infinity or NAN; the
+ *   others are right then. Also 1 when there is no value, the step is wrong, or a pointer
+ *   other than the context is NULL; nothing is written then.
+ */
+int unit_test_measure_slopes(double *values, size_t count, double step, unit_test_loss_function calculate_loss, void *context, double *slopes_out);
+
+/**
+ * What one thread of unit_test_run_threads() runs.
+ *
+ * @param void *argument
+ *   Its own argument.
+ *
+ * @return int
+ *   0 when its part of the test went well; anything else is a failure.
+ */
+typedef int (*unit_test_thread_function)(void *argument);
+
+/**
+ * The most threads that unit_test_run_threads() starts.
+ */
+#define UNIT_TEST_MOST_THREADS 64
+
+/**
+ * Run a function on several threads at the same time, and wait for all of them.
+ *
+ * No thread begins before the last one has started. Otherwise the first one would often be
+ * through before the second one starts, and the test would never see two at once. It needs the
+ * threads of C11.
+ *
+ * @param unit_test_thread_function function
+ *   The function.
+ * @param void *const *arguments
+ *   An argument for each thread. One of them may be NULL.
+ * @param size_t count
+ *   How many threads there are, from 1 to UNIT_TEST_MOST_THREADS.
+ *
+ * @return size_t
+ *   How many threads failed: they couldn't start, or gave something else than 0. The others run
+ *   also when one can't start. 1 when the count is wrong, or a pointer is NULL; no thread runs
+ *   then.
+ */
+size_t unit_test_run_threads(unit_test_thread_function function, void *const *arguments, size_t count);
 
 #endif // TEST_H

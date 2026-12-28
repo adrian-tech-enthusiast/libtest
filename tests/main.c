@@ -9,11 +9,15 @@
 #include "error_unit_tests.h"
 #include "file_unit_tests.h"
 #include "folder_unit_tests.h"
+#include "language_unit_tests.h"
 #include "number_unit_tests.h"
 #include "open_files_unit_tests.h"
 #include "output_unit_tests.h"
 #include "shared_memory_unit_tests.h"
+#include "slopes_unit_tests.h"
 #include "stream_unit_tests.h"
+#include "system_file_unit_tests.h"
+#include "threads_unit_tests.h"
 
 /**
  * Run the unit tests. The checks that have to fail are in failures_main.c.
@@ -26,11 +30,15 @@ int main(void) {
     {"the numbers", run_number_unit_tests},
     {"the streams", run_stream_unit_tests},
     {"the files", run_file_unit_tests},
+    {"the paths and the limit", run_system_file_unit_tests},
     {"the errors", run_error_unit_tests},
     {"the damaged texts", run_damaged_unit_tests},
     {"the open files", run_open_files_unit_tests},
     {"the output", run_output_unit_tests},
-    {"the arrays that share memory", run_shared_memory_unit_tests}
+    {"the arrays that share memory", run_shared_memory_unit_tests},
+    {"the slopes", run_slopes_unit_tests},
+    {"the language", run_language_unit_tests},
+    {"the threads", run_threads_unit_tests}
   };
   // Its tests need a program that is in no folder of its own.
   const struct unit_test_group folder_group = {"the folder", run_folder_unit_tests};

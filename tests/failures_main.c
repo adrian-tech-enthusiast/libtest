@@ -10,6 +10,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <float.h>
+#include <locale.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -421,27 +422,14 @@ static void show_unit_test_valuef(void) {
 }
 
 /**
- * Tell whether a long double has more digits than a double here. Valgrind calculates with 64
- * bits, and so do some machines.
- *
- * @return int
- *   1 when it has; otherwise 0.
- */
-static int has_long_digits(void) {
-  // The number comes from a text: gcc would work the sum out itself, with all digits.
-  long double one = strtold("1", NULL);
-  long double next = one + LDBL_EPSILON;
-  return next > one;
-}
-
-/**
  * Compare the numbers of both tables as long doubles.
  */
 static void show_unit_test_valuel(void) {
   printf("\nunit_test_valuel()\n");
   show_long_doubles(value_cases, VALUE_COUNT);
   // Valgrind has no infinite long double. A double prints the same lines there.
-  if (has_long_digits()) {
+  double epsilon = unit_test_long_double_epsilon();
+  if (epsilon < DBL_EPSILON) {
     show_long_doubles(infinity_cases, INFINITY_COUNT);
   } else {
     show_doubles(infinity_cases, INFINITY_COUNT);
@@ -1381,6 +1369,27 @@ static void show_wrong_descriptions(void) {
 }
 
 /**
+ * Ask for a language that can't be set, or that writes 0.5 in another way. Afterwards, the
+ * program has the language of its start.
+ */
+static void show_refused_languages(void) {
+  const char *const languages[][2] = {
+    {"xx_XX.utf8", "0.5"},
+    {NULL, "0.5"},
+    {"C", "0,5"},
+    {"es_ES.utf8", "0.5"},
+    {"es_ES.utf8", NULL},
+  };
+  printf("\nunit_test_enter_language()\n");
+  for (size_t i = 0; i < sizeof(languages) / sizeof(languages[0]); i++) {
+    int result = unit_test_enter_language(languages[i][0], languages[i][1]);
+    show(result);
+    const char *name = setlocale(LC_ALL, NULL);
+    printf("  the language is \"%s\"\n", name);
+  }
+}
+
+/**
  * Call every function that prints, also with what has to fail. The output is
  * compared with expected/failures.txt.
  *
@@ -1412,5 +1421,6 @@ int main(void) {
   show_damaged_texts();
   show_shared_memory();
   show_wrong_descriptions();
+  show_refused_languages();
   return EXIT_SUCCESS;
 }

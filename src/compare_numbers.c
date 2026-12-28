@@ -1,15 +1,15 @@
 /**
  * @file compare_numbers.c
- * @brief Compare two numbers: with a tolerance, or with their signs. compare_arrays.c takes the same
- *   comparison for each number of an array.
+ * @brief Compare two numbers, with a tolerance or with their signs, and find the right tolerance.
+ *   compare_arrays.c takes the same comparisons for each number of an array.
  */
 
 #include <float.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "../include/test.h"
 #include "check.h"
-#include "compare_numbers.h"
 
 /**
  * A comparison of two numbers, as a failure shows it.
@@ -45,45 +45,6 @@ struct comparison {
   int precision;
 };
 
-/** {@inheritdoc} */
-int unit_test_internal_is_close(double actual, double expected, double tolerance) {
-  // When only the first one is not a number, each comparison below says no.
-  if (isnan(expected)) {
-    return isnan(actual) ? 1 : 0;
-  }
-  // The difference of two infinities is not a number, so they are compared first.
-  if (actual == expected) {
-    return 1;
-  }
-  double difference = fabs(actual - expected);
-  return difference <= tolerance;
-}
-
-/**
- * Tell whether two long doubles differ by a tolerance or less, as unit_test_internal_is_close()
- * does.
- *
- * @param long double actual
- *   The number to check.
- * @param long double expected
- *   What it has to be.
- * @param long double tolerance
- *   The largest difference that passes: 0 or more, and finite.
- *
- * @return int
- *   1 when they do; otherwise 0.
- */
-static int is_closel(long double actual, long double expected, long double tolerance) {
-  if (isnan(expected)) {
-    return isnan(actual) ? 1 : 0;
-  }
-  if (actual == expected) {
-    return 1;
-  }
-  long double difference = fabsl(actual - expected);
-  return difference <= tolerance;
-}
-
 /**
  * Compare two numbers, and print the result.
  *
@@ -96,7 +57,7 @@ static int is_closel(long double actual, long double expected, long double toler
  *   0 when the check passed; otherwise 1.
  */
 static int check_comparison(const char *name, const struct comparison *comparison) {
-  if (unit_test_internal_is_close(comparison->actual, comparison->expected, comparison->tolerance)) {
+  if (unit_test_is_close(comparison->actual, comparison->expected, comparison->tolerance)) {
     return unit_test_internal_pass(name);
   }
   int precision = comparison->precision;
@@ -128,7 +89,7 @@ int unit_test_valuel(const char *name, long double actual, long double expected,
   if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
-  if (is_closel(actual, expected, tolerance)) {
+  if (unit_test_is_closel(actual, expected, tolerance)) {
     return unit_test_internal_pass(name);
   }
   printf("[Failed] %s: it is %.*Lg, and %.*Lg is expected, within %.*Lg.\n", name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, LDBL_DECIMAL_DIG, tolerance);
@@ -160,4 +121,50 @@ int unit_test_is_same_numberl(long double first, long double second) {
   int is_first_negative = signbit(first) ? 1 : 0;
   int is_second_negative = signbit(second) ? 1 : 0;
   return first == second && is_first_negative == is_second_negative;
+}
+
+/** {@inheritdoc} */
+int unit_test_is_close(double actual, double expected, double tolerance) {
+  // When only the first one is not a number, each comparison below says no.
+  if (isnan(expected)) {
+    return isnan(actual) ? 1 : 0;
+  }
+  // The difference of two infinities is not a number, so they are compared first.
+  if (actual == expected) {
+    return 1;
+  }
+  double difference = fabs(actual - expected);
+  return difference <= tolerance;
+}
+
+/** {@inheritdoc} */
+int unit_test_is_closel(long double actual, long double expected, long double tolerance) {
+  if (isnan(expected)) {
+    return isnan(actual) ? 1 : 0;
+  }
+  if (actual == expected) {
+    return 1;
+  }
+  long double difference = fabsl(actual - expected);
+  return difference <= tolerance;
+}
+
+/** {@inheritdoc} */
+long double unit_test_tolerance(long double expected, double part) {
+  // An infinity minus itself is not a number. isfinite() takes one for a number under Valgrind,
+  // where the largest long double is an infinity too.
+  long double nothing = expected - expected;
+  return (nothing == 0.0L) ? fabsl(expected) * (long double)part : 0.0L;
+}
+
+/** {@inheritdoc} */
+double unit_test_long_double_epsilon(void) {
+  // The number comes from a text: gcc would work the sum out itself, with all digits.
+  long double one = strtold("1", NULL);
+  double distance = DBL_EPSILON;
+  // Half of the right distance is rounded away.
+  while (one + ((long double)distance / 2.0L) > one) {
+    distance /= 2.0;
+  }
+  return distance;
 }

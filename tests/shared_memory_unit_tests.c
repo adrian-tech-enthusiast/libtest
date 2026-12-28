@@ -11,7 +11,6 @@
 #include <stdlib.h>
 #include "../include/test.h"
 #include "kept_output.h"
-#include "long_digits.h"
 #include "shared_memory_unit_tests.h"
 #include "system_wrapper.h"
 
@@ -321,7 +320,8 @@ static int enlarge_first(void *const *arrays, void *context) {
  *   How many checks failed.
  */
 static int check_last_digits(void) {
-  if (!has_long_digits()) {
+  double epsilon = unit_test_long_double_epsilon();
+  if (epsilon == DBL_EPSILON) {
     return 0;
   }
   static const struct unit_test_shared_array arrays[] = {

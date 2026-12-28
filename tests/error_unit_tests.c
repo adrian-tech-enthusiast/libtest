@@ -49,11 +49,6 @@
 #define PATH_SIZE 300
 
 /**
- * The file numbers that are looked at, which is more than the tests have open.
- */
-#define DESCRIPTOR_LIMIT 64
-
-/**
  * The room for the name of a check.
  */
 #define NAME_SIZE 128
@@ -254,23 +249,6 @@ static long keep_text(const char *printed, char *text, size_t size) {
 }
 
 /**
- * Count the open files that a program gets which the test starts.
- *
- * @return int
- *   Their number.
- */
-static int count_inherited_files(void) {
-  int count = 0;
-  for (int descriptor = 0; descriptor < DESCRIPTOR_LIMIT; descriptor++) {
-    int flags = fcntl(descriptor, F_GETFD);
-    if (flags != -1 && (flags & FD_CLOEXEC) == 0) {
-      count++;
-    }
-  }
-  return count;
-}
-
-/**
  * Check two calls, one after the other: one that prints, and one that prints nothing.
  *
  * @return int
@@ -322,9 +300,9 @@ static int check_bytes(void) {
  */
 static int check_kept_file(void) {
   int real_errors = start_test();
-  int inherited_count = count_inherited_files();
+  int inherited_count = unit_test_count_inherited_files();
   int status = unit_test_keep_errors(KEPT_FOLDER);
-  int next_count = count_inherited_files();
+  int next_count = unit_test_count_inherited_files();
   char path[PATH_SIZE];
   int file_count = find_kept_file(path);
   size_t path_length = strlen(path);
