@@ -47,8 +47,15 @@ static double find_loss_at(double *value, double number, unit_test_loss_function
  */
 static double measure_slope(double *value, double step, unit_test_loss_function calculate_loss, void *context) {
   double number = *value;
-  double loss_above = find_loss_at(value, number + step, calculate_loss, context);
-  double loss_below = find_loss_at(value, number - step, calculate_loss, context);
+  double number_above = number + step;
+  double number_below = number - step;
+
+  // A step that moves nothing gives the same loss each time, and that would look like a slope of 0.
+  if (number_above == number || number_below == number) {
+    return (double)NAN;
+  }
+  double loss_above = find_loss_at(value, number_above, calculate_loss, context);
+  double loss_below = find_loss_at(value, number_below, calculate_loss, context);
   double loss_far_above = find_loss_at(value, number + (2.0 * step), calculate_loss, context);
   double loss_far_below = find_loss_at(value, number - (2.0 * step), calculate_loss, context);
   *value = number;

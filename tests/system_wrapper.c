@@ -10,7 +10,6 @@
 
 #include <errno.h>
 #include <fcntl.h>
-#include <poll.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -166,21 +165,6 @@ int __real_dup2(int descriptor, int second_descriptor);
  *   What the command gives; -1 when it fails.
  */
 int __real_fcntl(int descriptor, int command, int number);
-
-/**
- * Call the system's poll(), under the name that the linker gives it.
- *
- * @param struct pollfd *questions
- *   The file numbers; each one gets its answer.
- * @param nfds_t count
- *   How many there are.
- * @param int time
- *   How long to wait for an event, in milliseconds.
- *
- * @return int
- *   How many numbers have an answer; -1 when it fails.
- */
-int __real_poll(struct pollfd *questions, nfds_t count, int time);
 
 /**
  * Call the system's getcwd(), under the name that the linker gives it.
@@ -354,19 +338,29 @@ static int is_thread_slow = 0;
 static atomic_size_t thread_count = 0;
 
 /**
- * The number that grows at a second of the planned clock; NULL while the clock is the real one.
+ * How many milliseconds later the planned clock is each time that somebody asks for it.
+ */
+#define CLOCK_STEP 250
+
+/**
+ * The milliseconds at which the planned clock starts: no whole second.
+ */
+#define CLOCK_START 750
+
+/**
+ * The number that grows at a time of the planned clock; NULL while the clock is the real one.
  */
 static atomic_int *planned_number = NULL;
 
 /**
- * The second at which it grows.
+ * When it grows, in milliseconds from the start.
  */
 static int planned_arrival = 0;
 
 /**
- * What the planned clock says next.
+ * What the planned clock says next, in milliseconds from the start.
  */
-static int next_second = 0;
+static int next_time = 0;
 
 /**
  * How many bytes the last malloc() asked for.
@@ -389,7 +383,7 @@ static long open_max_value = 0;
 static int open_max_is_set = 0;
 
 /**
- * How many file numbers poll() was asked about.
+ * How many times fcntl() was asked about a file number.
  */
 static size_t question_count = 0;
 
@@ -445,12 +439,12 @@ size_t system_wrapper_thread_count(void) {
 void system_wrapper_plan_clock(atomic_int *number, int arrival) {
   planned_number = number;
   planned_arrival = arrival;
-  next_second = 0;
+  next_time = 0;
 }
 
 /** {@inheritdoc} */
-int system_wrapper_clock_seconds(void) {
-  return next_second - 1;
+int system_wrapper_clock_time(void) {
+  return next_time - CLOCK_STEP;
 }
 
 /** {@inheritdoc} */
@@ -576,9 +570,27 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
   return __real_dup2(descriptor, second_descriptor);
 }
 
+/**
+ * Answer a question about the file that seems to come and go.
+ *
+ * @return int
+ *   0, the flags of an open file, or -1 when it is closed: the other answer than the time before.
+ */
+static int flicker(void) {
+  int answer = (flicker_is_open != 0) ? 0 : -1;
+  flicker_is_open = 1 - flicker_is_open;
+  flicker_count--;
+  return answer;
+}
+
 /** {@inheritdoc} */
 int __wrap_fcntl(int descriptor, int command, int number) {
   if (command == F_GETFD) {
+    question_count++;
+    if (flicker_count > 0 && descriptor == flicker_descriptor) {
+      return flicker();
+    }
+
     // A call with two arguments: number is not read, and 0 stands in its place for the real call.
     return __real_fcntl(descriptor, command, 0);
   }
@@ -586,39 +598,6 @@ int __wrap_fcntl(int descriptor, int command, int number) {
     return -1;
   }
   return __real_fcntl(descriptor, command, number);
-}
-
-/**
- * Change the answer about the file number that seems to come and go.
- *
- * @param struct pollfd *question
- *   The question about it, with the system's answer.
- */
-static void flicker(struct pollfd *question) {
-  question->revents = (flicker_is_open != 0) ? 0 : POLLNVAL;
-  flicker_is_open = 1 - flicker_is_open;
-  flicker_count--;
-}
-
-/** {@inheritdoc} */
-int __wrap_poll(struct pollfd *questions, nfds_t count, int time) {
-  if (failing_call == SYSTEM_CALL_POLL) {
-    return -1;
-  }
-  question_count += count;
-  int answer_count = __real_poll(questions, count, time);
-  for (nfds_t i = 0; i < count; i++) {
-    if (flicker_count > 0 && questions[i].fd == flicker_descriptor) {
-      flicker(&questions[i]);
-    }
-  }
-  return answer_count;
-}
-
-/** {@inheritdoc} */
-int __wrap___poll_chk(struct pollfd *questions, nfds_t count, int time, size_t room) {
-  (void)room;
-  return __wrap_poll(questions, count, time);
 }
 
 /** {@inheritdoc} */
@@ -720,10 +699,15 @@ int __wrap_clock_gettime(clockid_t clock, struct timespec *now) {
   if (planned_number == NULL || clock != CLOCK_MONOTONIC) {
     return __real_clock_gettime(clock, now);
   }
-  *now = (struct timespec){.tv_sec = next_second};
-  if (next_second == planned_arrival) {
+  int time = next_time;
+  next_time += CLOCK_STEP;
+  if (time == planned_arrival) {
     atomic_fetch_add(planned_number, 1);
   }
-  next_second++;
+  if (failing_call == SYSTEM_CALL_CLOCK_GETTIME) {
+    return -1;
+  }
+  int milliseconds = CLOCK_START + time;
+  *now = (struct timespec){.tv_sec = milliseconds / 1000, .tv_nsec = (milliseconds % 1000) * 1000000L};
   return 0;
 }

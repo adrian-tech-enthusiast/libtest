@@ -209,6 +209,45 @@ static int check_infinite_losses(void) {
 }
 
 /**
+ * Measure the slope of one large number, whose loss never changes.
+ *
+ * @param double number
+ *   The number.
+ * @param double step
+ *   The step.
+ * @param int expected_status
+ *   What the measurement has to give. With 1, the slope has to be NAN.
+ * @param const char *name
+ *   What the case shows.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_large_number(double number, double step, int expected_status, const char *name) {
+  double value = number;
+  double slope = 99;
+  int status = unit_test_measure_slopes(&value, 1, step, give_constant, NULL, &slope);
+  double expected_slope = (expected_status == 0) ? 0.0 : (double)NAN;
+  int is_slope_right = unit_test_is_close(slope, expected_slope, 0);
+  int is_same = unit_test_is_same_number(value, number);
+  return unit_test_report(SLOPES, status == expected_status && is_slope_right != 0 && is_same != 0, name);
+}
+
+/**
+ * Check numbers that are so large that a step moves them nowhere. Around 2 to the power of 43, the
+ * next larger double is 2 to the power of -9 away, and the next smaller one half of that.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_small_steps(void) {
+  int failure_count = check_large_number(1e13, 1e-4, 1, "a step that is too small for its number");
+  failure_count += check_large_number(0x1p43, 0x1p-10, 1, "a step that moves a number only down");
+  failure_count += check_large_number(-0x1p43, 0x1p-10, 1, "a step that moves a number only up");
+  return failure_count + check_large_number(0x1p43, 0x1p-9, 0, "a step to the next number");
+}
+
+/**
  * One wrong call.
  */
 struct refused_case {
@@ -283,6 +322,7 @@ int run_slopes_unit_tests(void) {
   int failure_count = check_known_slopes();
   failure_count += check_error_of_step();
   failure_count += check_infinite_losses();
+  failure_count += check_small_steps();
   failure_count += check_refusals();
   if (failure_count > 0) {
     printf("%d checks of the slopes failed.\n", failure_count);

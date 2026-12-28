@@ -179,6 +179,11 @@ static const struct close_case close_cases[] = {
   {"the two infinities", INFINITY, -INFINITY, 100, 0},
   {"an infinity, where a number is expected", INFINITY, 1.5, 100, 0},
   {"a number, where an infinity is expected", 1.5, INFINITY, 100, 0},
+  {"an infinite tolerance", 1.5, 1.5, INFINITY, 0},
+  {"an infinite tolerance, and an infinity where a number is expected", INFINITY, 1.5, INFINITY, 0},
+  {"a tolerance below 0", 1.5, 1.5, -0.25, 0},
+  {"a tolerance that isn't a number", 1.5, 1.5, NAN, 0},
+  {"a tolerance that isn't a number, and not a number twice", NAN, NAN, NAN, 0},
 };
 
 /**

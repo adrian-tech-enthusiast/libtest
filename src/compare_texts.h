@@ -14,6 +14,11 @@
 #define UNIT_TEST_SHOWN_LENGTH 60
 
 /**
+ * The room for one byte as a line shows it, <0a> at most, and a zero byte.
+ */
+#define UNIT_TEST_SHOWN_BYTE_SIZE 5
+
+/**
  * A text, from the first byte that a line shows.
  */
 struct shown_text {
@@ -69,13 +74,18 @@ struct text_difference {
 };
 
 /**
- * Print one byte: a printable one of ASCII as it is, and every other one as its two
- * hexadecimal digits, such as <0a>.
+ * Write one byte as a line shows it: a printable one of ASCII as it is, and every other one as
+ * its two hexadecimal digits, such as <0a>.
  *
+ * @param char *shown
+ *   Receives it with a zero byte: UNIT_TEST_SHOWN_BYTE_SIZE bytes at most.
  * @param unsigned char byte
  *   The byte.
+ *
+ * @return size_t
+ *   How many characters it has.
  */
-void unit_test_internal_print_byte(unsigned char byte);
+size_t unit_test_internal_show_byte(char *shown, unsigned char byte);
 
 /**
  * Find where two texts begin in the line of a failure. Two that fit are shown from their

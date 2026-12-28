@@ -6,7 +6,6 @@
 #ifndef SYSTEM_WRAPPER_H
 #define SYSTEM_WRAPPER_H
 
-#include <poll.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -86,11 +85,6 @@ enum system_call {
   SYSTEM_CALL_FCNTL,
 
   /**
-   * poll() fails.
-   */
-  SYSTEM_CALL_POLL,
-
-  /**
    * getcwd() can't find out the folder.
    */
   SYSTEM_CALL_GETCWD,
@@ -114,6 +108,11 @@ enum system_call {
    * thrd_join() waits for the thread, and doesn't say what it gave.
    */
   SYSTEM_CALL_THRD_JOIN,
+
+  /**
+   * clock_gettime() can't read the planned clock, which goes on.
+   */
+  SYSTEM_CALL_CLOCK_GETTIME,
 };
 
 /**
@@ -161,14 +160,15 @@ void system_wrapper_slow_threads(int is_slow);
 size_t system_wrapper_thread_count(void);
 
 /**
- * Give clock_gettime() a planned clock in the place of the one that nobody can set. It starts at 0,
- * and is one second later each time that somebody asks for it. At a planned second a number grows
- * by 1, as if another thread had come. A wait that asks for another clock never sees it grow.
+ * Give clock_gettime() a planned clock in the place of the one that nobody can set. It starts
+ * between two whole seconds, and is a quarter of a second later each time that somebody asks for
+ * it. At a planned time a number grows by 1, as if another thread had come. A wait that asks for
+ * another clock never sees it grow.
  *
  * @param atomic_int *number
  *   The number; NULL for the real clock again.
  * @param int arrival
- *   The second at which it grows.
+ *   When it grows, in milliseconds from the start: a multiple of 250.
  */
 void system_wrapper_plan_clock(atomic_int *number, int arrival);
 
@@ -176,9 +176,9 @@ void system_wrapper_plan_clock(atomic_int *number, int arrival);
  * Tell what the planned clock has said last.
  *
  * @return int
- *   The second.
+ *   The milliseconds from its start.
  */
-int system_wrapper_clock_seconds(void);
+int system_wrapper_clock_time(void);
 
 /**
  * Give the size of the block that the last malloc() was asked for.
@@ -213,7 +213,7 @@ void system_wrapper_open_max(long value);
 void system_wrapper_restore_open_max(void);
 
 /**
- * Let a file seem to come and go: of the next questions about this file number, poll()
+ * Let a file seem to come and go: of the next questions about this file number, fcntl()
  * says to the first that a file is open, to the second that none is, and so on.
  *
  * @param int descriptor
@@ -224,7 +224,7 @@ void system_wrapper_restore_open_max(void);
 void system_wrapper_flicker(int descriptor, int answer_count);
 
 /**
- * Tell how many file numbers poll() was asked about.
+ * Tell how many times fcntl() was asked about a file number, with F_GETFD.
  *
  * @return size_t
  *   Their number in all calls since the program started.
@@ -388,39 +388,6 @@ int __wrap_dup2(int descriptor, int second_descriptor);
  *   What the command gives; -1 when it fails.
  */
 int __wrap_fcntl(int descriptor, int command, int number);
-
-/**
- * Take the place of poll(). The linker sends each call of it here.
- *
- * @param struct pollfd *questions
- *   The file numbers; each one gets its answer.
- * @param nfds_t count
- *   How many there are.
- * @param int time
- *   How long to wait for an event, in milliseconds.
- *
- * @return int
- *   How many numbers have an answer; -1 when it fails.
- */
-int __wrap_poll(struct pollfd *questions, nfds_t count, int time);
-
-/**
- * Take the place of __poll_chk(), and do what __wrap_poll() does. With _FORTIFY_SOURCE, gcc
- * calls this one in place of poll() where it can't prove that the count fits.
- *
- * @param struct pollfd *questions
- *   The file numbers; each one gets its answer.
- * @param nfds_t count
- *   How many there are.
- * @param int time
- *   How long to wait for an event, in milliseconds.
- * @param size_t room
- *   How many bytes the questions have; not used.
- *
- * @return int
- *   How many numbers have an answer; -1 when it fails.
- */
-int __wrap___poll_chk(struct pollfd *questions, nfds_t count, int time, size_t room);
 
 /**
  * Take the place of sysconf(). The linker sends each call of it here.

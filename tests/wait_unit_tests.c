@@ -2,8 +2,8 @@
  * @file wait_unit_tests.c
  * @brief The tests of the wait for another thread.
  *
- * The clock is a planned one here: it goes on by a second each time that somebody asks for it.
- * So a wait of a minute takes no time, and the test knows how long it was.
+ * The clock is a planned one here: it goes on by a quarter of a second each time that somebody asks
+ * for it. So a wait of a minute takes no time, and the test knows how long it was.
  */
 
 #include <stdatomic.h>
@@ -20,35 +20,35 @@
 #define WAIT "unit_test_wait_for()"
 
 /**
- * A second at which no wait lasts any more. The number comes then, so that a wait without an end
- * fails here and doesn't hang.
+ * A time at which no wait lasts any more, in milliseconds. The number comes then, so that a wait
+ * without an end fails here and doesn't hang.
  */
-#define MUCH_TOO_LATE 1000
+#define MUCH_TOO_LATE 1000000
 
 /**
  * Wait until a number is 2, and check the answer and the time. One thread seems to be there
- * already, and the second one comes at a planned second.
+ * already, and the second one comes at a planned time.
  *
  * @param int arrival
- *   The second at which it comes.
+ *   When it comes, in milliseconds.
  * @param int expected_answer
  *   What the wait has to give.
- * @param int expected_seconds
- *   How long it has to last.
+ * @param int expected_time
+ *   How long it has to last, in milliseconds.
  * @param const char *name
  *   What the case shows.
  *
  * @return int
  *   How many checks failed.
  */
-static int check_wait(int arrival, int expected_answer, int expected_seconds, const char *name) {
+static int check_wait(int arrival, int expected_answer, int expected_time, const char *name) {
   atomic_int number = 1;
   system_wrapper_plan_clock(&number, arrival);
   int answer = unit_test_wait_for(&number, 2);
-  int seconds = system_wrapper_clock_seconds();
+  int time = system_wrapper_clock_time();
   system_wrapper_plan_clock(NULL, 0);
   int failure_count = unit_test_report(WAIT, answer == expected_answer, name);
-  return failure_count + unit_test_value(name, seconds, expected_seconds, 0);
+  return failure_count + unit_test_value(name, time, expected_time, 0);
 }
 
 /**
@@ -84,7 +84,7 @@ static int wait_in_vain(void *argument) {
 }
 
 /**
- * Check that a wait on another thread doesn't last either, after one has ended without its number.
+ * Check that a wait on another thread is a short one too, after one has ended without its number.
  *
  * @return int
  *   How many checks failed.
@@ -94,9 +94,22 @@ static int check_other_thread(void) {
   void *arguments[1] = {&number};
   system_wrapper_plan_clock(&number, MUCH_TOO_LATE);
   size_t failed_count = unit_test_run_threads(wait_in_vain, arguments, 1);
-  int seconds = system_wrapper_clock_seconds();
+  int time = system_wrapper_clock_time();
   system_wrapper_plan_clock(NULL, 0);
-  return unit_test_report(WAIT, failed_count == 0 && seconds == 1, "the next wait on another thread doesn't last");
+  return unit_test_report(WAIT, failed_count == 0 && time == 1000, "the next wait on another thread lasts a second");
+}
+
+/**
+ * Check a wait whose clock fails.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_failing_clock(void) {
+  system_wrapper_fail(SYSTEM_CALL_CLOCK_GETTIME);
+  int failure_count = check_wait(MUCH_TOO_LATE, 0, 250, "a clock that fails ends the wait");
+  system_wrapper_fail(SYSTEM_CALL_NONE);
+  return failure_count;
 }
 
 /** {@inheritdoc} */
@@ -104,12 +117,14 @@ int run_wait_unit_tests(void) {
   int failure_count = check_reached_number("a number that is there already");
   int missing_answer = unit_test_wait_for(NULL, 0);
   failure_count += unit_test_report(WAIT, missing_answer == 0, "no number");
-  failure_count += check_wait(1, 1, 1, "the number comes at once");
-  failure_count += check_wait(59, 1, 59, "the number comes in the last second");
+  failure_count += check_wait(250, 1, 250, "the number comes at once");
+  failure_count += check_failing_clock();
+  failure_count += check_wait(59750, 1, 59750, "the number comes in the last second");
 
-  // From here on no wait lasts.
-  failure_count += check_wait(MUCH_TOO_LATE, 0, 60, "the number never comes");
-  failure_count += check_wait(MUCH_TOO_LATE, 0, 1, "the next wait doesn't last");
+  // From here on a wait lasts a second at most.
+  failure_count += check_wait(MUCH_TOO_LATE, 0, 60000, "the number never comes");
+  failure_count += check_wait(MUCH_TOO_LATE, 0, 1000, "the next wait lasts a second");
+  failure_count += check_wait(750, 1, 750, "the number comes within that second");
   failure_count += check_other_thread();
   failure_count += check_reached_number("a number that is there already, after a wait that failed");
   if (failure_count > 0) {

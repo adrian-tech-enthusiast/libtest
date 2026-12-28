@@ -1,0 +1,463 @@
+/**
+ * @file lines_unit_tests.c
+ * @brief The tests of the lines of checks that fail on several threads at once: each line is whole,
+ *   because it is printed with one call.
+ */
+
+/**
+ * C11 can't start a second process, so this file asks for POSIX.
+ */
+#define _POSIX_C_SOURCE 200809L
+
+#include <signal.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include "../include/test.h"
+#include "close_stream.h"
+#include "kept_output.h"
+#include "lines_unit_tests.h"
+
+/**
+ * How many threads print at once.
+ */
+#define THREAD_COUNT 8
+
+/**
+ * How many times each thread makes each check. With 100 times, the threads of a busy machine run
+ * one after the other, and no two lines can mix.
+ */
+#define ROUND_COUNT 1000
+
+/**
+ * The checks that a thread makes: those whose line has several parts.
+ */
+#define CHECK_COUNT 3
+
+/**
+ * How many lines all threads print.
+ */
+#define LINE_COUNT (THREAD_COUNT * ROUND_COUNT * CHECK_COUNT)
+
+/**
+ * The room for all lines: none of them has 128 characters.
+ */
+#define OUTPUT_SIZE ((size_t)LINE_COUNT * 128)
+
+/**
+ * The room for one line of a process.
+ */
+#define MESSAGE_SIZE 512
+
+/**
+ * The line of each check.
+ */
+static const char *const expected_lines[CHECK_COUNT] = {
+  "[Failed] the text: at index 3, it is \"one\", and \"one<0a>\" is expected.\n",
+  "[Failed] the bits: at index 1, 2 has the bits 4000000000000000, and 3 has 4008000000000000.\n",
+  "[Failed] the streams: at index 1, the first stream has \"b\", and the second has \"<0a>\".\n",
+};
+
+/**
+ * Make checks that fail, again and again.
+ *
+ * @param void *argument
+ *   Not used: each thread prints the same lines.
+ *
+ * @return int
+ *   0 when every check failed; otherwise 1.
+ */
+static int fail_checks(void *argument) {
+  (void)argument; // The library gives one to every thread.
+  const double first_numbers[2] = {1, 2};
+  const double second_numbers[2] = {1, 3};
+  FILE *first = unit_test_open_text("ab", 2);
+  FILE *second = unit_test_open_text("a\n", 2);
+  int failure_count = 0;
+  for (int i = 0; i < ROUND_COUNT; i++) {
+    failure_count += unit_test_text("the text", "one", "one\n");
+    failure_count += unit_test_identical("the bits", first_numbers, second_numbers, 2);
+    failure_count += unit_test_streams("the streams", first, second);
+  }
+  close_stream(first);
+  close_stream(second);
+  return (failure_count == ROUND_COUNT * CHECK_COUNT) ? 0 : 1;
+}
+
+/**
+ * Tell whether a text begins with one of the expected lines.
+ *
+ * @param const char *text
+ *   The text.
+ *
+ * @return int
+ *   1 when it does; otherwise 0.
+ */
+static int begins_with_line(const char *text) {
+  for (size_t i = 0; i < CHECK_COUNT; i++) {
+    size_t length = strlen(expected_lines[i]);
+    if (strncmp(text, expected_lines[i], length) == 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Count the lines of a text that are one of the expected ones.
+ *
+ * @param const char *text
+ *   The text.
+ *
+ * @return int
+ *   How many there are.
+ */
+static int count_whole_lines(const char *text) {
+  int count = 0;
+  const char *line = text;
+  while (line != NULL && line[0] != '\0') {
+    count += begins_with_line(line);
+    line = strchr(line, '\n');
+    if (line != NULL) {
+      line++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Check the lines that eight threads print at once.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_threads(void) {
+  char *text = malloc(OUTPUT_SIZE);
+  if (text == NULL) {
+    return unit_test_report("the lines", 0, "there is memory for them");
+  }
+  void *arguments[THREAD_COUNT] = {NULL};
+  struct kept_output output;
+  kept_output_start(&output);
+  size_t failed_count = unit_test_run_threads(fail_checks, arguments, THREAD_COUNT);
+  kept_output_end(&output, text, OUTPUT_SIZE);
+  int whole_count = count_whole_lines(text);
+  free(text);
+  int failure_count = unit_test_report("the lines", failed_count == 0, "every check on every thread fails");
+  return failure_count + unit_test_value("the lines of several threads that are whole", whole_count, LINE_COUNT, 0);
+}
+
+/**
+ * Compare two texts.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int fail_text(void) {
+  return unit_test_text("a text", "one", "one\n");
+}
+
+/**
+ * Compare a text that is missing.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int fail_missing_text(void) {
+  return unit_test_text("a text", NULL, "one");
+}
+
+/**
+ * Compare two arrays bit by bit.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int fail_bits(void) {
+  const double first[1] = {0.0};
+  const double second[1] = {-0.0};
+  return unit_test_identical("two arrays", first, second, 1);
+}
+
+/**
+ * Compare two streams.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int fail_streams(void) {
+  FILE *first = unit_test_open_text("ab", 2);
+  FILE *second = unit_test_open_text("a", 1);
+  int result = unit_test_streams("two streams", first, second);
+  close_stream(first);
+  close_stream(second);
+  return result;
+}
+
+/**
+ * Compare a stream with a text.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int fail_stream_text(void) {
+  FILE *stream = unit_test_open_text("ab", 2);
+  int result = unit_test_stream_text("a stream", stream, "a", 1);
+  close_stream(stream);
+  return result;
+}
+
+/**
+ * Close the standard input, which the group didn't open. The process has no use for it.
+ *
+ * @return int
+ *   EXIT_SUCCESS; EXIT_FAILURE when it was closed already.
+ */
+static int close_input(void) {
+  int status = close(STDIN_FILENO);
+  return (status == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+/**
+ * Count blocks, and not find out how many there are.
+ *
+ * @param const void *context
+ *   Not used.
+ *
+ * @return size_t
+ *   SIZE_MAX.
+ */
+static size_t count_nothing(const void *context) {
+  (void)context;
+  return SIZE_MAX;
+}
+
+/**
+ * Run a group whose line says something of its blocks and of its files.
+ *
+ * @return int
+ *   The result of the group.
+ */
+static int fail_group(void) {
+  const struct unit_test_group group = {"a group", close_input};
+  return unit_test_run_groups(&group, 1, count_nothing, NULL);
+}
+
+/**
+ * Let an input and an output share memory.
+ *
+ * @param unit_test_shared_runner_function run
+ *   The function that gets them.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int share_memory(unit_test_shared_runner_function run) {
+  static const struct unit_test_shared_array arrays[] = {
+    {.name = "the input", .count = 2},
+    {.name = "the output", .count = 2, .is_written = 1},
+  };
+  const struct unit_test_shared_call call = {.name = "copy()", .run = run, .arrays = arrays, .array_count = 2};
+  return unit_test_shared_memory(&call);
+}
+
+/**
+ * Take every call, and write nothing.
+ *
+ * @param void *const *arrays
+ *   The two arrays; not used.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   0.
+ */
+static int take_every_call(void *const *arrays, void *context) {
+  (void)arrays;
+  (void)context;
+  return 0;
+}
+
+/**
+ * Write over the input.
+ *
+ * @param void *const *arrays
+ *   The two arrays.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   0.
+ */
+static int write_input(void *const *arrays, void *context) {
+  (void)context;
+  double *input = arrays[0];
+  input[0] = 5;
+  return 0;
+}
+
+/**
+ * Refuse two arrays in one place, and write into them all the same.
+ *
+ * @param void *const *arrays
+ *   The two arrays.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   1 when both are in one place; otherwise 0.
+ */
+static int write_and_refuse(void *const *arrays, void *context) {
+  (void)context;
+  double *output = arrays[1];
+  if (arrays[0] != arrays[1]) {
+    return 0;
+  }
+  output[0] = 5;
+  return 1;
+}
+
+/**
+ * Share memory with a function that has to refuse the call.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int fail_answer(void) {
+  return share_memory(take_every_call);
+}
+
+/**
+ * Share memory with a function that does wrong with all arrays apart.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int fail_apart(void) {
+  return share_memory(write_input);
+}
+
+/**
+ * Share memory with a function that refuses a call, and changes a number.
+ *
+ * @return int
+ *   The result of the check.
+ */
+static int fail_number(void) {
+  return share_memory(write_and_refuse);
+}
+
+/**
+ * A function that prints one line.
+ *
+ * @return int
+ *   The result of its check; not used.
+ */
+typedef int (*printing_function)(void);
+
+/**
+ * A line that has several parts.
+ */
+struct line_case {
+
+  /**
+   * Which line it is.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The function that prints it.
+   *
+   * @var printing_function print.
+   */
+  printing_function print;
+};
+
+/**
+ * Every line that has several parts.
+ */
+static const struct line_case line_cases[] = {
+  {"two texts that differ", fail_text},
+  {"a text that is missing", fail_missing_text},
+  {"two numbers with other bits", fail_bits},
+  {"two streams that differ", fail_streams},
+  {"a stream with another text", fail_stream_text},
+  {"a group with its blocks and files", fail_group},
+  {"a call that has to be refused", fail_answer},
+  {"a wrong number with all arrays apart", fail_apart},
+  {"a wrong number after a refused call", fail_number},
+};
+
+/**
+ * Print a line in a process of its own, whose output goes through a socket. Without a buffer, each
+ * call of printf() writes once.
+ *
+ * @param printing_function print
+ *   The function that prints it.
+ * @param int writing_end
+ *   The end of the socket for the output.
+ *
+ * @return pid_t
+ *   The process; -1 when it can't be started.
+ */
+static pid_t start_printing_process(printing_function print, int writing_end) {
+  pid_t process = fork();
+  if (process == 0) {
+    dup2(writing_end, STDOUT_FILENO);
+    setvbuf(stdout, NULL, _IONBF, 0);
+
+    // The test looks at the line only. Nothing waits in a buffer, so the process can end at once.
+    (void)print();
+    pid_t itself = getpid();
+    kill(itself, SIGKILL);
+  }
+  return process;
+}
+
+/**
+ * Check that a line is printed with one call. The socket gives each write as a message of its own,
+ * so no two of them come together.
+ *
+ * @param const struct line_case *line
+ *   The line.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_single_call(const struct line_case *line) {
+  int ends[2];
+  if (socketpair(AF_UNIX, SOCK_SEQPACKET, 0, ends) != 0) {
+    return unit_test_report("a line in one call", 0, "there is a socket for the output");
+  }
+  pid_t process = start_printing_process(line->print, ends[1]);
+  close(ends[1]);
+  char message[MESSAGE_SIZE];
+  ssize_t length = read(ends[0], message, sizeof(message));
+  int is_whole = length > 0 && message[0] == '[' && message[length - 1] == '\n';
+  ssize_t next_length = read(ends[0], message, sizeof(message));
+  close(ends[0]);
+  int status = 0;
+  pid_t ended_process = waitpid(process, &status, 0);
+  int has_ended = ended_process == process && WIFSIGNALED(status);
+  return unit_test_report("a line in one call", is_whole != 0 && next_length == 0 && has_ended != 0, line->name);
+}
+
+/** {@inheritdoc} */
+int run_lines_unit_tests(void) {
+  int failure_count = check_threads();
+  for (size_t i = 0; i < sizeof(line_cases) / sizeof(line_cases[0]); i++) {
+    failure_count += check_single_call(&line_cases[i]);
+  }
+  if (failure_count > 0) {
+    printf("%d checks of the lines failed.\n", failure_count);
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}

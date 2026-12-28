@@ -12,7 +12,7 @@
 /**
  * The most arrays of a call.
  */
-#define SHARED_MOST_ARRAYS 16
+#define UNIT_TEST_SHARED_MOST_ARRAYS 16
 
 /**
  * Find how many bytes a number of a call has.

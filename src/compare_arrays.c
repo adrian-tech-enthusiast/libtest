@@ -154,9 +154,9 @@ static size_t find_other_bits(const void *first, const void *second, size_t coun
  *   Always 1, the result of such a check.
  */
 static int fail_pair(const char *name, size_t index, const struct different_pair *pair) {
-  printf("[Failed] %s: at index %zu, ", name, index);
-  printf("%.*g has the bits %0*" PRIx64 ", ", pair->precision, pair->numbers[0], pair->digit_count, pair->bits[0]);
-  printf("and %.*g has %0*" PRIx64 ".\n", pair->precision, pair->numbers[1], pair->digit_count, pair->bits[1]);
+  int precision = pair->precision;
+  int digit_count = pair->digit_count;
+  printf("[Failed] %s: at index %zu, %.*g has the bits %0*" PRIx64 ", and %.*g has %0*" PRIx64 ".\n", name, index, precision, pair->numbers[0], digit_count, pair->bits[0], precision, pair->numbers[1], digit_count, pair->bits[1]);
   return unit_test_internal_fail();
 }
 

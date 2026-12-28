@@ -48,7 +48,7 @@ passes by accident.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Fifteen functions need more than C11, or a part of
+You need a C compiler, such as `gcc` or `clang`. Sixteen functions need more than C11, or a part of
 it that a compiler may leave out:
 
 - `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()`,
@@ -223,8 +223,7 @@ If the second total was wrong, the line would show both texts, as `unit_test_tex
 ```
 
 - **The comparison goes back to the start itself,** and refuses a stream of which a write was lost.
-- **Go back with `fseek()`,** as this test does with its input. `rewind()` forgets that a write
-  failed.
+- **A test that goes back itself calls `fseek()`.** `rewind()` forgets that a write failed.
 
 ### Example: a disk that fills up in the middle of a table
 
@@ -812,8 +811,8 @@ five groups around that line:
 |---|---|
 | **The line of a check** | `check.c` prints that a check passed, writes each line out at once, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
 | **The comparisons** | `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it |
-| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `folder.c` a folder for one run, `errors.c` what a call writes to the standard error, `language.c` a language in which numbers look different, and `planned_numbers.c` numbers in the place of random ones. `path.c` joins the paths for two of them |
-| **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand. `marks.c` shows whether a call has written into an array |
+| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `folder.c` a folder for one run, `errors.c` what a call writes to the standard error, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the paths for two of them |
+| **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |
 | **The groups of a test program** | `group.c` runs them, and `open_files.c` counts the open files before and after each one. It also counts those that another program would get |
 
 A comparison goes the same way in each file. `unit_test_text()`, for example:
@@ -871,7 +870,9 @@ Bug reports and pull requests are welcome.
 
 1. Fork the repository, and create a branch for your change.
 2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
-   the tests. What a failing check prints is in `tests/expected/failures.txt`.
+   the tests. What a failing check prints is in `tests/expected/failures.txt`. The tests set two
+   languages, `es_ES.utf8` and `ps_AF.utf8`. The script builds them with `localedef`, which needs
+   the files of the package `locales`.
 3. Open a pull request that says what you changed and why.
 
 ## License

@@ -11,6 +11,10 @@
  * result that isn't added up is lost: the line says [Failed], and the program passes. Each line
  * is written out at once, so a crash in the next check takes none of them along.
  *
+ * The other functions help a test, and print nothing: the test reports what they give. Only
+ * unit_test_enter_folder(), unit_test_leave_folder() and unit_test_enter_language() print a line of
+ * their own when they fail.
+ *
  * Nothing passes by accident. A check fails, and its line says why, when a pointer
  * is NULL, when there is nothing to compare, when an array or a stream is compared with
  * itself, or when a tolerance is negative, infinite or not a number. Only
@@ -23,11 +27,12 @@
  * unit_test_keep_errors() keeps the way back to the standard error,
  * unit_test_enter_folder() the way back to the folder before, and
  * unit_test_limit_file_size() the limit before. unit_test_wait_for() keeps whether one of its waits
- * has ended without its number. Only two functions allocate:
+ * has ended without its number. Only two functions call malloc():
  * unit_test_damaged_texts() takes a block for each copy, which is freed before the next one,
- * and unit_test_shared_memory() takes one for all its arrays.
+ * and unit_test_shared_memory() takes one for all its arrays. A stream that a function opens holds
+ * memory of the C library until it is closed.
  *
- * It is plain C11, but for 15 functions: unit_test_open_pipe(),
+ * It is plain C11, but for 16 functions: unit_test_open_pipe(),
  * unit_test_open_unfinished_pipe(), unit_test_keep_errors(), unit_test_take_errors(),
  * unit_test_enter_folder(), unit_test_leave_folder(), unit_test_file_exists(),
  * unit_test_limit_file_size(), unit_test_lift_file_limit(), unit_test_count_open_files(),
@@ -253,7 +258,8 @@ int unit_test_are_same_numbers(const double *first, const double *second, size_t
  *   The largest difference that is close: 0 or more, and finite.
  *
  * @return int
- *   1 when it is; otherwise 0, also for "not a number" where another one is expected.
+ *   1 when it is; otherwise 0, also for "not a number" where another one is expected, and for a
+ *   tolerance that unit_test_value() refuses.
  */
 int unit_test_is_close(double actual, double expected, double tolerance);
 
@@ -953,18 +959,16 @@ struct unit_test_group {
  * Count how many files the process has open, with the three standard streams.
  *
  * Each file number from 0 up to the limit that sysconf(_SC_OPEN_MAX) gives, and
- * at most 65536, is asked about with poll(). The lowest free number alone isn't enough: a
- * file with a higher one could stay open behind it. It needs POSIX. On a system whose
- * poll() takes an open device for one that is closed, such a device isn't counted. On
- * Linux, a file that is opened with O_PATH isn't counted either.
+ * at most 65536, is asked about with fcntl(). The lowest free number alone isn't enough: a
+ * file with a higher one could stay open behind it. It needs POSIX.
  *
  * Another thread can have a file open for a moment, such as the one with which
  * AddressSanitizer watches a memory limit. So the files are counted until two counts
  * in a row give the same number.
  *
  * @return int
- *   How many files are open; -1 when the limit can't be found out, when poll() fails, or
- *   when ten counts never gave the same number twice in a row.
+ *   How many files are open; -1 when the limit can't be found out, or when ten counts never
+ *   gave the same number twice in a row.
  */
 int unit_test_count_open_files(void);
 
@@ -1014,43 +1018,42 @@ int unit_test_count_inherited_files(void);
 int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter_function count_blocks, const void *context);
 
 /**
- * A function that takes a text, or refuses it as it should, such as a reader of a
- * file format. It is given the text, and only the text, and must not keep it.
+ * A function that takes a text, or refuses it as it should, such as a reader of a file format. It
+ * is given the text, and only the text, and must not keep it.
  *
  * @param const char *text
- *   The text, in a block of exactly length bytes, with no zero byte behind it. It
- *   may hold zero bytes inside.
+ *   The text, in a block of exactly length bytes, with no zero byte behind it. It may hold zero
+ *   bytes inside.
  * @param size_t length
  *   How many bytes the text has.
  * @param void *context
  *   What unit_test_damaged_texts() got for it.
  *
  * @return int
- *   0 when it did right: it took the text, or it refused it as it should. Any
- *   other number is a failed check.
+ *   0 when it did right: it took the text, or it refused it as it should. Any other number is a
+ *   failed check.
  */
 typedef int (*unit_test_reader_function)(const char *text, size_t length, void *context);
 
 /**
- * Give a reader every damaged copy of a text, and then the text as it is, and
- * report each copy that it did wrong with. A damaged copy has one byte changed,
- * missing or doubled, or the text cut short:
+ * Give a reader every damaged copy of a text, and then the text as it is, and report each copy that
+ * it did wrong with. A damaged copy has one byte changed, missing or doubled, or the text cut
+ * short:
  *
  * - every shorter beginning, from no byte to all but one;
- * - each byte replaced, one at a time, by a zero byte, a line end, a space, a
- *   double quote, a comma, a hyphen, the digit 9 and the byte 255, never by itself;
+ * - each byte replaced, one at a time, by a zero byte, a line end, a space, a double quote, a
+ *   comma, a hyphen, the digit 9 and the byte 255, never by itself;
  * - each byte left out;
  * - each byte twice.
  *
- * The reader is called once for each damaged copy, in that order, and then once
- * for the text as it is. Each copy is a block of exactly its length in bytes,
- * without a zero byte behind it, so a reader that looks one byte too far is seen
- * by AddressSanitizer and Valgrind. A caller that needs a zero byte or a file
- * has to make its own. The block is freed after the reader returns.
+ * The reader is called once for each damaged copy, in that order, and then once for the text as it
+ * is. Each copy is a block of exactly its length in bytes, without a zero byte behind it, so a
+ * reader that looks one byte too far is seen by AddressSanitizer and Valgrind. A caller that needs
+ * a zero byte or a file has to make its own. The block is freed after the reader returns.
  *
- * The copy without a byte is a block of 0 bytes. C lets malloc() give NULL for it; the
- * usual systems give a block. With a malloc() that doesn't, the check fails and says
- * that there is no memory.
+ * The copy without a byte is a block of 0 bytes. C lets malloc() give NULL for it; the usual
+ * systems give a block. With a malloc() that doesn't, the check fails and says that there is no
+ * memory.
  *
  * A failure line names the damage and its place, such as
  *
@@ -1058,11 +1061,11 @@ typedef int (*unit_test_reader_function)(const char *text, size_t length, void *
  *
  * The first byte is byte 0.
  *
- * At most ten such lines are printed; when there are more, one line follows with
- * their number in all. When there is no failure, one [Passed] line is printed.
+ * At most ten such lines are printed; when there are more, one line follows with their number in
+ * all. When there is no failure, one [Passed] line is printed.
  *
- * @param const char *label
- *   What the check is, without a full stop, such as "a CSV table".
+ * @param const char *name
+ *   Which check it is, without a full stop, such as "a CSV table".
  * @param const char *text
  *   The text. It may hold zero bytes inside.
  * @param size_t length
@@ -1073,11 +1076,11 @@ typedef int (*unit_test_reader_function)(const char *text, size_t length, void *
  *   What the reader gets on every call; may be NULL.
  *
  * @return int
- *   The number of failures, so 0 when every copy was taken or refused as it
- *   should be. A copy for which no memory was left is one more failure, and the copies
- *   behind it aren't tried. 1 when a pointer is NULL.
+ *   The number of failures, so 0 when every copy was taken or refused as it should be. A copy for
+ *   which no memory was left is one more failure, and the copies behind it aren't tried. 1 when a
+ *   pointer is NULL.
  */
-int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader_function reader, void *context);
+int unit_test_damaged_texts(const char *name, const char *text, size_t length, unit_test_reader_function reader, void *context);
 
 /**
  * A function that calculates one number, mostly a loss, from the values that
@@ -1125,8 +1128,9 @@ typedef double (*unit_test_loss_function)(void *context);
  *   Receives a slope for each value.
  *
  * @return int
- *   0 on success. 1 when a slope isn't finite, because a loss is an infinity or NAN; the
- *   others are right then. Also 1 when there is no value, the step is wrong, or a pointer
+ *   0 on success. 1 when a slope isn't finite, because a loss is an infinity or NAN, or because
+ *   the step is too small to move its value, such as 1e-4 at 1e13; the slope is NAN then, and the
+ *   others are right. Also 1 when there is no value, the step is wrong, or a pointer
  *   other than the context is NULL; nothing is written then.
  */
 int unit_test_measure_slopes(double *values, size_t count, double step, unit_test_loss_function calculate_loss, void *context, double *slopes_out);
@@ -1173,8 +1177,8 @@ size_t unit_test_run_threads(unit_test_thread_function function, void *const *ar
  *
  * With a mistake in the tested code, the other threads may never come. A loop of the test's own
  * would hang then, and nobody would see which check it was. This wait ends, and the test reports
- * the 0 as a failed check. No later wait in the program lasts after that, so such a mistake costs
- * one minute in all.
+ * the 0 as a failed check. After that every other wait in the program lasts a second at most, so
+ * such a mistake costs little more than a minute in all.
  *
  * It needs the threads and the atomics of C11, and a clock of POSIX.
  *
@@ -1184,7 +1188,8 @@ size_t unit_test_run_threads(unit_test_thread_function function, void *const *ar
  *   What it has to reach.
  *
  * @return int
- *   1 when the number is that large or larger. 0 when it wasn't in time, or is NULL.
+ *   1 when the number is that large or larger. 0 when it wasn't in time, the clock can't be read,
+ *   or the number is NULL.
  */
 int unit_test_wait_for(const atomic_int *number, int expected);
 

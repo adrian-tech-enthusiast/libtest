@@ -102,7 +102,7 @@ static const char* find_call_mistake(const struct unit_test_shared_call *call) {
   if (call->run == NULL || call->arrays == NULL) {
     return "it has no function, or no arrays";
   }
-  if (call->array_count < 2 || call->array_count > SHARED_MOST_ARRAYS) {
+  if (call->array_count < 2 || call->array_count > UNIT_TEST_SHARED_MOST_ARRAYS) {
     return "it needs 2 to 16 arrays";
   }
   size_t number_size = unit_test_internal_find_number_size(call->number_type);

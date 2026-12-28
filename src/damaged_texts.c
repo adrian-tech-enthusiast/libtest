@@ -116,9 +116,9 @@ struct damaged_run {
   /**
    * The name printed before each failure line.
    *
-   * @var const char *label.
+   * @var const char *name.
    */
-  const char *label;
+  const char *name;
 
   /**
    * The text that is damaged.
@@ -151,36 +151,36 @@ struct damaged_run {
   /**
    * How many checks have failed.
    *
-   * @var int failures.
+   * @var int failure_count.
    */
-  int failures;
+  int failure_count;
 };
 
 /**
  * Print the failure of one copy.
  *
- * @param const char *label
+ * @param const char *name
  *   The name printed before the line.
  * @param const struct damage *damage
  *   What is wrong with the copy.
  */
-static void print_failure(const char *label, const struct damage *damage) {
+static void print_failure(const char *name, const struct damage *damage) {
   switch (damage->kind) {
     case DAMAGE_PREFIX:
-      printf("[Failed] %s: cut to a length of %zu.\n", label, damage->place);
+      printf("[Failed] %s: cut to a length of %zu.\n", name, damage->place);
       break;
     case DAMAGE_REPLACEMENT:
-      printf("[Failed] %s: byte %zu replaced by %s.\n", label, damage->place, damage->replacement.name);
+      printf("[Failed] %s: byte %zu replaced by %s.\n", name, damage->place, damage->replacement.name);
       break;
     case DAMAGE_OMISSION:
-      printf("[Failed] %s: byte %zu left out.\n", label, damage->place);
+      printf("[Failed] %s: byte %zu left out.\n", name, damage->place);
       break;
     case DAMAGE_DUPLICATION:
-      printf("[Failed] %s: byte %zu twice.\n", label, damage->place);
+      printf("[Failed] %s: byte %zu twice.\n", name, damage->place);
       break;
     case DAMAGE_ORIGINAL:
     default:
-      printf("[Failed] %s: the text as it is.\n", label);
+      printf("[Failed] %s: the text as it is.\n", name);
       break;
   }
 }
@@ -256,11 +256,11 @@ static void write_copy(char *copy, const struct damaged_run *run, const struct d
  *   What is wrong with the copy.
  */
 static void count_failure(struct damaged_run *run, const struct damage *damage) {
-  if (run->failures < MAX_FAILURE_LINES) {
-    print_failure(run->label, damage);
+  if (run->failure_count < MAX_FAILURE_LINES) {
+    print_failure(run->name, damage);
     unit_test_internal_write_out();
   }
-  run->failures++;
+  run->failure_count++;
 }
 
 /**
@@ -279,8 +279,8 @@ static int check_copy(struct damaged_run *run, const struct damage *damage) {
   size_t length = find_copy_length(run, damage);
   char *copy = malloc(length);
   if (copy == NULL) {
-    printf("[Failed] %s: no memory for a damaged copy.\n", run->label);
-    run->failures++;
+    printf("[Failed] %s: no memory for a damaged copy.\n", run->name);
+    run->failure_count++;
     return unit_test_internal_fail();
   }
   write_copy(copy, run, damage);
@@ -378,21 +378,21 @@ static int check_every_copy(struct damaged_run *run) {
 }
 
 /** {@inheritdoc} */
-int unit_test_damaged_texts(const char *label, const char *text, size_t length, unit_test_reader_function reader, void *context) {
-  if (label == NULL || text == NULL || reader == NULL) {
+int unit_test_damaged_texts(const char *name, const char *text, size_t length, unit_test_reader_function reader, void *context) {
+  if (name == NULL || text == NULL || reader == NULL) {
     printf("[Failed] unit_test_damaged_texts(): a pointer is NULL.\n");
     return unit_test_internal_fail();
   }
-  struct damaged_run run = {.label = label, .text = text, .length = length, .reader = reader, .context = context};
+  struct damaged_run run = {.name = name, .text = text, .length = length, .reader = reader, .context = context};
 
   // A copy without memory is counted as a failure, so the count says everything.
   (void)check_every_copy(&run);
-  if (run.failures == 0) {
-    return unit_test_internal_pass(label);
+  if (run.failure_count == 0) {
+    return unit_test_internal_pass(name);
   }
-  if (run.failures > MAX_FAILURE_LINES) {
-    printf("[Failed] %s: %d failures in all.\n", label, run.failures);
+  if (run.failure_count > MAX_FAILURE_LINES) {
+    printf("[Failed] %s: %d failures in all.\n", name, run.failure_count);
     unit_test_internal_write_out();
   }
-  return run.failures;
+  return run.failure_count;
 }

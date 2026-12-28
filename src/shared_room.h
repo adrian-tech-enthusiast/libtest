@@ -75,9 +75,9 @@ struct shared_room {
   /**
    * Where each array begins in the room.
    *
-   * @var size_t starts[SHARED_MOST_ARRAYS].
+   * @var size_t starts[UNIT_TEST_SHARED_MOST_ARRAYS].
    */
-  size_t starts[SHARED_MOST_ARRAYS];
+  size_t starts[UNIT_TEST_SHARED_MOST_ARRAYS];
 };
 
 /**

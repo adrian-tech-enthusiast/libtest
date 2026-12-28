@@ -107,7 +107,7 @@ static int is_number_right(const struct shared_room *room, size_t place) {
  */
 static void fill_array(const struct shared_room *room, size_t index) {
   for (size_t i = 0; i < room->call->arrays[index].count; i++) {
-    double divisor = (double)((i * SHARED_MOST_ARRAYS) + index + 2);
+    double divisor = (double)((i * UNIT_TEST_SHARED_MOST_ARRAYS) + index + 2);
     write_number(room, room->starts[index] + i, 1.0 / divisor);
   }
 }

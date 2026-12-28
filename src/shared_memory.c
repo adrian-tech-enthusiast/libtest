@@ -21,6 +21,63 @@
 #define DISTANCE_COUNT 7
 
 /**
+ * The room for the words of a place that stand between two names. The longest ones are
+ * " at index ", a number and " of ".
+ */
+#define BETWEEN_SIZE 40
+
+/**
+ * The words of a line that say where something stands, in three parts. An array may have a name
+ * of any length, so a part that can be a name points to it.
+ */
+struct place_words {
+
+  /**
+   * The first words, such as the name of an array.
+   *
+   * @var const char *start.
+   */
+  const char *start;
+
+  /**
+   * The words behind them, such as " at index 3 of ".
+   *
+   * @var char between[BETWEEN_SIZE].
+   */
+  char between[BETWEEN_SIZE];
+
+  /**
+   * The name of the array at the end, or an empty text.
+   *
+   * @var const char *end.
+   */
+  const char *end;
+};
+
+/**
+ * What a call has to do when two of its arrays stand together. unit_test_shared_memory() has the
+ * same rules in its header, in the same order.
+ */
+enum wanted_outcome {
+
+  /**
+   * It is refused, and leaves every number as it was.
+   */
+  OUTCOME_REFUSED,
+
+  /**
+   * It is taken. Nothing says which numbers it has to write: it reads others than with all arrays
+   * apart.
+   */
+  OUTCOME_TAKEN,
+
+  /**
+   * It is taken, and writes the same numbers as with all arrays apart.
+   */
+  OUTCOME_SAME_RESULTS,
+};
+
+/**
  * Make the call.
  *
  * @param const struct shared_room *room
@@ -31,7 +88,7 @@
  */
 static int run_call(const struct shared_room *room) {
   memcpy(room->wanted, room->numbers, room->count * room->number_size);
-  void *arrays[SHARED_MOST_ARRAYS] = {NULL};
+  void *arrays[UNIT_TEST_SHARED_MOST_ARRAYS] = {NULL};
   for (size_t i = 0; i < room->call->array_count; i++) {
     arrays[i] = &room->numbers[room->starts[i] * room->number_size];
   }
@@ -40,7 +97,30 @@ static int run_call(const struct shared_room *room) {
 }
 
 /**
- * Print which number is wrong after a call, as the end of a line.
+ * Find the words for a number that is wrong after a call.
+ *
+ * @param const struct shared_room *room
+ *   The room.
+ * @param size_t place
+ *   The place of the number in the room.
+ *
+ * @return struct place_words
+ *   The words, such as "index 3 of the sums".
+ */
+static struct place_words name_number(const struct shared_room *room, size_t place) {
+  size_t index = unit_test_internal_find_array_at(room, place);
+  if (index == room->call->array_count) {
+    return (struct place_words){.start = "a number", .between = " outside of its arrays", .end = ""};
+  }
+  struct place_words words = {.start = "index", .end = room->call->arrays[index].name};
+
+  // BETWEEN_SIZE has room for each number.
+  (void)snprintf(words.between, BETWEEN_SIZE, " %zu of ", place - room->starts[index]);
+  return words;
+}
+
+/**
+ * Find the words for what is wrong with a number after a call.
  *
  * @param const struct shared_room *room
  *   The room.
@@ -48,20 +128,14 @@ static int run_call(const struct shared_room *room) {
  *   The place of the number in the room.
  * @param int is_refused
  *   1 when the call was refused, otherwise 0.
+ *
+ * @return const char*
+ *   The words.
  */
-static void print_wrong_number(const struct shared_room *room, size_t place, int is_refused) {
+static const char* describe_change(const struct shared_room *room, size_t place, int is_refused) {
   size_t index = unit_test_internal_find_array_at(room, place);
-  if (index == room->call->array_count) {
-    printf("a number outside of its arrays has changed.\n");
-    return;
-  }
-  const struct unit_test_shared_array *array = &room->call->arrays[index];
-  printf("index %zu of %s ", place - room->starts[index], array->name);
-  if (is_refused != 0 || array->is_written == 0) {
-    printf("has changed.\n");
-  } else {
-    printf("isn't the same as with all arrays apart.\n");
-  }
+  int is_input = index == room->call->array_count || room->call->arrays[index].is_written == 0;
+  return (is_refused != 0 || is_input != 0) ? "has changed" : "isn't the same as with all arrays apart";
 }
 
 /**
@@ -82,8 +156,9 @@ static int check_apart(struct shared_room *room) {
   unit_test_internal_want_any_results(room);
   size_t wrong_place = unit_test_internal_find_wrong_number(room);
   if (wrong_place != room->count) {
-    printf("[Failed] %s: with all arrays apart, it is taken, and ", room->call->name);
-    print_wrong_number(room, wrong_place, 0);
+    const struct place_words number = name_number(room, wrong_place);
+    const char *change = describe_change(room, wrong_place, 0);
+    printf("[Failed] %s: with all arrays apart, it is taken, and %s%s%s %s.\n", room->call->name, number.start, number.between, number.end, change);
     return unit_test_internal_fail();
   }
   memcpy(room->results, room->numbers, room->apart_count * room->number_size);
@@ -91,77 +166,87 @@ static int check_apart(struct shared_room *room) {
 }
 
 /**
- * Tell whether two arrays share a number, and aren't meant to stand in one place. Then the
- * numbers of one array stand in the other one.
+ * Find what a call has to do when two of its arrays stand at a distance.
  *
  * @param const struct shared_room *room
  *   The room.
  * @param const struct placement *placement
  *   The two arrays, and their distance.
  *
- * @return int
- *   1 when they do; otherwise 0.
+ * @return enum wanted_outcome
+ *   What it has to do.
  */
-static int is_mixed(const struct shared_room *room, const struct placement *placement) {
-  size_t owner = unit_test_internal_find_owner(room, placement);
-  if (owner != room->call->array_count) {
-    return 0;
-  }
-  ptrdiff_t first_count = (ptrdiff_t)room->call->arrays[placement->first].count;
-  ptrdiff_t second_count = (ptrdiff_t)room->call->arrays[placement->second].count;
-  return placement->distance > -second_count && placement->distance < first_count;
-}
-
-/**
- * Tell whether a call has to be refused: it would write into an array that it still reads, or
- * twice into one place.
- *
- * @param const struct shared_room *room
- *   The room.
- * @param const struct placement *placement
- *   The two arrays, and their distance.
- *
- * @return int
- *   1 when it has to; otherwise 0.
- */
-static int needs_refusal(const struct shared_room *room, const struct placement *placement) {
-  const struct unit_test_shared_array *arrays = room->call->arrays;
-  if (arrays[placement->first].is_written == 0 && arrays[placement->second].is_written == 0) {
-    return 0;
-  }
-  return is_mixed(room, placement);
-}
-
-/**
- * Print the start of the line of a failure, with the two arrays and how they stand.
- *
- * @param const struct shared_room *room
- *   The room.
- * @param const struct placement *placement
- *   The two arrays, and their distance.
- */
-static void print_placement(const struct shared_room *room, const struct placement *placement) {
+static enum wanted_outcome find_wanted_outcome(const struct shared_room *room, const struct placement *placement) {
   const struct unit_test_shared_array *first = &room->call->arrays[placement->first];
   const struct unit_test_shared_array *second = &room->call->arrays[placement->second];
-  printf("[Failed] %s: %s and %s: ", room->call->name, first->name, second->name);
+  int do_share = placement->distance > -(ptrdiff_t)second->count && placement->distance < (ptrdiff_t)first->count;
+
+  // In one place, and in_place_of allows it.
+  size_t owner = unit_test_internal_find_owner(room, placement);
+  int is_allowed = (owner != room->call->array_count);
+  int is_mixed = do_share != 0 && is_allowed == 0;
+  if (is_mixed != 0 && (first->is_written != 0 || second->is_written != 0)) {
+    return OUTCOME_REFUSED;
+  }
+  if (is_mixed != 0) {
+    return OUTCOME_TAKEN;
+  }
+  return OUTCOME_SAME_RESULTS;
+}
+
+/**
+ * Find the words for how two arrays stand.
+ *
+ * @param const struct shared_room *room
+ *   The room.
+ * @param const struct placement *placement
+ *   The two arrays, and their distance.
+ *
+ * @return struct place_words
+ *   The words, such as "the sums at index 3 of the numbers".
+ */
+static struct place_words name_placement(const struct shared_room *room, const struct placement *placement) {
   if (placement->distance == 0) {
-    printf("with both in one place, ");
-    return;
+    return (struct place_words){.start = "both", .between = " in one place", .end = ""};
   }
 
   // The one that begins later stands in the other one, or right behind it.
+  const struct unit_test_shared_array *first = &room->call->arrays[placement->first];
+  const struct unit_test_shared_array *second = &room->call->arrays[placement->second];
   const struct unit_test_shared_array *later = (placement->distance > 0) ? second : first;
   const struct unit_test_shared_array *earlier = (placement->distance > 0) ? first : second;
   size_t index = (size_t)((placement->distance > 0) ? placement->distance : -placement->distance);
-  if (index == earlier->count) {
-    printf("with %s right behind %s, ", later->name, earlier->name);
-  } else {
-    printf("with %s at index %zu of %s, ", later->name, index, earlier->name);
+  struct place_words words = {.start = later->name, .between = " right behind ", .end = earlier->name};
+  if (index != earlier->count) {
+    // BETWEEN_SIZE has room for each number.
+    (void)snprintf(words.between, BETWEEN_SIZE, " at index %zu of ", index);
   }
+  return words;
 }
 
 /**
- * Compare the room with what it has to hold after a call that was refused or taken rightly.
+ * Print the failure of a call with two arrays at a distance.
+ *
+ * @param const struct shared_room *room
+ *   The room.
+ * @param const struct placement *placement
+ *   The two arrays, and their distance.
+ * @param int is_refused
+ *   1 when the call was refused, otherwise 0. The other one was wanted.
+ *
+ * @return int
+ *   Always 1, the result of such a check.
+ */
+static int fail_answer(const struct shared_room *room, const struct placement *placement, int is_refused) {
+  const struct unit_test_shared_array *arrays = room->call->arrays;
+  const struct place_words words = name_placement(room, placement);
+  const char *answer = (is_refused != 0) ? "it is refused, and has to be taken" : "it is taken, and has to be refused";
+  printf("[Failed] %s: %s and %s: with %s%s%s, %s.\n", room->call->name, arrays[placement->first].name, arrays[placement->second].name, words.start, words.between, words.end, answer);
+  return unit_test_internal_fail();
+}
+
+/**
+ * Print the failure of a call that gave the right answer, and left a wrong number.
  *
  * @param const struct shared_room *room
  *   The room.
@@ -169,27 +254,48 @@ static void print_placement(const struct shared_room *room, const struct placeme
  *   The two arrays, and their distance.
  * @param int is_refused
  *   1 when the call was refused, otherwise 0.
+ * @param size_t wrong_place
+ *   The place of the number in the room.
+ *
+ * @return int
+ *   Always 1, the result of such a check.
+ */
+static int fail_number(const struct shared_room *room, const struct placement *placement, int is_refused, size_t wrong_place) {
+  const struct unit_test_shared_array *arrays = room->call->arrays;
+  const struct place_words words = name_placement(room, placement);
+  const struct place_words number = name_number(room, wrong_place);
+  const char *answer = (is_refused != 0) ? "refused" : "taken";
+  const char *change = describe_change(room, wrong_place, is_refused);
+  printf("[Failed] %s: %s and %s: with %s%s%s, it is %s, and %s%s%s %s.\n", room->call->name, arrays[placement->first].name, arrays[placement->second].name, words.start, words.between, words.end, answer, number.start, number.between, number.end, change);
+  return unit_test_internal_fail();
+}
+
+/**
+ * Compare the room with what it has to hold after a call that did what it had to do.
+ *
+ * @param const struct shared_room *room
+ *   The room.
+ * @param const struct placement *placement
+ *   The two arrays, and their distance.
+ * @param enum wanted_outcome outcome
+ *   What the call had to do.
  *
  * @return int
  *   0 when each number is right. 1 when one isn't, and its line is printed.
  */
-static int check_numbers(const struct shared_room *room, const struct placement *placement, int is_refused) {
+static int check_numbers(const struct shared_room *room, const struct placement *placement, enum wanted_outcome outcome) {
   // A refused call leaves every number as it was, and that is wanted already.
-  if (is_refused == 0) {
-    if (is_mixed(room, placement)) {
-      unit_test_internal_want_any_results(room);
-    } else {
-      unit_test_internal_want_same_results(room);
-    }
+  if (outcome == OUTCOME_TAKEN) {
+    unit_test_internal_want_any_results(room);
+  }
+  if (outcome == OUTCOME_SAME_RESULTS) {
+    unit_test_internal_want_same_results(room);
   }
   size_t wrong_place = unit_test_internal_find_wrong_number(room);
   if (wrong_place == room->count) {
     return 0;
   }
-  print_placement(room, placement);
-  printf("it is %s, and ", (is_refused != 0) ? "refused" : "taken");
-  print_wrong_number(room, wrong_place, is_refused);
-  return unit_test_internal_fail();
+  return fail_number(room, placement, outcome == OUTCOME_REFUSED, wrong_place);
 }
 
 /**
@@ -206,13 +312,12 @@ static int check_numbers(const struct shared_room *room, const struct placement 
 static int check_placement(struct shared_room *room, const struct placement *placement) {
   unit_test_internal_place_pair(room, placement);
   int is_refused = run_call(room);
-  int is_refusal_wanted = needs_refusal(room, placement);
-  if (is_refused == is_refusal_wanted) {
-    return check_numbers(room, placement, is_refused);
+  enum wanted_outcome outcome = find_wanted_outcome(room, placement);
+  int is_refusal_wanted = (outcome == OUTCOME_REFUSED);
+  if (is_refused != is_refusal_wanted) {
+    return fail_answer(room, placement, is_refused);
   }
-  print_placement(room, placement);
-  printf("%s.\n", (is_refused != 0) ? "it is refused, and has to be taken" : "it is taken, and has to be refused");
-  return unit_test_internal_fail();
+  return check_numbers(room, placement, outcome);
 }
 
 /**

@@ -11,6 +11,12 @@
 #include "check.h"
 
 /**
+ * The room for what a group's line says of its blocks or its files: a sentence without a number,
+ * or one of less than 40 characters and a number.
+ */
+#define USE_SIZE 80
+
+/**
  * What the program has in use at one moment.
  */
 struct resource_use {
@@ -69,50 +75,55 @@ static int is_same_use(const struct resource_use *before, const struct resource_
 }
 
 /**
- * Print the part of a group's line for its blocks: how many it left, freed too many, or
+ * Write the part of a group's line for its blocks: how many it left, freed too many, or
  * that the number can't be found out.
  *
+ * @param char part[USE_SIZE]
+ *   Receives it with a zero byte.
  * @param size_t count_before
  *   The blocks in use before the group; SIZE_MAX when the number can't be found out.
  * @param size_t count_after
  *   Those after it, or SIZE_MAX.
  */
-static void print_blocks(size_t count_before, size_t count_after) {
+static void describe_blocks(char part[USE_SIZE], size_t count_before, size_t count_after) {
   if (count_before == SIZE_MAX || count_after == SIZE_MAX) {
-    printf("; the number of blocks can't be found out");
+    (void)snprintf(part, USE_SIZE, "; the number of blocks can't be found out"); // It fits.
     return;
   }
   if (count_after < count_before) {
     size_t freed_count = count_before - count_after;
-    printf("; blocks freed that it didn't take: %zu", freed_count);
+    (void)snprintf(part, USE_SIZE, "; blocks freed that it didn't take: %zu", freed_count); // It fits.
     return;
   }
   size_t left_count = count_after - count_before;
-  printf("; blocks left: %zu", left_count);
+  (void)snprintf(part, USE_SIZE, "; blocks left: %zu", left_count); // It fits.
 }
 
 /**
- * Print the part of a group's line for its files: how many it left open, closed
- * that it didn't open, or that the number can't be found out. Nothing is printed
- * when the counts are the same.
+ * Write the part of a group's line for its files: how many it left open, closed
+ * that it didn't open, or that the number can't be found out. It is empty when the
+ * counts are the same.
  *
+ * @param char part[USE_SIZE]
+ *   Receives it with a zero byte.
  * @param int count_before
  *   The files open before the group; -1 when the number can't be found out.
  * @param int count_after
  *   Those after it, or -1.
  */
-static void print_files(int count_before, int count_after) {
+static void describe_files(char part[USE_SIZE], int count_before, int count_after) {
+  part[0] = '\0';
   if (count_before == -1 || count_after == -1) {
-    printf("; the number of open files can't be found out");
+    (void)snprintf(part, USE_SIZE, "; the number of open files can't be found out"); // It fits.
     return;
   }
   if (count_after > count_before) {
     int left_count = count_after - count_before;
-    printf("; files left open: %d", left_count);
+    (void)snprintf(part, USE_SIZE, "; files left open: %d", left_count); // It fits.
   }
   if (count_after < count_before) {
     int closed_count = count_before - count_after;
-    printf("; files closed that it didn't open: %d", closed_count);
+    (void)snprintf(part, USE_SIZE, "; files closed that it didn't open: %d", closed_count); // It fits.
   }
 }
 
@@ -141,12 +152,13 @@ static int run_group(const struct unit_test_group *group, unit_test_block_counte
   int has_passed = group_status == EXIT_SUCCESS && is_same_use(&before, &after);
   const char *mark = (has_passed != 0) ? "Passed" : "Failed";
   const char *result = (group_status == EXIT_SUCCESS) ? "every check passed" : "a check failed";
-  printf("[%s] %s: %s", mark, group->name, result);
+  char blocks[USE_SIZE] = "";
+  char files[USE_SIZE];
   if (count_blocks != NULL) {
-    print_blocks(before.block_count, after.block_count);
+    describe_blocks(blocks, before.block_count, after.block_count);
   }
-  print_files(before.file_count, after.file_count);
-  printf(".\n");
+  describe_files(files, before.file_count, after.file_count);
+  printf("[%s] %s: %s%s%s.\n", mark, group->name, result, blocks, files);
   unit_test_internal_write_out();
   return (has_passed != 0) ? 0 : 1;
 }
