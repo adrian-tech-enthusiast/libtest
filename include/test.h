@@ -11,6 +11,10 @@
  * result that isn't added up is lost: the line says [Failed], and the program passes. Each line
  * is written out at once, so a crash in the next check takes none of them along.
  *
+ * The other functions help a test, and print nothing: the test reports what they give. Only
+ * unit_test_enter_folder(), unit_test_leave_folder() and unit_test_enter_language() print a line of
+ * their own when they fail.
+ *
  * Nothing passes by accident. A check fails, and its line says why, when a pointer
  * is NULL, when there is nothing to compare, when an array or a stream is compared with
  * itself, or when a tolerance is negative, infinite or not a number. Only
@@ -23,11 +27,12 @@
  * unit_test_keep_errors() keeps the way back to the standard error,
  * unit_test_enter_folder() the way back to the folder before, and
  * unit_test_limit_file_size() the limit before. unit_test_wait_for() keeps whether one of its waits
- * has ended without its number. Only two functions allocate:
+ * has ended without its number. Only two functions call malloc():
  * unit_test_damaged_texts() takes a block for each copy, which is freed before the next one,
- * and unit_test_shared_memory() takes one for all its arrays.
+ * and unit_test_shared_memory() takes one for all its arrays. A stream that a function opens holds
+ * memory of the C library until it is closed.
  *
- * It is plain C11, but for 15 functions: unit_test_open_pipe(),
+ * It is plain C11, but for 16 functions: unit_test_open_pipe(),
  * unit_test_open_unfinished_pipe(), unit_test_keep_errors(), unit_test_take_errors(),
  * unit_test_enter_folder(), unit_test_leave_folder(), unit_test_file_exists(),
  * unit_test_limit_file_size(), unit_test_lift_file_limit(), unit_test_count_open_files(),
@@ -1013,8 +1018,8 @@ int unit_test_count_inherited_files(void);
 int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter_function count_blocks, const void *context);
 
 /**
- * A function that takes a text, or refuses it as it should, such as a reader of a file format. It is
- * given the text, and only the text, and must not keep it.
+ * A function that takes a text, or refuses it as it should, such as a reader of a file format. It
+ * is given the text, and only the text, and must not keep it.
  *
  * @param const char *text
  *   The text, in a block of exactly length bytes, with no zero byte behind it. It may hold zero
@@ -1032,21 +1037,23 @@ typedef int (*unit_test_reader_function)(const char *text, size_t length, void *
 
 /**
  * Give a reader every damaged copy of a text, and then the text as it is, and report each copy that
- * it did wrong with. A damaged copy has one byte changed, missing or doubled, or the text cut short:
+ * it did wrong with. A damaged copy has one byte changed, missing or doubled, or the text cut
+ * short:
  *
  * - every shorter beginning, from no byte to all but one;
- * - each byte replaced, one at a time, by a zero byte, a line end, a space, a double quote, a comma,
- *   a hyphen, the digit 9 and the byte 255, never by itself;
+ * - each byte replaced, one at a time, by a zero byte, a line end, a space, a double quote, a
+ *   comma, a hyphen, the digit 9 and the byte 255, never by itself;
  * - each byte left out;
  * - each byte twice.
  *
  * The reader is called once for each damaged copy, in that order, and then once for the text as it
- * is. Each copy is a block of exactly its length in bytes, without a zero byte behind it, so a reader
- * that looks one byte too far is seen by AddressSanitizer and Valgrind. A caller that needs a zero
- * byte or a file has to make its own. The block is freed after the reader returns.
+ * is. Each copy is a block of exactly its length in bytes, without a zero byte behind it, so a
+ * reader that looks one byte too far is seen by AddressSanitizer and Valgrind. A caller that needs
+ * a zero byte or a file has to make its own. The block is freed after the reader returns.
  *
- * The copy without a byte is a block of 0 bytes. C lets malloc() give NULL for it; the usual systems
- * give a block. With a malloc() that doesn't, the check fails and says that there is no memory.
+ * The copy without a byte is a block of 0 bytes. C lets malloc() give NULL for it; the usual
+ * systems give a block. With a malloc() that doesn't, the check fails and says that there is no
+ * memory.
  *
  * A failure line names the damage and its place, such as
  *
