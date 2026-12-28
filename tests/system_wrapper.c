@@ -305,6 +305,19 @@ int __real_thrd_create(thrd_t *thread, thrd_start_t function, void *argument);
 int __real_thrd_join(thrd_t thread, int *result);
 
 /**
+ * Call the system's clock_gettime(), under the name that the linker gives it.
+ *
+ * @param clockid_t clock
+ *   Which clock it is.
+ * @param struct timespec *now
+ *   Receives the time.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __real_clock_gettime(clockid_t clock, struct timespec *now);
+
+/**
  * The function that fails.
  */
 static enum system_call failing_call = SYSTEM_CALL_NONE;
@@ -339,6 +352,21 @@ static int is_thread_slow = 0;
  * How many threads have started. They may ask for it themselves.
  */
 static atomic_size_t thread_count = 0;
+
+/**
+ * The number that grows at a second of the planned clock; NULL while the clock is the real one.
+ */
+static atomic_int *planned_number = NULL;
+
+/**
+ * The second at which it grows.
+ */
+static int planned_arrival = 0;
+
+/**
+ * What the planned clock says next.
+ */
+static int next_second = 0;
 
 /**
  * How many bytes the last malloc() asked for.
@@ -411,6 +439,18 @@ void system_wrapper_slow_threads(int is_slow) {
 /** {@inheritdoc} */
 size_t system_wrapper_thread_count(void) {
   return atomic_load(&thread_count);
+}
+
+/** {@inheritdoc} */
+void system_wrapper_plan_clock(atomic_int *number, int arrival) {
+  planned_number = number;
+  planned_arrival = arrival;
+  next_second = 0;
+}
+
+/** {@inheritdoc} */
+int system_wrapper_clock_seconds(void) {
+  return next_second - 1;
 }
 
 /** {@inheritdoc} */
@@ -673,4 +713,17 @@ int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument) {
 int __wrap_thrd_join(thrd_t thread, int *result) {
   int status = __real_thrd_join(thread, result);
   return (failing_call == SYSTEM_CALL_THRD_JOIN) ? thrd_error : status;
+}
+
+/** {@inheritdoc} */
+int __wrap_clock_gettime(clockid_t clock, struct timespec *now) {
+  if (planned_number == NULL) {
+    return __real_clock_gettime(clock, now);
+  }
+  *now = (struct timespec){.tv_sec = next_second};
+  if (next_second == planned_arrival) {
+    atomic_fetch_add(planned_number, 1);
+  }
+  next_second++;
+  return 0;
 }

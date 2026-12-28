@@ -18,6 +18,7 @@
 #include "stream_unit_tests.h"
 #include "system_file_unit_tests.h"
 #include "threads_unit_tests.h"
+#include "wait_unit_tests.h"
 
 /**
  * Run the unit tests. The checks that have to fail are in failures_main.c.
@@ -39,6 +40,7 @@ int main(void) {
     {"the slopes", run_slopes_unit_tests},
     {"the language", run_language_unit_tests},
     {"the threads", run_threads_unit_tests},
+    {"the wait for a thread", run_wait_unit_tests},
   };
 
   // Its tests need a program that is in no folder of its own.

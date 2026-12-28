@@ -6,8 +6,6 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <threads.h>
-#include <time.h>
 #include "../include/test.h"
 #include "system_wrapper.h"
 #include "threads_unit_tests.h"
@@ -18,11 +16,6 @@
 #define THREADS "unit_test_run_threads()"
 
 /**
- * How many seconds a thread waits for the others. Only a failure takes so long.
- */
-#define LONGEST_WAIT 20
-
-/**
  * What the threads of one run share.
  */
 struct shared_state {
@@ -30,16 +23,16 @@ struct shared_state {
   /**
    * How many threads the run has.
    *
-   * @var size_t thread_count.
+   * @var int thread_count.
    */
-  size_t thread_count;
+  int thread_count;
 
   /**
    * How many threads have begun.
    *
-   * @var atomic_size_t begun_count.
+   * @var atomic_int begun_count.
    */
-  atomic_size_t begun_count;
+  atomic_int begun_count;
 
   /**
    * How many of them began before all had started.
@@ -81,14 +74,10 @@ struct thread_part {
 static int meet_the_others(void *argument) {
   struct shared_state *state = argument;
   size_t started_count = system_wrapper_thread_count();
-  atomic_fetch_add(&state->early_count, started_count < state->thread_count);
+  atomic_fetch_add(&state->early_count, started_count < (size_t)state->thread_count);
   atomic_fetch_add(&state->begun_count, 1);
-  time_t end = time(NULL) + LONGEST_WAIT;
-  while (atomic_load(&state->begun_count) < state->thread_count && time(NULL) < end) {
-    thrd_yield();
-  }
-  size_t begun_count = atomic_load(&state->begun_count);
-  return begun_count != state->thread_count;
+  int have_all_begun = unit_test_wait_for(&state->begun_count, state->thread_count);
+  return have_all_begun == 0;
 }
 
 /**
@@ -123,7 +112,7 @@ static int need_nothing(void *argument) {
  * Check that so many threads are inside the function at once, and that none begins before the
  * last one has started.
  *
- * @param size_t count
+ * @param int count
  *   How many threads there are.
  * @param const char *name
  *   What the case shows.
@@ -131,16 +120,16 @@ static int need_nothing(void *argument) {
  * @return int
  *   How many checks failed.
  */
-static int check_meeting(size_t count, const char *name) {
+static int check_meeting(int count, const char *name) {
   struct shared_state state = {.thread_count = count};
   void *arguments[UNIT_TEST_MOST_THREADS];
-  for (size_t i = 0; i < count; i++) {
+  for (int i = 0; i < count; i++) {
     arguments[i] = &state;
   }
 
   // Without a gate, the pause behind each start is long enough for a thread to begin.
   system_wrapper_slow_threads(1);
-  size_t failed_count = unit_test_run_threads(meet_the_others, arguments, count);
+  size_t failed_count = unit_test_run_threads(meet_the_others, arguments, (size_t)count);
   system_wrapper_slow_threads(0);
   size_t early_count = atomic_load(&state.early_count);
   return unit_test_report(THREADS, failed_count == 0 && early_count == 0, name);
@@ -151,13 +140,13 @@ static int check_meeting(size_t count, const char *name) {
  *
  * @param const int results[5]
  *   What each thread gives.
- * @param size_t *begun_count
+ * @param int *begun_count
  *   Receives how many have run.
  *
  * @return size_t
  *   How many failed.
  */
-static size_t run_five(const int results[5], size_t *begun_count) {
+static size_t run_five(const int results[5], int *begun_count) {
   struct shared_state state = {.thread_count = 5};
   struct thread_part parts[5];
   void *arguments[5];
@@ -180,7 +169,7 @@ static int check_failing_threads(void) {
   const int good_results[5] = {0, 0, 0, 0, 0};
   const int mixed_results[5] = {0, 0, 1, 0, 0};
   const int bad_results[5] = {1, -1, 2, 256, 1};
-  size_t begun_count = 0;
+  int begun_count = 0;
   size_t failed_count = run_five(good_results, &begun_count);
   int failure_count = unit_test_report(THREADS, failed_count == 0 && begun_count == 5, "no thread fails");
   failed_count = run_five(mixed_results, &begun_count);
