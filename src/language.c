@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../include/test.h"
+#include "check.h"
 
 /**
  * Room for 0.5 in any language: two digits, the decimal sign, and the closing zero byte.
@@ -18,7 +19,12 @@
 /** {@inheritdoc} */
 int unit_test_enter_language(const char *language, const char *half) {
   // Without a language, setlocale() only says which one is set.
-  if (language == NULL || setlocale(LC_ALL, language) == NULL) {
+  if (language == NULL) {
+    unit_test_leave_language();
+    printf("[Failed] unit_test_enter_language(): the language is missing.\n");
+    return unit_test_internal_fail();
+  }
+  if (setlocale(LC_ALL, language) == NULL) {
     unit_test_leave_language();
     return unit_test_report(language, 0, "this machine has the language");
   }

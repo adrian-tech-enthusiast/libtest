@@ -596,7 +596,7 @@ unit_test_enter_language()
 [Failed] xx_XX.utf8: this machine has the language.
   1
   the language is "C"
-[Failed] unit_test_report(): the check has no subject or no name.
+[Failed] unit_test_enter_language(): the language is missing.
   1
   the language is "C"
 [Failed] C: at index 1, it is "0.5", and "0,5" is expected.
