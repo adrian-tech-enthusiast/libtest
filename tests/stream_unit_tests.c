@@ -694,9 +694,7 @@ static int check_lost_writes(void) {
   kept_output_end(&output, lines, sizeof(lines));
   int failure_count = unit_test_report("unit_test_streams()", streams_result == 1, "two streams that lost their ends aren't the same");
   failure_count += unit_test_report("unit_test_stream_text()", text_result == 1, "a stream that lost its end isn't compared");
-  const char expected_lines[] =
-    "[Failed] two streams: an earlier read or write of the first stream failed.\n"
-    "[Failed] a stream: an earlier read or write of the stream failed.\n";
+  const char expected_lines[] = "[Failed] two streams: an earlier read or write of the first stream failed.\n[Failed] a stream: an earlier read or write of the stream failed.\n";
   failure_count += unit_test_text("the lines of the lost writes", lines, expected_lines);
   int is_held = unit_test_stream_holds(first, "id;1", 4);
   failure_count += unit_test_report(HOLDS, is_held == 0, "a stream that lost its end doesn't hold what is left");

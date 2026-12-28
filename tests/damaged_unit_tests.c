@@ -385,7 +385,7 @@ static int check_missing_memory(void) {
     system_wrapper_fail_nth_malloc(line->call);
     int result = damage_quietly("abc", count_calls, &count, lines);
     system_wrapper_fail_nth_malloc(0);
-    failure_count += unit_test_text("the line without memory", lines, "[Failed] a text: no memory for a damaged copy.\n");
+    failure_count += unit_test_text(line->name, lines, "[Failed] a text: no memory for a damaged copy.\n");
     failure_count += unit_test_report(DAMAGED, result == 1 && count == line->call - 1, line->name);
   }
   return failure_count;
@@ -431,11 +431,7 @@ static int check_null_arguments(void) {
   failure_count += unit_test_report(DAMAGED, without_text == 1, "a NULL text with a length");
   failure_count += unit_test_report(DAMAGED, without_empty_text == 1, "a NULL text with a length of 0");
   failure_count += unit_test_report(DAMAGED, count == 0, "the reader was not called");
-  const char expected_lines[] =
-    "[Failed] unit_test_damaged_texts(): a pointer is NULL.\n"
-    "[Failed] unit_test_damaged_texts(): a pointer is NULL.\n"
-    "[Failed] unit_test_damaged_texts(): a pointer is NULL.\n"
-    "[Failed] unit_test_damaged_texts(): a pointer is NULL.\n";
+  const char expected_lines[] = "[Failed] unit_test_damaged_texts(): a pointer is NULL.\n[Failed] unit_test_damaged_texts(): a pointer is NULL.\n[Failed] unit_test_damaged_texts(): a pointer is NULL.\n[Failed] unit_test_damaged_texts(): a pointer is NULL.\n";
   failure_count += unit_test_text("the lines of the calls with a NULL", lines, expected_lines);
   return failure_count;
 }

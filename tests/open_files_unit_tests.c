@@ -204,7 +204,8 @@ static int count_with_limit(long limit) {
 }
 
 /**
- * Count the open files below SMALL_LIMIT while there is one more, with a number that the test wants.
+ * Count the open files below SMALL_LIMIT while there is one more, with a number that the test
+ * wants.
  *
  * @param int number
  *   The number of this file. No other file has it.
@@ -397,11 +398,7 @@ static int check_group_without_blocks(void) {
   }
   char lines[TEXT_SIZE];
   kept_output_end(&output, lines, sizeof(lines));
-  const char expected_lines[] =
-    "[Passed] a good group: every check passed; blocks left: 0.\n"
-    "[Failed] a good group: every check passed; the number of blocks can't be found out.\n"
-    "[Failed] a good group: every check passed; the number of blocks can't be found out.\n"
-    "[Failed] a good group: every check passed; the number of blocks can't be found out.\n";
+  const char expected_lines[] = "[Passed] a good group: every check passed; blocks left: 0.\n[Failed] a good group: every check passed; the number of blocks can't be found out.\n[Failed] a good group: every check passed; the number of blocks can't be found out.\n[Failed] a good group: every check passed; the number of blocks can't be found out.\n";
   int failure_count = unit_test_text("the lines of the groups with a count of blocks", lines, expected_lines);
   failure_count += unit_test_report(GROUPS, results[0] == EXIT_SUCCESS, "a group passes with the same number of blocks");
   failure_count += unit_test_report(GROUPS, results[1] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out before it");

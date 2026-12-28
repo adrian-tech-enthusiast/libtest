@@ -1,6 +1,8 @@
 /**
  * @file close_stream.h
  * @brief Close a stream of a test, also one that couldn't be opened.
+ *
+ * It stands in the header, because the program of the failing checks has one file only.
  */
 
 #ifndef CLOSE_STREAM_H
@@ -15,6 +17,10 @@
  * @param FILE *stream
  *   The stream, or NULL.
  */
-void close_stream(FILE *stream);
+static inline void close_stream(FILE *stream) {
+  if (stream != NULL) {
+    fclose(stream);
+  }
+}
 
 #endif // CLOSE_STREAM_H
