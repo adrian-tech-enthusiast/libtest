@@ -108,6 +108,7 @@ static size_t skip_equal_bytes(FILE *stream, const char *expected, size_t length
     index++;
     byte = fgetc(stream);
   }
+
   // At the end of the stream it is EOF, and ungetc() has nothing to give back.
   (void)ungetc(byte, stream);
   return index;
@@ -119,6 +120,7 @@ int unit_test_stream_holds(FILE *stream, const char *expected, size_t length) {
     return 0;
   }
   size_t index = skip_equal_bytes(stream, expected, length);
+
   // An error gives EOF too. A folder can be opened, and fails only here.
   return index == length && fgetc(stream) == EOF && ferror(stream) == 0;
 }
@@ -186,6 +188,7 @@ static int fail_stream_text(const char *name, struct stream_end *end, const char
   size_t stream_length = end->index + end->rest_length;
   size_t longest_length = (stream_length > length) ? stream_length : length;
   size_t start = unit_test_internal_find_shown_start(longest_length, end->index);
+
   // At most UNIT_TEST_SHOWN_LENGTH: in a longer text, the line starts later.
   size_t equal_length = end->index - start;
   char *shown = &end->bytes[UNIT_TEST_SHOWN_LENGTH - equal_length];
@@ -194,7 +197,7 @@ static int fail_stream_text(const char *name, struct stream_end *end, const char
     .index = end->index,
     .start = start,
     .actual = {.bytes = shown, .length = equal_length + end->rest_length},
-    .expected = {.bytes = &expected[start], .length = length - start}
+    .expected = {.bytes = &expected[start], .length = length - start},
   };
   return unit_test_internal_fail_texts(name, &difference);
 }
@@ -238,6 +241,7 @@ static int refuse_streams(const char *name, const FILE *first, const FILE *secon
     printf("[Failed] %s: the %s stream is missing.\n", name, (first == NULL) ? "first" : "second");
     return unit_test_internal_fail();
   }
+
   // It would give its bytes in turns, and "aabb" would pass.
   if (first == second) {
     printf("[Failed] %s: both are the same stream, so there is nothing to compare.\n", name);

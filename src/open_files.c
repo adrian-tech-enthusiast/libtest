@@ -74,6 +74,7 @@ static int count_in_call(size_t first, size_t number_count) {
   for (size_t i = 0; i < number_count; i++) {
     numbers[i] = (struct pollfd){.fd = (int)(first + i)};
   }
+
   // It asks for no event and waits for none. Every number without an open file gets
   // POLLNVAL all the same.
   if (poll(numbers, number_count, 0) == -1) {
@@ -148,6 +149,7 @@ static int find_steady_count(file_count_function count_once) {
   if (limit == 0) {
     return -1;
   }
+
   // Another thread can have a file open for a moment. AddressSanitizer has such a thread
   // when it watches a memory limit. So a number holds only when the next count gives it too.
   int count = count_once(limit);

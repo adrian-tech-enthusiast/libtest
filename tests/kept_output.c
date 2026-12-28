@@ -18,6 +18,7 @@ void kept_output_start(struct kept_output *output) {
   if (output->file == NULL) {
     return;
   }
+
   // What still waits in the buffer belongs to the checks before.
   fflush(stdout);
   output->real_output = dup(STDOUT_FILENO);

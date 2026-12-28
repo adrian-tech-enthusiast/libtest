@@ -427,6 +427,7 @@ static void show_unit_test_valuef(void) {
 static void show_unit_test_valuel(void) {
   printf("\nunit_test_valuel()\n");
   show_long_doubles(value_cases, VALUE_COUNT);
+
   // Valgrind has no infinite long double. A double prints the same lines there.
   double epsilon = unit_test_long_double_epsilon();
   if (epsilon < DBL_EPSILON) {
@@ -689,6 +690,7 @@ static void show_refused_streams(void) {
   show(result);
   result = unit_test_streams("no second stream", file, NULL);
   show(result);
+
   // Read in turns, its bytes would be two times "ab".
   FILE *twice = unit_test_open_text("aabb", 4);
   result = unit_test_streams("the same stream twice", twice, twice);
@@ -829,7 +831,7 @@ static size_t count_blocks(const void *context) {
 static void show_good_groups(void) {
   const struct unit_test_group groups[] = {
     {"the first good group", run_good_group},
-    {"the second good group", run_good_group}
+    {"the second good group", run_good_group},
   };
   printf("\nunit_test_run_groups()\n");
   int result = unit_test_run_groups(groups, 2, NULL, NULL);
@@ -851,7 +853,7 @@ static void show_bad_groups(void) {
     {"it is good", run_good_group},
     {"it fails and leaves one", run_failing_and_leaking_group},
     {"it frees three", run_freeing_group},
-    {"it is good again", run_good_group}
+    {"it is good again", run_good_group},
   };
   int result = unit_test_run_groups(groups, 6, count_blocks, &used_blocks);
   show(result);
@@ -859,7 +861,7 @@ static void show_bad_groups(void) {
   show(result);
   const struct unit_test_group last_groups[] = {
     {"it is good", run_good_group},
-    {"the last one fails", run_failing_group}
+    {"the last one fails", run_failing_group},
   };
   result = unit_test_run_groups(last_groups, 2, NULL, NULL);
   show(result);
@@ -872,7 +874,7 @@ static void show_bad_groups(void) {
 static void show_file_groups(void) {
   const struct unit_test_group groups[] = {
     {"it leaves a file", run_file_leaving_group},
-    {"it is good after a file", run_good_group}
+    {"it is good after a file", run_good_group},
   };
   int result = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
   show(result);
@@ -889,7 +891,7 @@ static void show_uncounted_groups(void) {
   const struct unit_test_group groups[] = {
     {"the counter stops", run_counter_stopping_group},
     {"the counter has stopped", run_good_group},
-    {"the counter starts again", run_counter_starting_group}
+    {"the counter starts again", run_counter_starting_group},
   };
   int result = unit_test_run_groups(groups, 3, count_blocks, &used_blocks);
   show(result);
@@ -902,7 +904,7 @@ static void show_refused_groups(void) {
   const struct unit_test_group groups[] = {
     {NULL, run_good_group},
     {"it has no function", NULL},
-    {"it is good", run_good_group}
+    {"it is good", run_good_group},
   };
   int result = unit_test_run_groups(NULL, 1, NULL, NULL);
   show(result);
@@ -985,15 +987,15 @@ static int fail_some_calls(const char *text, size_t length, void *context) {
  * 8 replacements of each byte, 3 omissions, 3 duplications and the text as it is.
  */
 static const struct failing_calls damaged_cases[] = {
-  {1, 1, 0},    // Cut to nothing.
-  {3, 3, 0},    // Cut to 2 bytes.
-  {4, 11, 0},   // Each replacement of the first byte.
-  {27, 27, 0},  // The last replacement of the last byte.
-  {29, 29, 0},  // The middle byte left out.
-  {33, 33, 0},  // The last byte twice.
-  {34, 34, 0},  // The text as it is.
-  {1, 10, 0},   // As many as there are lines for.
-  {1, 11, 0},   // One more.
+  {1, 1, 0}, // Cut to nothing.
+  {3, 3, 0}, // Cut to 2 bytes.
+  {4, 11, 0}, // Each replacement of the first byte.
+  {27, 27, 0}, // The last replacement of the last byte.
+  {29, 29, 0}, // The middle byte left out.
+  {33, 33, 0}, // The last byte twice.
+  {34, 34, 0}, // The text as it is.
+  {1, 10, 0}, // As many as there are lines for.
+  {1, 11, 0}, // One more.
 };
 
 /**
@@ -1126,6 +1128,7 @@ static int are_seen_as_shared(enum array_mistake mistake, void *const *arrays, s
   if (mistake == ARRAY_MISTAKE_LOOKS_AT_STARTS) {
     return first_start == second_start;
   }
+
   // All arrays stand in one block, so C lets a program compare their places.
   const double *first_end = &first_start[scale_arrays[first].count];
   const double *second_end = &second_start[scale_arrays[second].count];
@@ -1156,7 +1159,7 @@ static int are_arrays_taken(enum array_mistake mistake, void *const *arrays) {
   if (mistake != ARRAY_MISTAKE_FORGETS_PAIR && are_seen_as_shared(mistake, arrays, 1, 2)) {
     return 0;
   }
-  int is_one_place = arrays[0] == arrays[2];
+  int is_one_place = (arrays[0] == arrays[2]);
   if (is_one_place != 0 && mistake == ARRAY_MISTAKE_REFUSES_ONE_PLACE) {
     return 0;
   }

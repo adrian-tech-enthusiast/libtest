@@ -2,6 +2,7 @@
  * @file kept_output.h
  * @brief Keep what a call prints, to compare a line that has a new name in each run.
  */
+
 #ifndef KEPT_OUTPUT_H
 #define KEPT_OUTPUT_H
 

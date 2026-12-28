@@ -108,6 +108,7 @@ static int fail_missing_text(const char *name, const char *actual, const char *e
   struct text_difference difference = {.index = 0};
   difference.actual = show_from_start(actual);
   difference.expected = show_from_start(expected);
+
   // There is no index: a text that is missing has no byte that differs.
   printf("[Failed] %s: ", name);
   print_texts(&difference);
@@ -123,7 +124,7 @@ static int fail_missing_text(const char *name, const char *actual, const char *e
  *   The other text.
  *
  * @return size_t
- *   Its index. For two texts that are the same, that of their closing NUL.
+ *   Its index. For two texts that are the same, that of their closing zero byte.
  */
 static size_t find_text_difference(const char *first, const char *second) {
   size_t index = 0;
@@ -156,7 +157,7 @@ int unit_test_text(const char *name, const char *actual, const char *expected) {
     .index = index,
     .start = start,
     .actual = {.bytes = &actual[start], .length = actual_length - start},
-    .expected = {.bytes = &expected[start], .length = expected_length - start}
+    .expected = {.bytes = &expected[start], .length = expected_length - start},
   };
   return unit_test_internal_fail_texts(name, &difference);
 }

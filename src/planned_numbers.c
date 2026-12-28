@@ -14,6 +14,7 @@ double unit_test_next_number(void *planned) {
     return NAN;
   }
   size_t index = plan->given_count;
+
   // Also without numbers: otherwise a test would take a function that asks for one that doesn't.
   plan->given_count++;
   if (plan->numbers == NULL || plan->count == 0) {

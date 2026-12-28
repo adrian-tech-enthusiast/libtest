@@ -2,6 +2,7 @@
  * @file compare_texts.h
  * @brief How the line of a failure shows a byte, and two texts that differ.
  */
+
 #ifndef COMPARE_TEXTS_H
 #define COMPARE_TEXTS_H
 

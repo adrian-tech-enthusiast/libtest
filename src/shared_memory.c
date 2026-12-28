@@ -148,6 +148,7 @@ static void print_placement(const struct shared_room *room, const struct placeme
     printf("with both in one place, ");
     return;
   }
+
   // The one that begins later stands in the other one, or right behind it.
   const struct unit_test_shared_array *later = (placement->distance > 0) ? second : first;
   const struct unit_test_shared_array *earlier = (placement->distance > 0) ? first : second;
@@ -231,6 +232,7 @@ static int check_pair(struct shared_room *room, size_t first, size_t second) {
   const struct unit_test_shared_array *arrays = room->call->arrays;
   ptrdiff_t first_count = (ptrdiff_t)arrays[first].count;
   ptrdiff_t second_count = (ptrdiff_t)arrays[second].count;
+
   // One place, one number behind the other start, one number in common, and side by side.
   const ptrdiff_t distances[DISTANCE_COUNT] = {0, 1, -1, first_count - 1, 1 - second_count, first_count, -second_count};
   for (size_t i = 0; i < DISTANCE_COUNT; i++) {

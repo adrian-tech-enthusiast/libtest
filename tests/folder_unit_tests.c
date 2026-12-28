@@ -117,6 +117,7 @@ static int check_refused_parents(const char *start) {
   status = enter_quietly("build/no-such-folder", text);
   failure_count += unit_test_report(ENTER, status == 1, "a parent that isn't there");
   failure_count += unit_test_text(ENTER ": the line for a parent that isn't there", text, "[Failed] " ENTER ": the program can't get a folder in \"build/no-such-folder\".\n");
+
   // Joined with a name, it would be a path at the root, where most users can't write. So the
   // refusal alone doesn't show that the library asks.
   size_t names_before = system_wrapper_name_count();
@@ -140,11 +141,13 @@ static int check_refused_parents(const char *start) {
 static int check_long_parents(void) {
   char parent[TEXT_SIZE];
   char text[TEXT_SIZE];
+
   // "././././build/parent-a1b2c3" is the same folder, with a path as long as needed.
   size_t dots_length = LONGEST_PATH - NAME_LENGTH - strlen(parent_path);
   for (size_t i = 0; i < dots_length; i++) {
     parent[i] = (i % 2 == 0) ? '.' : '/';
   }
+
   // A path may have two slashes in a row, so each length can be reached.
   parent[dots_length - 1] = '/';
   memcpy(&parent[dots_length], parent_path, sizeof(parent_path));
@@ -182,6 +185,7 @@ static int check_system_failures(const char *start) {
   failure_count += unit_test_report(ENTER, is_here, "the program stays where it is after a failure");
   status = leave_quietly(text);
   failure_count += unit_test_report(LEAVE, status == 1, "no folder is entered after a failure");
+
   // Only an empty folder can be removed, so this shows that nothing is left in it.
   status = rmdir(parent_path);
   failure_count += unit_test_report(ENTER, status == 0, "a failure leaves no folder behind");
@@ -205,6 +209,7 @@ static int is_in_new_folder(const char *start) {
   char now[PATH_SIZE] = "";
   const char *path = getcwd(now, sizeof(now));
   size_t length = strlen(now);
+
   // The name ends with six letters of its own.
   return path != NULL && length == expected_length + 6 && strncmp(now, expected, expected_length) == 0;
 }
@@ -290,6 +295,7 @@ static int check_file_left(const char *start) {
   int failure_count = unit_test_report(ENTER, status == 0 && path != NULL && write_status == 0, "a folder with a file");
   status = leave_quietly(text);
   failure_count += unit_test_report(LEAVE, status == 1, "a file that a test has left");
+
   // The path is the one from the folder before.
   size_t start_length = strlen(start);
   char expected[TEXT_SIZE];

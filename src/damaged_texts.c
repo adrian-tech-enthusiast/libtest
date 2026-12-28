@@ -46,7 +46,7 @@ static const struct replacement replacements[] = {
   {',', "a comma"},
   {'-', "a hyphen"},
   {'9', "the digit 9"},
-  {255, "the byte 255"}
+  {255, "the byte 255"},
 };
 
 /**
@@ -77,7 +77,7 @@ enum damage_kind {
   /**
    * The copy is the text as it is.
    */
-  DAMAGE_ORIGINAL
+  DAMAGE_ORIGINAL,
 };
 
 /**
@@ -384,6 +384,7 @@ int unit_test_damaged_texts(const char *label, const char *text, size_t length, 
     return unit_test_internal_fail();
   }
   struct damaged_run run = {.label = label, .text = text, .length = length, .reader = reader, .context = context};
+
   // A copy without memory is counted as a failure, so the count says everything.
   (void)check_every_copy(&run);
   if (run.failures == 0) {

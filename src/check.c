@@ -40,7 +40,7 @@ int unit_test_internal_refuse_name(const char *name) {
 int unit_test_internal_refuse_tolerance(const char *name, long double tolerance) {
   // Only a finite number less itself is 0. isfinite() would take an infinity for a finite
   // number under Valgrind, which has no long double of its own.
-  int is_finite = tolerance - tolerance == 0;
+  int is_finite = (tolerance - tolerance == 0);
   if (is_finite == 0 || tolerance < 0) {
     // Valgrind would show an infinite long double as the largest one.
     printf("[Failed] %s: the tolerance has to be a finite number from 0 up, not %g.\n", name, (double)tolerance);

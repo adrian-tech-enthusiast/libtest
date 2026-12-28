@@ -2,6 +2,7 @@
  * @file check.h
  * @brief What every check of the library shares: its refusals, and the end of its line.
  */
+
 #ifndef CHECK_H
 #define CHECK_H
 

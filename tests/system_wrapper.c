@@ -14,6 +14,7 @@
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <threads.h>
 #include <unistd.h>
 #include "system_wrapper.h"
 
@@ -657,12 +658,13 @@ int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument) {
   if (thread_fail_call != 0 && thread_call_count == thread_fail_call) {
     return thrd_error;
   }
+
   // It counts before the thread can begin: the last one may look at once.
   atomic_fetch_add(&thread_count, 1);
   int status = __real_thrd_create(thread, function, argument);
   if (is_thread_slow != 0) {
     const struct timespec moment = {.tv_nsec = 2000000};
-    (void)thrd_sleep(&moment, NULL);  // A signal may end it early: then the test only sees less.
+    (void)thrd_sleep(&moment, NULL); // A signal may end it early: then the test only sees less.
   }
   return status;
 }

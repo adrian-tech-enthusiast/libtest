@@ -203,6 +203,7 @@ static int check_infinite_losses(void) {
   failure_count += check_replaced_losses("one step down, the loss is infinite", 2, 1, INFINITY);
   failure_count += check_replaced_losses("two steps up, the loss is infinite", 3, 1, INFINITY);
   failure_count += check_replaced_losses("two steps down, the loss is infinite", 4, 1, INFINITY);
+
   // The differences of the same infinity must not look like a loss that never changes.
   return failure_count + check_replaced_losses("all four losses are the same infinity", 1, 4, INFINITY);
 }

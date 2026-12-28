@@ -179,10 +179,11 @@ static int end_test(int real_errors, const char *expected, const char *name) {
   int is_right = unit_test_file_holds(OUTER_PATH, expected, length);
   remove(OUTER_PATH);
   int failure_count = unit_test_report(TAKE, is_right, name);
+
   // Only an empty folder can be removed.
   int status = rmdir(KEPT_FOLDER);
   char folder_name[NAME_SIZE];
-  (void)snprintf(folder_name, sizeof(folder_name), "%s: no file is left in the folder", name);  // Each name fits.
+  (void)snprintf(folder_name, sizeof(folder_name), "%s: no file is left in the folder", name); // Each name fits.
   return failure_count + unit_test_report(TAKE, status == 0, folder_name);
 }
 
@@ -395,6 +396,7 @@ static int check_buffer(void) {
   int text_order = strcmp(text, "kept");
   int failure_count = unit_test_report(TAKE, length == 4 && text_order == 0, "only the errors of the call, with a buffer");
   failure_count += end_test(real_errors, "before, after.", "what waited in the buffer goes to the standard error");
+
   // The buffer ends with this function.
   setvbuf(stderr, NULL, _IONBF, 0);
   return failure_count;
@@ -548,6 +550,7 @@ static int check_lost_files(void) {
   text[0] = 'n';
   status = unit_test_keep_errors(KEPT_FOLDER);
   status += remove_kept_file(path);
+
   // A folder can be opened, and fails only when it is read.
   status += mkdir(path, S_IRWXU);
   length = unit_test_take_errors(text, sizeof(text));

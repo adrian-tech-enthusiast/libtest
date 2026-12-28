@@ -49,6 +49,7 @@ FILE* unit_test_open_unfinished_pipe(const char *text, size_t length, int *writi
   if (text == NULL || writing_end == NULL) {
     return NULL;
   }
+
   // An empty pipe takes PIPE_BUF bytes at once. With more, write() could wait for a
   // reader forever.
   if (length > PIPE_BUF) {
@@ -103,6 +104,7 @@ FILE* unit_test_open_nearly_full_disk(char *buffer, size_t buffer_size, size_t r
     (void)fclose(stream);
     return NULL;
   }
+
   // One by one: a first write of several bytes could go around the buffer, too.
   for (size_t i = room; i < buffer_size; i++) {
     fputc('x', stream);

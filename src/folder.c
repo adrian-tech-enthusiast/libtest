@@ -89,6 +89,7 @@ int unit_test_leave_folder(void) {
     return unit_test_internal_fail();
   }
   outer_path[0] = '\0';
+
   // rmdir() only takes an empty folder.
   if (rmdir(folder_path) != 0) {
     printf("[Failed] the folder of the tests: \"%s\" isn't empty, or it can't be removed.\n", folder_path);

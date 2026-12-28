@@ -194,6 +194,7 @@ static int check_text(const struct holds_case *line) {
   FILE *stream = unit_test_open_text(line->text, line->text_length);
   int is_held = unit_test_stream_holds(stream, line->expected, line->expected_length);
   int failure_count = unit_test_report("a file with a text", stream != NULL && is_held == line->is_held, line->name);
+
   // It was read, so this shows that it goes back to the start.
   is_held = unit_test_stream_holds(stream, line->expected, line->expected_length);
   failure_count += unit_test_report("the same file again", stream != NULL && is_held == line->is_held, line->name);
@@ -515,10 +516,10 @@ static size_t count_wrong_bytes(size_t buffer_size, size_t room) {
     return 1;
   }
   size_t taken_count = write_until_failure(stream);
-  size_t wrong_count = taken_count != room;
+  size_t wrong_count = (taken_count != room);
   taken_count = write_until_failure(stream);
-  wrong_count += taken_count != buffer_size;
-  wrong_count += ferror(stream) == 0;
+  wrong_count += (taken_count != buffer_size);
+  wrong_count += (ferror(stream) == 0);
   fclose(stream);
   return wrong_count;
 }
@@ -543,10 +544,10 @@ static size_t count_wrong_fits(size_t buffer_size, size_t room) {
     return 1;
   }
   size_t taken_count = fwrite(text, 1, room, stream);
-  size_t wrong_count = taken_count != room;
-  wrong_count += ferror(stream) != 0;
+  size_t wrong_count = (taken_count != room);
+  wrong_count += (ferror(stream) != 0);
   int close_status = fclose(stream);
-  wrong_count += close_status != EOF;
+  wrong_count += (close_status != EOF);
   return wrong_count;
 }
 
@@ -641,6 +642,7 @@ static int lose_write(FILE *stream, const char *text) {
     close(kept_number);
     return 1;
   }
+
   // The full disk takes the place of the file, and then the file comes back.
   dup2(full_disk, file_number);
   fputs(text, stream);
@@ -696,6 +698,7 @@ static int check_lost_writes(void) {
   failure_count += unit_test_report(HOLDS, is_held == 0, "a stream that lost its end doesn't hold what is left");
   result = unit_test_stream_text("a stream that lost a write", first, "id;1", 4);
   failure_count += unit_test_report("unit_test_stream_text()", result == 1, "a stream that lost its end isn't compared");
+
   // So the four bytes are there, and only the mark of the failure decided.
   clearerr(first);
   is_held = unit_test_stream_holds(first, "id;1", 4);
@@ -719,6 +722,7 @@ static int check_waiting_text(void) {
   }
   fputc('a', stream);
   int had_error = ferror(stream);
+
   // A read from this device gives zero bytes, so there would be one.
   char byte = '\0';
   int is_held = unit_test_stream_holds(stream, &byte, 1);
@@ -741,6 +745,7 @@ static int check_unreadable_streams(void) {
   is_held = unit_test_stream_holds(stream, NULL, 0);
   failure_count += unit_test_report(HOLDS, stream != NULL && is_held == 0, "no expected text");
   close_stream(stream);
+
   // Nothing comes out of it, and still it isn't an empty text.
   stream = fopen("/dev/null", "wb");
   is_held = unit_test_stream_holds(stream, "", 0);

@@ -145,7 +145,7 @@ static int run_crashing_group(void) {
 static int run_groups(void) {
   const struct unit_test_group groups[] = {
     {"the first group", run_good_group},
-    {"the second group", run_crashing_group}
+    {"the second group", run_crashing_group},
   };
   return unit_test_run_groups(groups, 2, NULL, NULL);
 }
@@ -237,6 +237,7 @@ static int count_damaged_texts(void) {
 static int crash_at_second_pair(void *const *arrays, void *context) {
   (void)arrays;
   size_t *call_count = context;
+
   // One call with all arrays apart, and seven for the first two arrays.
   if (*call_count == 8) {
     crash();
@@ -294,8 +295,10 @@ static pid_t start_crashing_process(printing_function call, int writing_end) {
   pid_t process = fork();
   if (process == 0) {
     dup2(writing_end, STDOUT_FILENO);
+
     // On a terminal, each line would be written at its end without any help.
     setvbuf(stdout, NULL, _IOFBF, BUFSIZ);
+
     // The test compares only the lines that the call prints.
     (void)call();
     crash();

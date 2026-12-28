@@ -2,6 +2,7 @@
  * @file shared_call.h
  * @brief The description of a call whose arrays share memory, and what can be wrong with it.
  */
+
 #ifndef SHARED_CALL_H
 #define SHARED_CALL_H
 
