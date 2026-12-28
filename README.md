@@ -126,7 +126,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] mean(): three prices.
 [Passed] mean(): numbers that a double has to round.
 [Passed] mean(): no numbers.
@@ -134,7 +134,7 @@ It prints:
 
 When `mean()` forgets the last number, the first line is this one:
 
-```
+```text
 [Failed] mean(): three prices: it is 1.25, and 3 is expected, within 0.
 ```
 
@@ -169,7 +169,8 @@ int main(void) {
   FILE *pipe_input = unit_test_open_pipe("55", 2);
   FILE *output = unit_test_open_text("", 0);
   FILE *full_disk = unit_test_open_full_disk();
-  if (input == NULL || pipe_input == NULL || output == NULL || full_disk == NULL) {
+  int has_inputs = input != NULL && pipe_input != NULL;
+  if (has_inputs == 0 || output == NULL || full_disk == NULL) {
     printf("The streams for the test can't be made.\n");
     return EXIT_FAILURE;
   }
@@ -198,7 +199,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] write_total(): a file and a pipe can be read.
 [Passed] write_total(): totals.
 [Passed] write_total(): a full disk is noticed.
@@ -206,7 +207,7 @@ It prints:
 
 If the second total was wrong, the line would show both texts, as `unit_test_text()` does:
 
-```
+```text
 [Failed] write_total(): totals: at index 3, it is "10<0a>55<0a>", and "10<0a>10<0a>" is expected.
 ```
 
@@ -240,6 +241,7 @@ static int write_prices(FILE *output, const double *prices, size_t count) {
 
 int main(void) {
   const double prices[] = {1.25, 2.5};
+
   // The header has 6 bytes, and each of the two rows 5.
   size_t table_size = 16;
   size_t noticed_count = 0;
@@ -251,10 +253,10 @@ int main(void) {
       return EXIT_FAILURE;
     }
     int status = write_prices(disk, prices, 2);
-    noticed_count += status == 1;
+    noticed_count += (status == 1);
     fclose(disk);
   }
-  int are_noticed = noticed_count == table_size;
+  int are_noticed = (noticed_count == table_size);
   int failures = unit_test_report("write_prices()", are_noticed, "a disk that is full at any byte");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -262,7 +264,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] write_prices(): a disk that is full at any byte.
 ```
 
@@ -312,7 +314,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] check_price(): a price below 0 is refused.
 [Passed] check_price(): the message names the price.
 [Passed] check_price(): a good price gives no message.
@@ -344,13 +346,13 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] the header of the table.
 ```
 
 With a comma in the place of the semicolon, the line shows where the first difference is:
 
-```
+```text
 [Failed] the header of the table: at index 2, it is "id,price<0a>", and "id;price<0a>" is expected.
 ```
 
@@ -395,13 +397,13 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] two runs write the same.
 ```
 
 If the second run stopped at 2, the line would show where:
 
-```
+```text
 [Failed] two runs write the same: at index 4, the first stream has "3", and the second ends.
 ```
 
@@ -438,9 +440,10 @@ static int run_list_unit_tests(void) {
 int main(void) {
   const struct unit_test_group groups[] = {
     {"the sums", run_sum_unit_tests},
-    {"the lists", run_list_unit_tests}
+    {"the lists", run_list_unit_tests},
   };
   int status = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
+
   // A real test program returns this status. Here, it has to be a failure.
   return (status == EXIT_FAILURE) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -448,7 +451,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] 2 + 2.
 [Passed] the sums: every check passed; blocks left: 0.
 [Passed] list_create(): a new list.
@@ -498,7 +501,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] a CSV table.
 ```
 
@@ -561,7 +564,7 @@ int main(void) {
 
 It prints a line for each two arrays:
 
-```
+```text
 [Passed] scale(): the input and the gains.
 [Passed] scale(): the input and the output.
 [Passed] scale(): the gains and the output.
@@ -621,7 +624,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] the slopes: can be measured.
 [Passed] calculate_gradient().
 ```
@@ -670,7 +673,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 [Passed] count_up(): each thread went well.
 [Passed] count_up(): no step is lost.
 ```
