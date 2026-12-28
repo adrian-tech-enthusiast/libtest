@@ -66,6 +66,7 @@ static int replace_errors(const char *folder) {
   }
   int error_number = fileno(stderr);
   replaced_number = dup2(file_number, error_number);
+
   // The file is only needed for its number, which dup2() has taken.
   close(file_number);
   if (replaced_number == -1) {
@@ -81,10 +82,12 @@ int unit_test_keep_errors(const char *folder) {
   if (folder == NULL || way_back != NO_WAY_BACK) {
     return 1;
   }
+
   // What still waits in the buffer belongs to the tests before.
   if (fflush(stderr) != 0) {
     return 1;
   }
+
   // The way back comes before the file. When the standard error is closed, the file
   // would get its number, and be taken for the standard error. The way back lies above the
   // three standard streams: a program that has closed its input would read from it
@@ -99,6 +102,7 @@ int unit_test_keep_errors(const char *folder) {
     close(kept_number);
     return 1;
   }
+
   // A write that failed earlier says nothing about this file.
   clearerr(stderr);
   way_back = kept_number;
@@ -166,6 +170,7 @@ static long read_errors(char *text, size_t size) {
   }
   size_t length = read_stream(file, text, size);
   int has_error = ferror(file);
+
   // The error is already taken above, so whether the close writes anything is not used.
   (void)fclose(file);
   if (has_error != 0) {
@@ -184,11 +189,13 @@ long unit_test_take_errors(char *text, size_t size) {
   if (way_back == NO_WAY_BACK) {
     return -1;
   }
+
   // The standard error comes back first, whatever else goes wrong.
   int flush_status = fflush(stderr);
   if (restore_errors() != 0) {
     return -1;
   }
+
   // The standard error has no buffer as a rule, so a full disk shows in ferror().
   int has_lost_bytes = flush_status != 0 || ferror(stderr) != 0;
   clearerr(stderr);
@@ -196,6 +203,7 @@ long unit_test_take_errors(char *text, size_t size) {
   if (has_room != 0 && has_lost_bytes == 0) {
     length = read_errors(text, size);
   }
+
   // The length is what the call gives, whether the file is still there or not.
   (void)remove(error_path);
   return length;

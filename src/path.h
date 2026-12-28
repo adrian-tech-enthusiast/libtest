@@ -2,6 +2,7 @@
  * @file path.h
  * @brief The path of a new file or folder in a folder that the caller names.
  */
+
 #ifndef PATH_H
 #define PATH_H
 

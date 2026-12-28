@@ -11,7 +11,7 @@
 #include "../include/test.h"
 
 /**
- * Room for 0.5 in any language: two digits, the decimal sign, and the closing NUL.
+ * Room for 0.5 in any language: two digits, the decimal sign, and the closing zero byte.
  */
 #define HALF_SIZE (MB_LEN_MAX + 3)
 
@@ -23,7 +23,7 @@ int unit_test_enter_language(const char *language, const char *half) {
     return unit_test_report(language, 0, "this machine has the language");
   }
   char text[HALF_SIZE];
-  (void)snprintf(text, sizeof(text), "%.1f", 0.5);  // The room is enough for each language.
+  (void)snprintf(text, sizeof(text), "%.1f", 0.5); // The room is enough for each language.
   if (half != NULL && strcmp(text, half) == 0) {
     return 0;
   }
@@ -33,5 +33,5 @@ int unit_test_enter_language(const char *language, const char *half) {
 
 /** {@inheritdoc} */
 void unit_test_leave_language(void) {
-  (void)setlocale(LC_ALL, "C");  // Every machine has this one.
+  (void)setlocale(LC_ALL, "C"); // Every machine has this one.
 }

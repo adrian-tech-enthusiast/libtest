@@ -63,6 +63,7 @@ static int check_refused_writes(void) {
   failure_count += unit_test_report(WRITE, status == 1 && remove_status != 0, "no bytes, and no file is made");
   status = unit_test_write_file("no-such-folder/bytes.bin", "a", 1);
   failure_count += unit_test_report(WRITE, status == 1, "a folder that isn't there");
+
   // The byte waits in the buffer, and only the close fails.
   int open_count = unit_test_count_open_files();
   status = unit_test_write_file("/dev/full", "a", 1);

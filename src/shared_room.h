@@ -3,6 +3,7 @@
  * @brief The room in which the arrays of a call stand, apart or two of them together, and what it
  *   has to hold after the call.
  */
+
 #ifndef SHARED_ROOM_H
 #define SHARED_ROOM_H
 

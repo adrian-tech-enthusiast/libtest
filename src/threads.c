@@ -92,6 +92,7 @@ size_t unit_test_run_threads(unit_test_thread_function function, void *const *ar
     int status = thrd_create(&threads[started_count], run_task, &tasks[i]);
     started_count += (status == thrd_success) ? 1 : 0;
   }
+
   // It also opens when a thread couldn't start: the others would wait for ever.
   atomic_store(&is_gate_open, 1);
   return (count - started_count) + count_failures(threads, started_count);

@@ -147,6 +147,7 @@ void unit_test_internal_place_pair(struct shared_room *room, const struct placem
   room->starts[placement->second] = (size_t)((ptrdiff_t)middle + placement->distance);
   fill_array(room, placement->first);
   fill_array(room, placement->second);
+
   // In one place, the numbers that are read count.
   size_t owner = unit_test_internal_find_owner(room, placement);
   if (owner != room->call->array_count) {
@@ -191,6 +192,7 @@ size_t unit_test_internal_find_array_at(const struct shared_room *room, size_t p
   size_t found = room->call->array_count;
   for (size_t i = 0; i < room->call->array_count; i++) {
     int is_inside = place >= room->starts[i] && place - room->starts[i] < room->call->arrays[i].count;
+
     // Where two arrays share the number, the one that is written is to blame.
     if (is_inside != 0 && (found == room->call->array_count || room->call->arrays[i].is_written != 0)) {
       found = i;

@@ -54,6 +54,7 @@ static double measure_slope(double *value, double step, unit_test_loss_function 
   *value = number;
   double near_difference = loss_above - loss_below;
   double far_difference = loss_far_above - loss_far_below;
+
   // The third power of the step falls out of this sum, and the fourth one is the first that stays.
   return ((8.0 * near_difference) - far_difference) / (12.0 * step);
 }
@@ -63,6 +64,7 @@ int unit_test_measure_slopes(double *values, size_t count, double step, unit_tes
   if (values == NULL || calculate_loss == NULL || slopes_out == NULL) {
     return 1;
   }
+
   // "Not a number" isn't above 0 either.
   if (count == 0 || !(step > 0.0) || !isfinite(step)) {
     return 1;

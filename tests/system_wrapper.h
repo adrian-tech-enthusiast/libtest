@@ -2,6 +2,7 @@
  * @file system_wrapper.h
  * @brief Let functions of the system fail for the tests, or give what a test has planned.
  */
+
 #ifndef SYSTEM_WRAPPER_H
 #define SYSTEM_WRAPPER_H
 
@@ -110,7 +111,7 @@ enum system_call {
   /**
    * thrd_join() waits for the thread, and doesn't say what it gave.
    */
-  SYSTEM_CALL_THRD_JOIN
+  SYSTEM_CALL_THRD_JOIN,
 };
 
 /**

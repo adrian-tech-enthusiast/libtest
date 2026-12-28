@@ -137,6 +137,7 @@ static int check_meeting(size_t count, const char *name) {
   for (size_t i = 0; i < count; i++) {
     arguments[i] = &state;
   }
+
   // Without a gate, the pause behind each start is long enough for a thread to begin.
   system_wrapper_slow_threads(1);
   size_t failed_count = unit_test_run_threads(meet_the_others, arguments, count);

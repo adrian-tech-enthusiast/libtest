@@ -136,6 +136,7 @@ static int check_hidden_paths(void) {
   failure_count += unit_test_report(EXISTS, link_status == 0 && in_circle == -1, "a path through a link that leads to itself");
   int folder_status = mkdir(FOLDER, 0);
   int locked = unit_test_file_exists(FOLDER "/file");
+
   // The administrator may enter each folder, and sees that the file isn't there.
   FILE *entered_folder = fopen(FOLDER "/.", "rb");
   int expected = (entered_folder != NULL) ? 0 : -1;

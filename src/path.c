@@ -14,6 +14,7 @@ int unit_test_internal_build_path(char *path, const char *folder, const char *na
     return 1;
   }
   int length = snprintf(path, UNIT_TEST_PATH_SIZE, "%s/%s", folder, name);
+
   // A failure of snprintf() is a length below 0. As a size_t, it is larger than any room.
   return ((size_t)length < UNIT_TEST_PATH_SIZE) ? 0 : 1;
 }

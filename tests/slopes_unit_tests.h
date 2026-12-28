@@ -2,6 +2,7 @@
  * @file slopes_unit_tests.h
  * @brief The tests of the slopes for a gradient.
  */
+
 #ifndef SLOPES_UNIT_TESTS_H
 #define SLOPES_UNIT_TESTS_H
 

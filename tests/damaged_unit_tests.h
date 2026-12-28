@@ -2,6 +2,7 @@
  * @file damaged_unit_tests.h
  * @brief The tests of the damaged copies of a text.
  */
+
 #ifndef DAMAGED_UNIT_TESTS_H
 #define DAMAGED_UNIT_TESTS_H
 

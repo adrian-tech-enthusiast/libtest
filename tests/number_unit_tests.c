@@ -107,9 +107,11 @@ static int check_long_doubles(void) {
   }
   int is_same = unit_test_is_same_numberl(1, 1 + LDBL_EPSILON);
   int failure_count = unit_test_report("unit_test_is_same_numberl()", is_same == 0, "the last digit of a long double");
+
   // As a double, the difference would be as large as the tolerance.
   int is_close = unit_test_is_closel(1 + LDBL_EPSILON, 0, 1);
   failure_count += unit_test_report("unit_test_is_closel()", is_close == 0, "a difference whose last digit a double would lose");
+
   // It is a little more than half a step of a double above 1. A double would round it
   // up to the whole step, which is more than the tolerance.
   long double above_half = 1 + ((long double)DBL_EPSILON / 2) + LDBL_EPSILON;

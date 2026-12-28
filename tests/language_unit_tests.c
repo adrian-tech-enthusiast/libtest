@@ -49,6 +49,7 @@ static int check_language(const char *language, const char *half) {
 int run_language_unit_tests(void) {
   int failure_count = check_language("C", "0.5");
   failure_count += check_language("es_ES.utf8", "0,5");
+
   // Its decimal sign has two bytes.
   failure_count += check_language("ps_AF.utf8", "0\xD9\xAB" "5");
   const char *name = setlocale(LC_ALL, NULL);

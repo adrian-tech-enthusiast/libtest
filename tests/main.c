@@ -38,8 +38,9 @@ int main(void) {
     {"the arrays that share memory", run_shared_memory_unit_tests},
     {"the slopes", run_slopes_unit_tests},
     {"the language", run_language_unit_tests},
-    {"the threads", run_threads_unit_tests}
+    {"the threads", run_threads_unit_tests},
   };
+
   // Its tests need a program that is in no folder of its own.
   const struct unit_test_group folder_group = {"the folder", run_folder_unit_tests};
   int folder_status = unit_test_run_groups(&folder_group, 1, NULL, NULL);

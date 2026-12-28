@@ -79,6 +79,7 @@ int unit_test_valuef(const char *name, float actual, float expected, float toler
   if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
+
   // A double holds every float, and rounds their difference less.
   const struct comparison comparison = {.actual = (double)actual, .expected = (double)expected, .tolerance = (double)tolerance, .precision = FLT_DECIMAL_DIG};
   return check_comparison(name, &comparison);
@@ -101,6 +102,7 @@ int unit_test_is_same_number(double first, double second) {
   if (isnan(first) || isnan(second)) {
     return isnan(first) && isnan(second);
   }
+
   // signbit() gives any number but 0 for a minus.
   int is_first_negative = signbit(first) ? 1 : 0;
   int is_second_negative = signbit(second) ? 1 : 0;
@@ -129,6 +131,7 @@ int unit_test_is_close(double actual, double expected, double tolerance) {
   if (isnan(expected)) {
     return isnan(actual) ? 1 : 0;
   }
+
   // The difference of two infinities is not a number, so they are compared first.
   if (actual == expected) {
     return 1;
@@ -162,6 +165,7 @@ double unit_test_long_double_epsilon(void) {
   // The number comes from a text: gcc would work the sum out itself, with all digits.
   long double one = strtold("1", NULL);
   double distance = DBL_EPSILON;
+
   // Half of the right distance is rounded away.
   while (one + ((long double)distance / 2.0L) > one) {
     distance /= 2.0;

@@ -255,7 +255,7 @@ static int check_edge_numbers(void) {
   int right_count = 0;
   for (size_t i = 0; i < 4; i++) {
     int count = count_with_file_at(numbers[i]);
-    right_count += count == before + 1;
+    right_count += (count == before + 1);
   }
   set_system_limit(earlier_limit);
   return unit_test_report(COUNT, right_count == 4, "a file with the number 255, 256, 511 or 512");
@@ -307,6 +307,7 @@ static int check_limits(void) {
   int before = unit_test_count_open_files();
   int count = count_with_limit(3);
   int failure_count = unit_test_report(COUNT, count == 3, "only the three standard streams are asked about");
+
   // Valgrind has files of its own above the limit of the system, and they are open too.
   int most = count_with_limit(MAX_DESCRIPTOR_LIMIT);
   failure_count += unit_test_report(COUNT, most >= before, "a limit of 65536 asks about every file");
@@ -331,6 +332,7 @@ static int check_passing_file(void) {
   system_wrapper_flicker(FREE_DESCRIPTOR, 1);
   int once = unit_test_count_open_files();
   int failure_count = unit_test_report(COUNT, once == before, "a file that is open during the first count only");
+
   // The eighth count and the ninth are without the file.
   system_wrapper_flicker(FREE_DESCRIPTOR, 8);
   int late = unit_test_count_open_files();
@@ -460,7 +462,7 @@ static int check_group_without_blocks(void) {
     {.before = 3, .after = 3},
     {.before = SIZE_MAX, .after = 3},
     {.before = 3, .after = SIZE_MAX},
-    {.before = SIZE_MAX, .after = SIZE_MAX}
+    {.before = SIZE_MAX, .after = SIZE_MAX},
   };
   int results[4];
   for (size_t i = 0; i < 4; i++) {

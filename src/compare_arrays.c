@@ -83,6 +83,7 @@ static int refuse_arrays(const char *name, const void *first, const void *second
     printf("[Failed] %s: there is nothing to compare.\n", name);
     return unit_test_internal_fail();
   }
+
   // Every array is the same as itself, so the check would pass whatever stands in it.
   if (first == second) {
     printf("[Failed] %s: both are the same array, so there is nothing to compare.\n", name);

@@ -231,7 +231,7 @@ static const struct copy_case copy_cases[] = {
   {"a duplication at the first byte", 31, "aabc", 4},
   {"a duplication at a middle byte", 32, "abbc", 4},
   {"a duplication at the last byte", 33, "abcc", 4},
-  {"the text as it is comes last", 34, "abc", 3}
+  {"the text as it is comes last", 34, "abc", 3},
 };
 
 /**
@@ -339,7 +339,7 @@ static const struct missing_memory_case missing_memory_cases[] = {
   {"no memory for a replacement: one failure, and the run stops", 4},
   {"no memory for an omission: one failure, and the run stops", 28},
   {"no memory for a duplication: one failure, and the run stops", 31},
-  {"no memory for the text as it is: one failure, and the run stops", 34}
+  {"no memory for the text as it is: one failure, and the run stops", 34},
 };
 
 /**

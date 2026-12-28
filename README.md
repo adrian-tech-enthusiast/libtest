@@ -430,7 +430,7 @@ static int run_sum_unit_tests(void) {
 }
 
 static int run_list_unit_tests(void) {
-  used_blocks++;  // It takes a block, and forgets to free it.
+  used_blocks++; // It takes a block, and forgets to free it.
   int failures = unit_test_report("list_create()", used_blocks == 1, "a new list");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

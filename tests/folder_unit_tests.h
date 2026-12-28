@@ -2,6 +2,7 @@
  * @file folder_unit_tests.h
  * @brief The tests of the folder for the files of one run.
  */
+
 #ifndef FOLDER_UNIT_TESTS_H
 #define FOLDER_UNIT_TESTS_H
 
