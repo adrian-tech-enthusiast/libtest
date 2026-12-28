@@ -519,12 +519,12 @@ unit_test_shared_memory()
 [Failed] scale() that writes first: the gain and the sum: with both in one place, it is refused, and index 0 of the output has changed.
 [Failed] scale() that writes first: the output and the sum: with both in one place, it is refused, and index 0 of the sum has changed.
   5
-[Passed] scale() that refuses neighbours: the input and the gain.
-[Failed] scale() that refuses neighbours: the input and the output: with the output right behind the input, it is refused, and has to be taken.
-[Failed] scale() that refuses neighbours: the gain and the output: with the output right behind the gain, it is refused, and has to be taken.
-[Failed] scale() that refuses neighbours: the input and the sum: with the input right behind the sum, it is refused, and has to be taken.
-[Failed] scale() that refuses neighbours: the gain and the sum: with the gain right behind the sum, it is refused, and has to be taken.
-[Failed] scale() that refuses neighbours: the output and the sum: with the output right behind the sum, it is refused, and has to be taken.
+[Passed] scale() that refuses neighbors: the input and the gain.
+[Failed] scale() that refuses neighbors: the input and the output: with the output right behind the input, it is refused, and has to be taken.
+[Failed] scale() that refuses neighbors: the gain and the output: with the output right behind the gain, it is refused, and has to be taken.
+[Failed] scale() that refuses neighbors: the input and the sum: with the input right behind the sum, it is refused, and has to be taken.
+[Failed] scale() that refuses neighbors: the gain and the sum: with the gain right behind the sum, it is refused, and has to be taken.
+[Failed] scale() that refuses neighbors: the output and the sum: with the output right behind the sum, it is refused, and has to be taken.
   5
 [Passed] scale() that refuses one place: the input and the gain.
 [Failed] scale() that refuses one place: the input and the output: with both in one place, it is refused, and has to be taken.
