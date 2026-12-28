@@ -8,8 +8,10 @@
  */
 #define _POSIX_C_SOURCE 200809L
 
+#include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -248,6 +250,60 @@ long __real_sysconf(int name);
 void* __real_malloc(size_t size);
 
 /**
+ * Call the system's getrlimit(), under the name that the linker gives it.
+ *
+ * @param int resource
+ *   What the limit is for.
+ * @param struct rlimit *limits
+ *   Receives the limit.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __real_getrlimit(int resource, struct rlimit *limits);
+
+/**
+ * Call the system's setrlimit(), under the name that the linker gives it.
+ *
+ * @param int resource
+ *   What the limit is for.
+ * @param const struct rlimit *limits
+ *   The limit.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __real_setrlimit(int resource, const struct rlimit *limits);
+
+/**
+ * Call the system's thrd_create(), under the name that the linker gives it.
+ *
+ * @param thrd_t *thread
+ *   Receives the thread.
+ * @param thrd_start_t function
+ *   What it runs.
+ * @param void *argument
+ *   What the function gets.
+ *
+ * @return int
+ *   thrd_success, or what went wrong.
+ */
+int __real_thrd_create(thrd_t *thread, thrd_start_t function, void *argument);
+
+/**
+ * Call the system's thrd_join(), under the name that the linker gives it.
+ *
+ * @param thrd_t thread
+ *   The thread to wait for.
+ * @param int *result
+ *   Receives what it gave.
+ *
+ * @return int
+ *   thrd_success, or what went wrong.
+ */
+int __real_thrd_join(thrd_t thread, int *result);
+
+/**
  * The function that fails.
  */
 static enum system_call failing_call = SYSTEM_CALL_NONE;
@@ -262,6 +318,26 @@ static size_t malloc_call_count = 0;
  * Which malloc() gives NULL, counted from 1; 0 when none does.
  */
 static size_t malloc_fail_call = 0;
+
+/**
+ * How many threads were asked for since the last call of system_wrapper_fail_nth_thread().
+ */
+static size_t thread_call_count = 0;
+
+/**
+ * Which thrd_create() fails, counted from 1; 0 when none does.
+ */
+static size_t thread_fail_call = 0;
+
+/**
+ * 1 when thrd_create() waits a moment behind each thread; otherwise 0.
+ */
+static int is_thread_slow = 0;
+
+/**
+ * How many threads have started. They may ask for it themselves.
+ */
+static atomic_size_t thread_count = 0;
 
 /**
  * How many bytes the last malloc() asked for.
@@ -317,6 +393,23 @@ void system_wrapper_fail(enum system_call call) {
 void system_wrapper_fail_nth_malloc(size_t call_number) {
   malloc_call_count = 0;
   malloc_fail_call = call_number;
+}
+
+/** {@inheritdoc} */
+void system_wrapper_fail_nth_thread(size_t thread_number) {
+  thread_call_count = 0;
+  thread_fail_call = thread_number;
+}
+
+/** {@inheritdoc} */
+void system_wrapper_slow_threads(int is_slow) {
+  is_thread_slow = is_slow;
+  atomic_store(&thread_count, 0);
+}
+
+/** {@inheritdoc} */
+size_t system_wrapper_thread_count(void) {
+  return atomic_load(&thread_count);
 }
 
 /** {@inheritdoc} */
@@ -539,4 +632,43 @@ void* __wrap_malloc(size_t size) {
     return NULL;
   }
   return __real_malloc(size);
+}
+
+/** {@inheritdoc} */
+int __wrap_getrlimit(int resource, struct rlimit *limits) {
+  if (failing_call == SYSTEM_CALL_GETRLIMIT) {
+    return -1;
+  }
+  return __real_getrlimit(resource, limits);
+}
+
+/** {@inheritdoc} */
+int __wrap_setrlimit(int resource, const struct rlimit *limits) {
+  if (failing_call == SYSTEM_CALL_SETRLIMIT) {
+    errno = EPERM;
+    return -1;
+  }
+  return __real_setrlimit(resource, limits);
+}
+
+/** {@inheritdoc} */
+int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument) {
+  thread_call_count++;
+  if (thread_fail_call != 0 && thread_call_count == thread_fail_call) {
+    return thrd_error;
+  }
+  // It counts before the thread can begin: the last one may look at once.
+  atomic_fetch_add(&thread_count, 1);
+  int status = __real_thrd_create(thread, function, argument);
+  if (is_thread_slow != 0) {
+    const struct timespec moment = {.tv_nsec = 2000000};
+    (void)thrd_sleep(&moment, NULL);  // A signal may end it early: then the test only sees less.
+  }
+  return status;
+}
+
+/** {@inheritdoc} */
+int __wrap_thrd_join(thrd_t thread, int *result) {
+  int status = __real_thrd_join(thread, result);
+  return (failing_call == SYSTEM_CALL_THRD_JOIN) ? thrd_error : status;
 }

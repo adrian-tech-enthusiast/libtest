@@ -10,7 +10,6 @@
 #include <string.h>
 #include "../include/test.h"
 #include "check.h"
-#include "compare_numbers.h"
 
 _Static_assert(sizeof(double) == sizeof(uint64_t), "libtest needs a double of 64 bits: a failure shows its bits as a uint64_t");
 _Static_assert(sizeof(float) == sizeof(uint32_t), "libtest needs a float of 32 bits: a failure shows its bits as a uint32_t");
@@ -109,7 +108,7 @@ static int refuse_arrays(const char *name, const void *first, const void *second
  */
 static size_t find_far_number(const double *actual, const double *expected, size_t count, double tolerance) {
   size_t index = 0;
-  while (index < count && unit_test_internal_is_close(actual[index], expected[index], tolerance)) {
+  while (index < count && unit_test_is_close(actual[index], expected[index], tolerance)) {
     index++;
   }
   return index;
@@ -205,4 +204,19 @@ int unit_test_identicalf(const char *name, const float *first, const float *seco
   memcpy(&bits[1], &second[index], sizeof(float));
   const struct different_pair pair = {.numbers = {(double)first[index], (double)second[index]}, .bits = {bits[0], bits[1]}, .precision = FLT_DECIMAL_DIG, .digit_count = FLOAT_DIGITS};
   return fail_pair(name, index, &pair);
+}
+
+/** {@inheritdoc} */
+int unit_test_are_same_numbers(const double *first, const double *second, size_t count) {
+  if (first == NULL || second == NULL) {
+    return 0;
+  }
+  if (first == second || count == 0) {
+    return 0;
+  }
+  size_t index = 0;
+  while (index < count && unit_test_is_same_number(first[index], second[index])) {
+    index++;
+  }
+  return index == count;
 }

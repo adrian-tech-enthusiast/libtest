@@ -24,6 +24,7 @@
  * What the lines of the two functions start with.
  */
 #define COUNT "unit_test_count_open_files()"
+#define INHERITED "unit_test_count_inherited_files()"
 #define GROUPS "unit_test_run_groups()"
 
 /**
@@ -149,6 +150,34 @@ static int check_close_on_exec(void) {
     close(descriptor);
   }
   return unit_test_report(COUNT, descriptor != -1 && opened == before + 1, "a file that is closed when another program starts is counted");
+}
+
+/**
+ * Check the count of the files that another program would get: without the one of
+ * check_close_on_exec(), and with an ordinary one.
+ *
+ * @return int
+ *   How many checks failed.
+ */
+static int check_inherited_files(void) {
+  int before = unit_test_count_inherited_files();
+  int own_descriptor = open("/dev/null", O_RDONLY | O_CLOEXEC);
+  int with_own = unit_test_count_inherited_files();
+  int descriptor = open("/dev/null", O_RDONLY);
+  int with_both = unit_test_count_inherited_files();
+  close(descriptor);
+  close(own_descriptor);
+  int after = unit_test_count_inherited_files();
+  int failure_count = unit_test_report(INHERITED, before >= 3 && after == before, "the three standard streams are counted");
+  failure_count += unit_test_report(INHERITED, own_descriptor != -1 && with_own == before, "a file that is closed when another program starts isn't counted");
+  failure_count += unit_test_report(INHERITED, descriptor != -1 && with_both == before + 1, "one more after an ordinary open()");
+  system_wrapper_open_max(-1);
+  int unknown = unit_test_count_inherited_files();
+  system_wrapper_open_max(3);
+  int first_three = unit_test_count_inherited_files();
+  system_wrapper_restore_open_max();
+  failure_count += unit_test_report(INHERITED, unknown == -1, "a limit that can't be found out gives -1");
+  return failure_count + unit_test_report(INHERITED, first_three == 3, "only the file numbers below the limit are asked about");
 }
 
 /**
@@ -450,6 +479,7 @@ int run_open_files_unit_tests(void) {
   int failure_count = check_one_file();
   failure_count += check_two_files();
   failure_count += check_close_on_exec();
+  failure_count += check_inherited_files();
   failure_count += check_limits();
   failure_count += check_small_system_limit();
   failure_count += check_edge_numbers();

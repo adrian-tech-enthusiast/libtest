@@ -1,14 +1,16 @@
 /**
  * @file open_files.c
- * @brief Count the open files of the process. group.c asks before and after each group.
+ * @brief Count the open files of the process, all of them or those that another program would
+ *   get. group.c asks before and after each group.
  */
 
 /**
  * C11 has no number for an open file and no way to ask the limit of them, so this
- * file asks for POSIX: poll() and sysconf().
+ * file asks for POSIX: poll(), fcntl() and sysconf().
  */
 #define _POSIX_C_SOURCE 200809L
 
+#include <fcntl.h>
 #include <poll.h>
 #include <stddef.h>
 #include <unistd.h>
@@ -30,6 +32,17 @@
  * one before it.
  */
 #define MAX_COUNTS 10
+
+/**
+ * Count the files once.
+ *
+ * @param size_t limit
+ *   The first file number that isn't asked about.
+ *
+ * @return int
+ *   How many there are; -1 when it can't be found out.
+ */
+typedef int (*file_count_function)(size_t limit);
 
 /**
  * Find how many file numbers are asked about.
@@ -84,7 +97,7 @@ static int count_in_call(size_t first, size_t number_count) {
  * @return int
  *   How many of them belong to an open file; -1 when it can't be found out.
  */
-static int count_once(size_t limit) {
+static int count_open_once(size_t limit) {
   int count = 0;
   for (size_t first = 0; first < limit; first += NUMBERS_PER_CALL) {
     // Linux refuses a call with more numbers than the limit, so the last one is shorter.
@@ -99,8 +112,38 @@ static int count_once(size_t limit) {
   return count;
 }
 
-/** {@inheritdoc} */
-int unit_test_count_open_files(void) {
+/**
+ * Ask about each file number once, and count those that another program would get.
+ *
+ * @param size_t limit
+ *   The first number that isn't asked about.
+ *
+ * @return int
+ *   How many there are.
+ */
+static int count_inherited_once(size_t limit) {
+  int count = 0;
+  for (size_t i = 0; i < limit; i++) {
+    // -1 stands for a number without an open file.
+    int flags = fcntl((int)i, F_GETFD);
+    if (flags != -1 && (flags & FD_CLOEXEC) == 0) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Count the files until two counts in a row give the same number.
+ *
+ * @param file_count_function count_once
+ *   Counts them once.
+ *
+ * @return int
+ *   How many there are; -1 when it can't be found out, or MAX_COUNTS counts never gave the
+ *   same number twice in a row.
+ */
+static int find_steady_count(file_count_function count_once) {
   size_t limit = find_descriptor_limit();
   if (limit == 0) {
     return -1;
@@ -116,4 +159,14 @@ int unit_test_count_open_files(void) {
     count = next_count;
   }
   return -1;
+}
+
+/** {@inheritdoc} */
+int unit_test_count_open_files(void) {
+  return find_steady_count(count_open_once);
+}
+
+/** {@inheritdoc} */
+int unit_test_count_inherited_files(void) {
+  return find_steady_count(count_inherited_once);
 }

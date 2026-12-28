@@ -8,7 +8,9 @@
 #include <poll.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <sys/resource.h>
 #include <sys/types.h>
+#include <threads.h>
 
 /**
  * A path where no file is.
@@ -93,7 +95,22 @@ enum system_call {
   /**
    * chdir() can't go to a folder.
    */
-  SYSTEM_CALL_CHDIR
+  SYSTEM_CALL_CHDIR,
+
+  /**
+   * getrlimit() can't give a limit.
+   */
+  SYSTEM_CALL_GETRLIMIT,
+
+  /**
+   * setrlimit() can't change a limit, and errno is EPERM.
+   */
+  SYSTEM_CALL_SETRLIMIT,
+
+  /**
+   * thrd_join() waits for the thread, and doesn't say what it gave.
+   */
+  SYSTEM_CALL_THRD_JOIN
 };
 
 /**
@@ -112,6 +129,33 @@ void system_wrapper_fail(enum system_call call);
  *   Which malloc() fails, counted from 1; 0 for none.
  */
 void system_wrapper_fail_nth_malloc(size_t call_number);
+
+/**
+ * Let one of the next threads not start. The count starts again each time this function is
+ * called.
+ *
+ * @param size_t thread_number
+ *   Which thrd_create() fails, counted from 1; 0 for none.
+ */
+void system_wrapper_fail_nth_thread(size_t thread_number);
+
+/**
+ * Let thrd_create() wait a moment behind each thread that it has started, so that the thread can
+ * begin before the next one starts. The count of system_wrapper_thread_count() starts again.
+ *
+ * @param int is_slow
+ *   1 to wait; 0 to go on at once.
+ */
+void system_wrapper_slow_threads(int is_slow);
+
+/**
+ * Tell how many threads have started since the last call of system_wrapper_slow_threads(). A
+ * thread may ask for it, too.
+ *
+ * @return size_t
+ *   Their number.
+ */
+size_t system_wrapper_thread_count(void);
 
 /**
  * Give the size of the block that the last malloc() was asked for.
@@ -440,5 +484,59 @@ char* __wrap_mkdtemp(char *path);
  *   The number of the open file; -1 when it can't be made.
  */
 int __wrap_mkstemp(char *path);
+
+/**
+ * Take the place of getrlimit(). The linker sends each call of it here.
+ *
+ * @param int resource
+ *   What the limit is for.
+ * @param struct rlimit *limits
+ *   Receives the limit.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __wrap_getrlimit(int resource, struct rlimit *limits);
+
+/**
+ * Take the place of setrlimit(). The linker sends each call of it here.
+ *
+ * @param int resource
+ *   What the limit is for.
+ * @param const struct rlimit *limits
+ *   The limit.
+ *
+ * @return int
+ *   0 on success; otherwise -1.
+ */
+int __wrap_setrlimit(int resource, const struct rlimit *limits);
+
+/**
+ * Take the place of thrd_create(). The linker sends each call of it here.
+ *
+ * @param thrd_t *thread
+ *   Receives the thread.
+ * @param thrd_start_t function
+ *   What it runs.
+ * @param void *argument
+ *   What the function gets.
+ *
+ * @return int
+ *   thrd_success, or what went wrong.
+ */
+int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument);
+
+/**
+ * Take the place of thrd_join(). The linker sends each call of it here.
+ *
+ * @param thrd_t thread
+ *   The thread to wait for.
+ * @param int *result
+ *   Receives what it gave.
+ *
+ * @return int
+ *   thrd_success, or what went wrong.
+ */
+int __wrap_thrd_join(thrd_t thread, int *result);
 
 #endif // SYSTEM_WRAPPER_H
