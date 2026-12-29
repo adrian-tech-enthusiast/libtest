@@ -1,7 +1,7 @@
 /**
  * @file file.c
- * @brief The files of a test, in plain C11: one without a name that holds a text, one at a path, and
- *   what a file holds.
+ * @brief The files of a test, in plain C11: one without a name that holds a text, one at a path,
+ *   and what a file holds.
  */
 
 #include <stddef.h>

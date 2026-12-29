@@ -43,8 +43,8 @@ int main(void) {
     {"the threads", run_threads_unit_tests},
     {"the lines of several threads", run_lines_unit_tests},
 
-    // The last group: one of its waits gives up, and a later group that waits for a thread would have
-    // one second for it, and not 60.
+    // The last group: one of its waits gives up, and a later group that waits for a thread would
+    // have one second for it, and not 60.
     {"the wait for a thread", run_wait_unit_tests},
   };
 
