@@ -1,7 +1,7 @@
 /**
  * @file number_unit_tests.c
- * @brief The tests of the numbers: whether two are the same or close, how close they have to be, the
- *   long doubles, and the planned ones.
+ * @brief The tests of the numbers: whether two are the same or close, how close they have to be,
+ *   the long doubles, and the planned ones.
  */
 
 #include <float.h>

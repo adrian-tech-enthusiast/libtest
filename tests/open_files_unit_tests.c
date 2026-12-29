@@ -1,6 +1,7 @@
 /**
  * @file open_files_unit_tests.c
- * @brief The tests of counting the open files, and of a group whose files or blocks can't be counted.
+ * @brief The tests of counting the open files, and of a group whose files or blocks can't be
+ *   counted.
  */
 
 /**

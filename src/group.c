@@ -1,7 +1,7 @@
 /**
  * @file group.c
- * @brief Run the groups of a test program, and find what each one leaves behind. open_files.c counts
- *   the open files for it.
+ * @brief Run the groups of a test program, and find what each one leaves behind. open_files.c
+ *   counts the open files for it.
  */
 
 #include <stdint.h>

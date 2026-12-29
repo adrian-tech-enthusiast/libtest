@@ -1,6 +1,7 @@
 /**
  * @file number_unit_tests.h
- * @brief The tests of the numbers: whether two are the same, the long doubles, and the planned ones.
+ * @brief The tests of the numbers: whether two are the same, the long doubles, and the planned
+ *   ones.
  */
 
 #ifndef NUMBER_UNIT_TESTS_H
