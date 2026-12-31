@@ -19,9 +19,12 @@
  */
 
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
+#include "../include/test_arrays.h"
+#include "../include/test_numbers.h"
 #include "slopes_unit_tests.h"
 
 /**
@@ -37,7 +40,7 @@
 /**
  * How many losses are calculated for each value.
  */
-#define LOSSES_PER_VALUE 4
+#define LOSSES_PER_VALUE ((size_t)4)
 
 /**
  * The derivatives of the loss for the values 0.7, -1.3 and 0.4: 2 * x * y, x * x, and
@@ -62,23 +65,23 @@ struct loss_context {
   /**
    * How many losses were calculated.
    *
-   * @var int call_count.
+   * @var size_t call_count.
    */
-  int call_count;
+  size_t call_count;
 
   /**
    * The first loss that is replaced, counted from 1; 0 for none.
    *
-   * @var int first_replaced.
+   * @var size_t first_replaced.
    */
-  int first_replaced;
+  size_t first_replaced;
 
   /**
    * How many losses in a row are replaced.
    *
-   * @var int replaced_count.
+   * @var size_t replaced_count.
    */
-  int replaced_count;
+  size_t replaced_count;
 
   /**
    * What stands in their place.
@@ -100,7 +103,7 @@ struct loss_context {
 static double calculate_loss(void *context) {
   struct loss_context *loss = context;
   loss->call_count++;
-  int end = loss->first_replaced + loss->replaced_count;
+  size_t end = loss->first_replaced + loss->replaced_count;
   if (loss->first_replaced > 0 && loss->call_count >= loss->first_replaced && loss->call_count < end) {
     return loss->replacement;
   }
@@ -138,17 +141,17 @@ static double give_constant(void *context) {
 /**
  * Check the slopes of a loss against its derivatives.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_known_slopes(void) {
+static size_t check_known_slopes(void) {
   double values[VALUE_COUNT] = {0.7, -1.3, 0.4};
   const double same_values[VALUE_COUNT] = {0.7, -1.3, 0.4};
   struct loss_context loss = {.values = values};
   double slopes[VALUE_COUNT] = {99, 99, 99};
   int status = unit_test_measure_slopes(values, VALUE_COUNT, 1e-4, calculate_loss, &loss, slopes);
-  int is_right = status == 0 && loss.call_count == VALUE_COUNT * LOSSES_PER_VALUE;
-  int failure_count = unit_test_report(SLOPES, is_right, "four losses for each value");
+  bool is_right = status == 0 && loss.call_count == VALUE_COUNT * LOSSES_PER_VALUE;
+  size_t failure_count = unit_test_report(SLOPES, is_right, "four losses for each value");
   const double derivatives[VALUE_COUNT] = {FIRST_DERIVATIVE, SECOND_DERIVATIVE, THIRD_DERIVATIVE};
   failure_count += unit_test_array("unit_test_measure_slopes(): the derivatives of a loss", slopes, derivatives, VALUE_COUNT, 1e-10);
   return failure_count + unit_test_identical("unit_test_measure_slopes(): each value has its own bits again", values, same_values, VALUE_COUNT);
@@ -158,19 +161,19 @@ static int check_known_slopes(void) {
  * Check that the error is the one of four losses. For x to the power of 5, it is 4 times the
  * fourth power of the step: with 0.5 it is 0.25. Two losses would give 7.5625 here.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_error_of_step(void) {
+static size_t check_error_of_step(void) {
   double number = 1;
   double slope = 99;
   int status = unit_test_measure_slopes(&number, 1, 0.5, calculate_fifth_power, &number, &slope);
-  int failure_count = unit_test_report(SLOPES, status == 0, "a step of 0.5");
+  size_t failure_count = unit_test_report(SLOPES, status == 0, "a step of 0.5");
   failure_count += unit_test_value("unit_test_measure_slopes(): the slope 5, less the error of this step", slope, 4.75, 0);
   number = -0.0;
   status = unit_test_measure_slopes(&number, 1, 0.5, give_constant, NULL, &slope);
-  int is_same = unit_test_is_same_number(number, -0.0);
-  failure_count += unit_test_report(SLOPES, status == 0 && is_same != 0, "no context, and a zero keeps its sign");
+  bool is_same = unit_test_is_same_number(number, -0.0);
+  failure_count += unit_test_report(SLOPES, status == 0 && is_same, "no context, and a zero keeps its sign");
   return failure_count + unit_test_value("unit_test_measure_slopes(): a loss that never changes", slope, 0, 0);
 }
 
@@ -179,38 +182,38 @@ static int check_error_of_step(void) {
  *
  * @param const char *name
  *   What the case shows.
- * @param int first_place
+ * @param size_t first_place
  *   The first of its four losses that isn't finite, from 1.
- * @param int count
+ * @param size_t count
  *   How many of them aren't.
  * @param double replacement
  *   What they are.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_replaced_losses(const char *name, int first_place, int count, double replacement) {
+static size_t check_replaced_losses(const char *name, size_t first_place, size_t count, double replacement) {
   double values[VALUE_COUNT] = {0.7, -1.3, 0.4};
   const double same_values[VALUE_COUNT] = {0.7, -1.3, 0.4};
   struct loss_context loss = {.values = values, .first_replaced = LOSSES_PER_VALUE + first_place, .replaced_count = count, .replacement = replacement};
   double slopes[VALUE_COUNT] = {99, 99, 99};
   int status = unit_test_measure_slopes(values, VALUE_COUNT, 1e-4, calculate_loss, &loss, slopes);
-  int is_first_right = unit_test_is_close(slopes[0], FIRST_DERIVATIVE, 1e-10);
-  int is_last_right = unit_test_is_close(slopes[2], THIRD_DERIVATIVE, 1e-10);
-  int are_same = unit_test_are_same_numbers(values, same_values, VALUE_COUNT);
-  int is_noticed = status == 1 && !isfinite(slopes[1]);
-  int are_others_right = is_first_right != 0 && is_last_right != 0 && are_same != 0;
-  return unit_test_report(SLOPES, is_noticed != 0 && are_others_right != 0, name);
+  bool is_first_right = unit_test_is_close(slopes[0], FIRST_DERIVATIVE, 1e-10);
+  bool is_last_right = unit_test_is_close(slopes[2], THIRD_DERIVATIVE, 1e-10);
+  bool are_same = unit_test_are_same_numbers(values, same_values, VALUE_COUNT);
+  bool is_noticed = status == 1 && !isfinite(slopes[1]);
+  bool are_others_right = is_first_right && is_last_right && are_same;
+  return unit_test_report(SLOPES, is_noticed && are_others_right, name);
 }
 
 /**
  * Check losses that aren't finite, at each of the four places of a value.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_infinite_losses(void) {
-  int failure_count = check_replaced_losses("one step up, the loss isn't a number", 1, 1, NAN);
+static size_t check_infinite_losses(void) {
+  size_t failure_count = check_replaced_losses("one step up, the loss isn't a number", 1, 1, NAN);
   failure_count += check_replaced_losses("one step down, the loss isn't a number", 2, 1, NAN);
   failure_count += check_replaced_losses("two steps up, the loss isn't a number", 3, 1, NAN);
   failure_count += check_replaced_losses("two steps down, the loss isn't a number", 4, 1, NAN);
@@ -235,28 +238,28 @@ static int check_infinite_losses(void) {
  * @param const char *name
  *   What the case shows.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_large_number(double number, double step, int expected_status, const char *name) {
+static size_t check_large_number(double number, double step, int expected_status, const char *name) {
   double value = number;
   double slope = 99;
   int status = unit_test_measure_slopes(&value, 1, step, give_constant, NULL, &slope);
   double expected_slope = (expected_status == 0) ? 0.0 : (double)NAN;
-  int is_slope_right = unit_test_is_close(slope, expected_slope, 0);
-  int is_same = unit_test_is_same_number(value, number);
-  return unit_test_report(SLOPES, status == expected_status && is_slope_right != 0 && is_same != 0, name);
+  bool is_slope_right = unit_test_is_close(slope, expected_slope, 0);
+  bool is_same = unit_test_is_same_number(value, number);
+  return unit_test_report(SLOPES, status == expected_status && is_slope_right && is_same, name);
 }
 
 /**
  * Check numbers that are so large that a step moves them nowhere. Around 2 to the power of 43, the
  * next larger double is 2 to the power of -9 away, and the next smaller one half of that.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_small_steps(void) {
-  int failure_count = check_large_number(1e13, 1e-4, 1, "a step that is too small for its number");
+static size_t check_small_steps(void) {
+  size_t failure_count = check_large_number(1e13, 1e-4, 1, "a step that is too small for its number");
   failure_count += check_large_number(0x1p43, 0x1p-10, 1, "a step that moves a number only down");
   failure_count += check_large_number(-0x1p43, 0x1p-10, 1, "a step that moves a number only up");
   return failure_count + check_large_number(0x1p43, 0x1p-9, 0, "a step to the next number");
@@ -299,10 +302,10 @@ struct refused_case {
 /**
  * Check that wrong calls are refused before a loss is calculated.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_refusals(void) {
+static size_t check_refusals(void) {
   const struct refused_case cases[] = {
     {"no values", 1e-4, VALUE_COUNT, 1},
     {"no function", 1e-4, VALUE_COUNT, 2},
@@ -318,7 +321,7 @@ static int check_refusals(void) {
   struct loss_context loss = {.values = values};
   double slopes[VALUE_COUNT];
   unit_test_mark_values(slopes, VALUE_COUNT, sizeof(slopes[0]));
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const struct refused_case *line = &cases[i];
     double *given_values = (line->missing == 1) ? NULL : values;
@@ -334,13 +337,13 @@ static int check_refusals(void) {
 
 /** {@inheritdoc} */
 int run_slopes_unit_tests(void) {
-  int failure_count = check_known_slopes();
+  size_t failure_count = check_known_slopes();
   failure_count += check_error_of_step();
   failure_count += check_infinite_losses();
   failure_count += check_small_steps();
   failure_count += check_refusals();
   if (failure_count > 0) {
-    printf("%d checks of the slopes failed.\n", failure_count);
+    printf("%zu checks of the slopes failed.\n", failure_count);
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

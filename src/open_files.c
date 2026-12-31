@@ -26,9 +26,13 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <fcntl.h>
+#include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <unistd.h>
-#include "../include/test.h"
+#include "../include/test_files.h"
+#include "check.h"
+#include "open_files.h"
 
 /**
  * The largest number of file numbers to ask about, however large the limit of
@@ -64,11 +68,11 @@ static size_t find_descriptor_limit(void) {
  * @param int unwanted_flag
  *   FD_CLOEXEC to leave out the files that have it, which no other program gets; 0 to count all.
  *
- * @return int
+ * @return size_t
  *   How many files there are.
  */
-static int count_once(size_t limit, int unwanted_flag) {
-  int count = 0;
+static size_t count_once(size_t limit, int unwanted_flag) {
+  size_t count = 0;
   for (size_t i = 0; i < limit; i++) {
     // -1 stands for a number without an open file.
     int flags = fcntl((int)i, F_GETFD);
@@ -84,36 +88,69 @@ static int count_once(size_t limit, int unwanted_flag) {
  *
  * @param int unwanted_flag
  *   FD_CLOEXEC to leave out the files that have it; 0 to count all.
+ * @param size_t *count_out
+ *   Receives how many there are. It is as it was when they can't be counted.
  *
- * @return int
- *   How many there are; -1 when the limit can't be found out, or MAX_COUNTS counts never gave
- *   the same number twice in a row.
+ * @return bool
+ *   true when they are counted. false when the limit can't be found out, or MAX_COUNTS counts
+ *   never gave the same number twice in a row.
  */
-static int find_steady_count(int unwanted_flag) {
+static bool can_count(int unwanted_flag, size_t *count_out) {
   size_t limit = find_descriptor_limit();
   if (limit == 0) {
-    return -1;
+    return false;
   }
 
   // Another thread can have a file open for a moment. AddressSanitizer has such a thread
   // when it watches a memory limit. So a number holds only when the next count gives it too.
-  int count = count_once(limit, unwanted_flag);
-  for (int i = 1; i < MAX_COUNTS; i++) {
-    int next_count = count_once(limit, unwanted_flag);
+  size_t count = count_once(limit, unwanted_flag);
+  for (size_t i = 1; i < MAX_COUNTS; i++) {
+    size_t next_count = count_once(limit, unwanted_flag);
     if (next_count == count) {
-      return count;
+      *count_out = count;
+      return true;
     }
     count = next_count;
   }
-  return -1;
+  return false;
+}
+
+/**
+ * Count the files for a test, and print a failure when that isn't possible.
+ *
+ * @param const char *function
+ *   The function that the test called.
+ * @param int unwanted_flag
+ *   FD_CLOEXEC to leave out the files that have it; 0 to count all.
+ * @param size_t *count_out
+ *   Receives how many there are, or NULL. After a failure it is as it was.
+ *
+ * @return size_t
+ *   0 when they are counted; otherwise 1.
+ */
+static size_t count_for_test(const char *function, int unwanted_flag, size_t *count_out) {
+  if (count_out == NULL) {
+    printf("[Failed] %s: the pointer for the count is NULL.\n", function);
+    return unit_test_internal_fail();
+  }
+  if (!can_count(unwanted_flag, count_out)) {
+    printf("[Failed] %s: the number of open files can't be found out.\n", function);
+    return unit_test_internal_fail();
+  }
+  return 0;
 }
 
 /** {@inheritdoc} */
-int unit_test_count_open_files(void) {
-  return find_steady_count(0);
+bool unit_test_internal_can_count_files(size_t *count_out) {
+  return can_count(0, count_out);
 }
 
 /** {@inheritdoc} */
-int unit_test_count_inherited_files(void) {
-  return find_steady_count(FD_CLOEXEC);
+size_t unit_test_count_open_files(size_t *count_out) {
+  return count_for_test("unit_test_count_open_files()", 0, count_out);
+}
+
+/** {@inheritdoc} */
+size_t unit_test_count_inherited_files(size_t *count_out) {
+  return count_for_test("unit_test_count_inherited_files()", FD_CLOEXEC, count_out);
 }

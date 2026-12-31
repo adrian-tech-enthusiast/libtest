@@ -22,10 +22,14 @@
  * place for two arrays, where one can begin anywhere in the other one or stand right beside it.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../include/test.h"
+#include "../include/test_arrays.h"
+#include "../include/test_float.h"
+#include "../include/test_long_double.h"
 #include "shared_call.h"
 #include "shared_room.h"
 
@@ -91,10 +95,10 @@ static void write_number(const struct shared_room *room, size_t place, double nu
  * @param size_t place
  *   The place of the number in the room.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   true when it does; otherwise false.
  */
-static int is_number_right(const struct shared_room *room, size_t place) {
+static bool is_number_right(const struct shared_room *room, size_t place) {
   const void *actual = &room->numbers[place * room->number_size];
   const void *wanted = &room->wanted[place * room->number_size];
   if (room->call->number_type == UNIT_TEST_FLOAT) {
@@ -175,7 +179,7 @@ void unit_test_internal_want_same_results(const struct shared_room *room) {
   size_t start = 0;
   for (size_t i = 0; i < room->call->array_count; i++) {
     const struct unit_test_shared_array *array = &room->call->arrays[i];
-    if (array->is_written != 0) {
+    if (array->is_written) {
       memcpy(&room->wanted[room->starts[i] * room->number_size], &room->results[start * room->number_size], array->count * room->number_size);
     }
     start += array->count + GAP;
@@ -187,7 +191,7 @@ void unit_test_internal_want_any_results(const struct shared_room *room) {
   for (size_t i = 0; i < room->call->array_count; i++) {
     const struct unit_test_shared_array *array = &room->call->arrays[i];
     size_t start = room->starts[i] * room->number_size;
-    if (array->is_written != 0) {
+    if (array->is_written) {
       memcpy(&room->wanted[start], &room->numbers[start], array->count * room->number_size);
     }
   }
@@ -206,10 +210,10 @@ size_t unit_test_internal_find_wrong_number(const struct shared_room *room) {
 size_t unit_test_internal_find_array_at(const struct shared_room *room, size_t place) {
   size_t found = room->call->array_count;
   for (size_t i = 0; i < room->call->array_count; i++) {
-    int is_inside = place >= room->starts[i] && place - room->starts[i] < room->call->arrays[i].count;
+    bool is_inside = place >= room->starts[i] && place - room->starts[i] < room->call->arrays[i].count;
 
     // Where two arrays share the number, the one that is written is to blame.
-    if (is_inside != 0 && (found == room->call->array_count || room->call->arrays[i].is_written != 0)) {
+    if (is_inside && (found == room->call->array_count || room->call->arrays[i].is_written)) {
       found = i;
     }
   }

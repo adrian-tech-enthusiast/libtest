@@ -19,11 +19,12 @@
  *   shared_memory.c asks before it makes the call.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "../include/test.h"
+#include "../include/test_arrays.h"
 #include "check.h"
 #include "shared_call.h"
 
@@ -92,16 +93,16 @@ static const char* find_array_mistake(const struct unit_test_shared_call *call, 
  * @param const struct unit_test_shared_call *call
  *   The call.
  *
- * @return int
- *   1 when it has; otherwise 0.
+ * @return bool
+ *   true when it has; otherwise false.
  */
-static int has_every_name(const struct unit_test_shared_call *call) {
+static bool has_every_name(const struct unit_test_shared_call *call) {
   for (size_t i = 0; i < call->array_count; i++) {
     if (call->arrays[i].name == NULL) {
-      return 0;
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 /**
@@ -127,19 +128,19 @@ static const char* find_call_mistake(const struct unit_test_shared_call *call) {
   if (!has_every_name(call)) {
     return "an array has no name";
   }
-  int written_count = 0;
+  size_t written_count = 0;
   for (size_t i = 0; i < call->array_count; i++) {
     const char *mistake = find_array_mistake(call, i);
     if (mistake != NULL) {
       return mistake;
     }
-    written_count += (call->arrays[i].is_written != 0) ? 1 : 0;
+    written_count += call->arrays[i].is_written ? 1 : 0;
   }
   return (written_count == 0) ? "it writes no array" : NULL;
 }
 
 /** {@inheritdoc} */
-int unit_test_internal_refuse_shared_call(const struct unit_test_shared_call *call) {
+size_t unit_test_internal_refuse_shared_call(const struct unit_test_shared_call *call) {
   if (call == NULL || call->name == NULL) {
     printf("[Failed] unit_test_shared_memory(): the call is NULL, or has no name.\n");
     return unit_test_internal_fail();

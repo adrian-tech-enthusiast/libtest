@@ -23,7 +23,7 @@
 #define SHARED_ROOM_H
 
 #include <stddef.h>
-#include "../include/test.h"
+#include "../include/test_arrays.h"
 #include "shared_call.h"
 
 /**

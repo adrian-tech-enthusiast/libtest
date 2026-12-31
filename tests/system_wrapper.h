@@ -22,6 +22,7 @@
 #define SYSTEM_WRAPPER_H
 
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <sys/resource.h>
@@ -160,10 +161,10 @@ void system_wrapper_fail_nth_thread(size_t thread_number);
  * Let thrd_create() wait a moment behind each thread that it has started, so that the thread can
  * begin before the next one starts. The count of system_wrapper_thread_count() starts again.
  *
- * @param int is_slow
+ * @param bool is_slow
  *   1 to wait; 0 to go on at once.
  */
-void system_wrapper_slow_threads(int is_slow);
+void system_wrapper_slow_threads(bool is_slow);
 
 /**
  * Tell how many threads have started since the last call of system_wrapper_slow_threads(). A
@@ -180,12 +181,12 @@ size_t system_wrapper_thread_count(void);
  * it. At a planned time a number grows by 1, as if another thread had come. A wait that asks for
  * another clock never sees it grow.
  *
- * @param atomic_int *number
+ * @param atomic_size_t *number
  *   The number; NULL for the real clock again.
  * @param int arrival
  *   When it grows, in milliseconds from the start: a multiple of 250.
  */
-void system_wrapper_plan_clock(atomic_int *number, int arrival);
+void system_wrapper_plan_clock(atomic_size_t *number, int arrival);
 
 /**
  * Tell what the planned clock has said last.
@@ -233,10 +234,10 @@ void system_wrapper_restore_open_max(void);
  *
  * @param int descriptor
  *   The file number. No file should have it.
- * @param int answer_count
+ * @param size_t answer_count
  *   How many questions get such an answer.
  */
-void system_wrapper_flicker(int descriptor, int answer_count);
+void system_wrapper_flicker(int descriptor, size_t answer_count);
 
 /**
  * Tell how many times fcntl() was asked about a file number, with F_GETFD.

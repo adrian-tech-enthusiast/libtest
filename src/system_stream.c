@@ -27,8 +27,9 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
-#include "../include/test.h"
+#include "../include/test_files.h"
 
 /**
  * A device of Linux that takes no byte: every write fails as on a full disk.
@@ -60,10 +61,11 @@ static FILE* fill_pipe(const int ends[2], const char *text, size_t length) {
 }
 
 /** {@inheritdoc} */
-FILE* unit_test_open_unfinished_pipe(const char *text, size_t length, int *writing_end) {
-  if (text == NULL || writing_end == NULL) {
+FILE* unit_test_open_unfinished_pipe(const char *text, int *writing_end_out) {
+  if (text == NULL || writing_end_out == NULL) {
     return NULL;
   }
+  size_t length = strlen(text);
 
   // An empty pipe takes PIPE_BUF bytes at once. With more, write() could wait for a
   // reader forever.
@@ -80,14 +82,14 @@ FILE* unit_test_open_unfinished_pipe(const char *text, size_t length, int *writi
     close(ends[1]);
     return NULL;
   }
-  *writing_end = ends[1];
+  *writing_end_out = ends[1];
   return stream;
 }
 
 /** {@inheritdoc} */
-FILE* unit_test_open_pipe(const char *text, size_t length) {
+FILE* unit_test_open_pipe(const char *text) {
   int writing_end = -1;
-  FILE *stream = unit_test_open_unfinished_pipe(text, length, &writing_end);
+  FILE *stream = unit_test_open_unfinished_pipe(text, &writing_end);
   if (stream != NULL) {
     // Nobody can write any more, so the text has an end.
     close(writing_end);

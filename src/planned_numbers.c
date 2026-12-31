@@ -20,11 +20,11 @@
 
 #include <math.h>
 #include <stddef.h>
-#include "../include/test.h"
+#include "../include/test_numbers.h"
 
 /** {@inheritdoc} */
-double unit_test_next_number(void *planned) {
-  struct unit_test_planned_numbers *plan = planned;
+double unit_test_next_number(void *context) {
+  struct unit_test_planned_numbers *plan = context;
   if (plan == NULL) {
     return NAN;
   }

@@ -1,8 +1,6 @@
 unit_test_report()
 [Passed] example_add(): two numbers.
   0
-[Passed] example_add(): any number but 0 has passed.
-  0
 [Failed] example_add(): a sum that is too large.
   1
 [Failed] unit_test_report(): the check has no subject or no name.
@@ -186,30 +184,6 @@ unit_test_identical()
 [Failed] 0.0 and -0.0: at index 0, 0 has the bits 0000000000000000, and -0 has 8000000000000000.
   1
 [Failed] not a number, with two signs: at index 1, nan has the bits 7ff8000000000000, and -nan has fff8000000000000.
-  1
-[Failed] no first array: an array is missing.
-  1
-[Failed] no second array: an array is missing.
-  1
-[Failed] no numbers: there is nothing to compare.
-  1
-[Failed] a check has no name.
-  1
-
-unit_test_identicalf()
-[Passed] the same bits.
-  0
-[Failed] the same array twice: both are the same array, so there is nothing to compare.
-  1
-[Failed] the same array of one number: both are the same array, so there is nothing to compare.
-  1
-[Failed] the first of two differences: at index 1, 1 has the bits 3f800000, and 1.00000012 has 3f800001.
-  1
-[Passed] a difference behind the end.
-  0
-[Failed] 0.0 and -0.0: at index 0, 0 has the bits 00000000, and -0 has 80000000.
-  1
-[Failed] not a number, with two signs: at index 1, nan has the bits 7fc00000, and -nan has ffc00000.
   1
 [Failed] no first array: an array is missing.
   1

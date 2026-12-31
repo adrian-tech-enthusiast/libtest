@@ -21,6 +21,9 @@
 #ifndef CHECK_H
 #define CHECK_H
 
+#include <stdbool.h>
+#include <stddef.h>
+
 /**
  * Write out the lines that are printed. When the output goes through a pipe, they would
  * wait in a buffer, and a crash would take them along.
@@ -33,18 +36,18 @@ void unit_test_internal_write_out(void);
  * @param const char *name
  *   The name of the check.
  *
- * @return int
+ * @return size_t
  *   Always 0, the result of such a check.
  */
-int unit_test_internal_pass(const char *name);
+size_t unit_test_internal_pass(const char *name);
 
 /**
  * Write out the line of a check that failed. The caller has printed it.
  *
- * @return int
+ * @return size_t
  *   Always 1, the result of such a check.
  */
-int unit_test_internal_fail(void);
+size_t unit_test_internal_fail(void);
 
 /**
  * Print a failure when a check has no name.
@@ -52,10 +55,10 @@ int unit_test_internal_fail(void);
  * @param const char *name
  *   The name of the check, or NULL.
  *
- * @return int
+ * @return size_t
  *   0 when there is a name; otherwise 1.
  */
-int unit_test_internal_refuse_name(const char *name);
+size_t unit_test_internal_refuse_name(const char *name);
 
 /**
  * Tell whether a tolerance can decide anything. With an infinite one, every number would be close.
@@ -63,10 +66,10 @@ int unit_test_internal_refuse_name(const char *name);
  * @param long double tolerance
  *   The tolerance.
  *
- * @return int
- *   1 when it is a finite number from 0 up; otherwise 0.
+ * @return bool
+ *   true when it is a finite number from 0 up; otherwise false.
  */
-int unit_test_internal_is_tolerance(long double tolerance);
+bool unit_test_internal_is_tolerance(long double tolerance);
 
 /**
  * Print a failure when a tolerance can't decide anything.
@@ -76,9 +79,9 @@ int unit_test_internal_is_tolerance(long double tolerance);
  * @param long double tolerance
  *   Its tolerance.
  *
- * @return int
+ * @return size_t
  *   0 when it is a finite number from 0 up; otherwise 1.
  */
-int unit_test_internal_refuse_tolerance(const char *name, long double tolerance);
+size_t unit_test_internal_refuse_tolerance(const char *name, long double tolerance);
 
 #endif // CHECK_H

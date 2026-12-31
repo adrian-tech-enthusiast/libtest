@@ -23,12 +23,15 @@
  */
 #define _POSIX_C_SOURCE 200809L
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "../include/test_files.h"
+#include "../include/test_surroundings.h"
 #include "folder_unit_tests.h"
 #include "kept_output.h"
 #include "system_wrapper.h"
@@ -72,13 +75,13 @@ static char parent_path[] = "build/parent-XXXXXX";
  * @param char *text
  *   Receives what is printed: TEXT_SIZE bytes.
  *
- * @return int
+ * @return size_t
  *   What unit_test_enter_folder() gave.
  */
-static int enter_quietly(const char *parent, char *text) {
+static size_t enter_quietly(const char *parent, char *text) {
   struct kept_output output;
   kept_output_start(&output);
-  int status = unit_test_enter_folder(parent);
+  size_t status = unit_test_enter_folder(parent);
   kept_output_end(&output, text, TEXT_SIZE);
   return status;
 }
@@ -89,13 +92,13 @@ static int enter_quietly(const char *parent, char *text) {
  * @param char *text
  *   Receives what is printed: TEXT_SIZE bytes.
  *
- * @return int
+ * @return size_t
  *   What unit_test_leave_folder() gave.
  */
-static int leave_quietly(char *text) {
+static size_t leave_quietly(char *text) {
   struct kept_output output;
   kept_output_start(&output);
-  int status = unit_test_leave_folder();
+  size_t status = unit_test_leave_folder();
   kept_output_end(&output, text, TEXT_SIZE);
   return status;
 }
@@ -106,10 +109,10 @@ static int leave_quietly(char *text) {
  * @param const char *start
  *   That folder.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   true when it is; otherwise false.
  */
-static int is_at_start(const char *start) {
+static bool is_at_start(const char *start) {
   char now[PATH_SIZE] = "";
   const char *path = getcwd(now, sizeof(now));
   return path != NULL && strcmp(now, start) == 0;
@@ -121,13 +124,13 @@ static int is_at_start(const char *start) {
  * @param const char *start
  *   The folder in which the program was started.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_refused_parents(const char *start) {
+static size_t check_refused_parents(const char *start) {
   char text[TEXT_SIZE];
-  int status = enter_quietly(NULL, text);
-  int failure_count = unit_test_report(ENTER, status == 1, "no parent");
+  size_t status = enter_quietly(NULL, text);
+  size_t failure_count = unit_test_report(ENTER, status == 1, "no parent");
   failure_count += unit_test_text(ENTER ": the line without a parent", text, "[Failed] " ENTER ": the parent folder is missing.\n");
   status = enter_quietly("build/no-such-folder", text);
   failure_count += unit_test_report(ENTER, status == 1, "a parent that isn't there");
@@ -140,7 +143,7 @@ static int check_refused_parents(const char *start) {
   size_t name_count = system_wrapper_name_count() - names_before;
   failure_count += unit_test_report(ENTER, status == 1 && name_count == 0, "an empty text as the parent, and no folder is tried at the root");
   failure_count += unit_test_text(ENTER ": the line for an empty text", text, "[Failed] " ENTER ": the program can't get a folder in \"\".\n");
-  int is_here = is_at_start(start);
+  bool is_here = is_at_start(start);
   failure_count += unit_test_report(ENTER, is_here, "the program stays where it is after a refusal");
   status = leave_quietly(text);
   failure_count += unit_test_report(LEAVE, status == 1, "a refused folder can't be left");
@@ -150,10 +153,10 @@ static int check_refused_parents(const char *start) {
 /**
  * Check the longest parent for which there is room, and one byte more.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_long_parents(void) {
+static size_t check_long_parents(void) {
   char parent[TEXT_SIZE];
   char text[TEXT_SIZE];
 
@@ -166,8 +169,8 @@ static int check_long_parents(void) {
   // A path may have two slashes in a row, so each length can be reached.
   parent[dots_length - 1] = '/';
   memcpy(&parent[dots_length], parent_path, sizeof(parent_path));
-  int status = enter_quietly(parent, text);
-  int failure_count = unit_test_report(ENTER, status == 0, "the longest path that has room");
+  size_t status = enter_quietly(parent, text);
+  size_t failure_count = unit_test_report(ENTER, status == 0, "the longest path that has room");
   status = leave_quietly(text);
   failure_count += unit_test_report(LEAVE, status == 0, "the longest path is left again");
   size_t parent_length = strlen(parent);
@@ -184,28 +187,28 @@ static int check_long_parents(void) {
  * @param const char *start
  *   The folder in which the program was started.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_system_failures(const char *start) {
+static size_t check_system_failures(const char *start) {
   char text[TEXT_SIZE];
   system_wrapper_fail(SYSTEM_CALL_GETCWD);
-  int status = enter_quietly(parent_path, text);
-  int failure_count = unit_test_report(ENTER, status == 1, "the folder before can't be found out");
+  size_t status = enter_quietly(parent_path, text);
+  size_t failure_count = unit_test_report(ENTER, status == 1, "the folder before can't be found out");
   system_wrapper_fail(SYSTEM_CALL_CHDIR);
   status = enter_quietly(parent_path, text);
   system_wrapper_fail(SYSTEM_CALL_NONE);
   failure_count += unit_test_report(ENTER, status == 1, "the program can't go to the new folder");
-  int is_here = is_at_start(start);
+  bool is_here = is_at_start(start);
   failure_count += unit_test_report(ENTER, is_here, "the program stays where it is after a failure");
   status = leave_quietly(text);
   failure_count += unit_test_report(LEAVE, status == 1, "no folder is entered after a failure");
 
   // Only an empty folder can be removed, so this shows that nothing is left in it.
-  status = rmdir(parent_path);
-  failure_count += unit_test_report(ENTER, status == 0, "a failure leaves no folder behind");
-  status = mkdir(parent_path, S_IRWXU);
-  return failure_count + unit_test_report("mkdir()", status == 0, "the parent is there for the next test");
+  int remove_status = rmdir(parent_path);
+  failure_count += unit_test_report(ENTER, remove_status == 0, "a failure leaves no folder behind");
+  int make_status = mkdir(parent_path, S_IRWXU);
+  return failure_count + unit_test_report("mkdir()", make_status == 0, "the parent is there for the next test");
 }
 
 /**
@@ -214,10 +217,10 @@ static int check_system_failures(const char *start) {
  * @param const char *start
  *   The folder in which the program was started.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   true when it is; otherwise false.
  */
-static int is_in_new_folder(const char *start) {
+static bool is_in_new_folder(const char *start) {
   char expected[TEXT_SIZE];
   snprintf(expected, sizeof(expected), "%s/%s/tests-", start, parent_path);
   size_t expected_length = strlen(expected);
@@ -235,23 +238,23 @@ static int is_in_new_folder(const char *start) {
  * @param const char *start
  *   The folder in which the program was started.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_clean_folder(const char *start) {
+static size_t check_clean_folder(const char *start) {
   char text[TEXT_SIZE];
-  int status = enter_quietly(parent_path, text);
-  int failure_count = unit_test_report(ENTER, status == 0, "a new folder");
+  size_t status = enter_quietly(parent_path, text);
+  size_t failure_count = unit_test_report(ENTER, status == 0, "a new folder");
   failure_count += unit_test_text(ENTER ": a success prints nothing", text, "");
-  int is_inside = is_in_new_folder(start);
+  bool is_inside = is_in_new_folder(start);
   failure_count += unit_test_report(ENTER, is_inside, "the program is in it, and it has a name of its own");
-  status = unit_test_write_file("table.csv", "id\n", 3);
+  status = unit_test_write_text("table.csv", "id\n");
   int remove_status = remove("table.csv");
   failure_count += unit_test_report(ENTER, status == 0 && remove_status == 0, "a file in the folder");
   status = leave_quietly(text);
   failure_count += unit_test_report(LEAVE, status == 0, "a folder in which nothing is left");
   failure_count += unit_test_text(LEAVE ": its line", text, "[Passed] the folder of the tests: no test has left anything there.\n");
-  int is_here = is_at_start(start);
+  bool is_here = is_at_start(start);
   return failure_count + unit_test_report(LEAVE, is_here, "the program is back");
 }
 
@@ -259,14 +262,14 @@ static int check_clean_folder(const char *start) {
  * Check a second folder before the first one is left: it is refused, and the first one can
  * still be left.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_second_folder(void) {
+static size_t check_second_folder(void) {
   char text[TEXT_SIZE];
-  int status = enter_quietly(parent_path, text);
-  int second_status = enter_quietly(".", text);
-  int failure_count = unit_test_report(ENTER, status == 0 && second_status == 1, "a second folder before the first one is left");
+  size_t status = enter_quietly(parent_path, text);
+  size_t second_status = enter_quietly(".", text);
+  size_t failure_count = unit_test_report(ENTER, status == 0 && second_status == 1, "a second folder before the first one is left");
   failure_count += unit_test_text(ENTER ": the line for a second folder", text, "[Failed] " ENTER ": the program is in a folder of its own already.\n");
   status = leave_quietly(text);
   return failure_count + unit_test_report(LEAVE, status == 0, "the first folder is left after a second one was refused");
@@ -279,14 +282,14 @@ static int check_second_folder(void) {
  * @param const char *folder
  *   The path of the folder, which the program has left.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_kept_file(const char *folder) {
+static size_t check_kept_file(const char *folder) {
   char file[TEXT_SIZE];
   snprintf(file, sizeof(file), "%s/table.csv", folder);
-  int is_held = unit_test_file_holds(file, "id\n", 3);
-  int failure_count = unit_test_report(LEAVE, is_held, "the file is still there");
+  bool is_held = unit_test_has_file_bytes(file, "id\n", 3);
+  size_t failure_count = unit_test_report(LEAVE, is_held, "the file is still there");
   remove(file);
   int status = rmdir(folder);
   return failure_count + unit_test_report(LEAVE, status == 0, "only this file was there");
@@ -298,16 +301,16 @@ static int check_kept_file(const char *folder) {
  * @param const char *start
  *   The folder in which the program was started.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_file_left(const char *start) {
+static size_t check_file_left(const char *start) {
   char text[TEXT_SIZE];
-  int status = enter_quietly(parent_path, text);
+  size_t status = enter_quietly(parent_path, text);
   char folder[PATH_SIZE] = "";
   const char *path = getcwd(folder, sizeof(folder));
-  int write_status = unit_test_write_file("table.csv", "id\n", 3);
-  int failure_count = unit_test_report(ENTER, status == 0 && path != NULL && write_status == 0, "a folder with a file");
+  size_t write_status = unit_test_write_text("table.csv", "id\n");
+  size_t failure_count = unit_test_report(ENTER, status == 0 && path != NULL && write_status == 0, "a folder with a file");
   status = leave_quietly(text);
   failure_count += unit_test_report(LEAVE, status == 1, "a file that a test has left");
 
@@ -316,7 +319,7 @@ static int check_file_left(const char *start) {
   char expected[TEXT_SIZE];
   snprintf(expected, sizeof(expected), "[Failed] the folder of the tests: \"%s\" isn't empty, or it can't be removed.\n", &folder[start_length + 1]);
   failure_count += unit_test_text(LEAVE ": the line has the path", text, expected);
-  int is_here = is_at_start(start);
+  bool is_here = is_at_start(start);
   failure_count += unit_test_report(LEAVE, is_here, "the program is back all the same");
   return failure_count + check_kept_file(folder);
 }
@@ -324,13 +327,13 @@ static int check_file_left(const char *start) {
 /**
  * Check a folder that was left before.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_left_folder(void) {
+static size_t check_left_folder(void) {
   char text[TEXT_SIZE];
-  int status = leave_quietly(text);
-  int failure_count = unit_test_report(LEAVE, status == 1, "a folder is left only once");
+  size_t status = leave_quietly(text);
+  size_t failure_count = unit_test_report(LEAVE, status == 1, "a folder is left only once");
   return failure_count + unit_test_text(LEAVE ": the line without a folder", text, "[Failed] " LEAVE ": the program is in no folder of its own.\n");
 }
 
@@ -340,13 +343,13 @@ static int check_left_folder(void) {
  * @param const char *start
  *   The folder in which the program was started.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_way_back(const char *start) {
+static size_t check_way_back(const char *start) {
   char text[TEXT_SIZE];
-  int status = enter_quietly(parent_path, text);
-  int failure_count = unit_test_report(ENTER, status == 0, "a folder after one that was left");
+  size_t status = enter_quietly(parent_path, text);
+  size_t failure_count = unit_test_report(ENTER, status == 0, "a folder after one that was left");
   system_wrapper_fail(SYSTEM_CALL_CHDIR);
   status = leave_quietly(text);
   system_wrapper_fail(SYSTEM_CALL_NONE);
@@ -367,7 +370,7 @@ int run_folder_unit_tests(void) {
     printf("[Failed] the folder for these tests can't be made.\n");
     return EXIT_FAILURE;
   }
-  int failure_count = check_refused_parents(start);
+  size_t failure_count = check_refused_parents(start);
   failure_count += check_long_parents();
   failure_count += check_system_failures(start);
   failure_count += check_clean_folder(start);
@@ -378,7 +381,7 @@ int run_folder_unit_tests(void) {
   int status = rmdir(parent_path);
   failure_count += unit_test_report(LEAVE, status == 0, "no folder is left behind");
   if (failure_count > 0) {
-    printf("%d checks of the folder failed.\n", failure_count);
+    printf("%zu checks of the folder failed.\n", failure_count);
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

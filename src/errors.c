@@ -26,10 +26,11 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <fcntl.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include "../include/test.h"
+#include "../include/test_surroundings.h"
 #include "path.h"
 
 /**
@@ -184,11 +185,11 @@ static long read_errors(char *text, size_t size) {
     return -1;
   }
   size_t length = read_stream(file, text, size);
-  int has_error = ferror(file);
+  bool has_error = (ferror(file) != 0);
 
   // The error is already taken above, so whether the close writes anything is not used.
   (void)fclose(file);
-  if (has_error != 0) {
+  if (has_error) {
     text[0] = '\0';
     return -1;
   }
@@ -197,8 +198,8 @@ static long read_errors(char *text, size_t size) {
 
 /** {@inheritdoc} */
 long unit_test_take_errors(char *text, size_t size) {
-  int has_room = text != NULL && size > 0;
-  if (has_room != 0) {
+  bool has_room = text != NULL && size > 0;
+  if (has_room) {
     text[0] = '\0';
   }
   if (way_back == NO_WAY_BACK) {
@@ -212,10 +213,10 @@ long unit_test_take_errors(char *text, size_t size) {
   }
 
   // The standard error has no buffer as a rule, so a full disk shows in ferror().
-  int has_lost_bytes = flush_status != 0 || ferror(stderr) != 0;
+  bool has_lost_bytes = flush_status != 0 || ferror(stderr) != 0;
   clearerr(stderr);
   long length = -1;
-  if (has_room != 0 && has_lost_bytes == 0) {
+  if (has_room && !has_lost_bytes) {
     length = read_errors(text, size);
   }
 

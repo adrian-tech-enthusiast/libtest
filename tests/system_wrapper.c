@@ -26,6 +26,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <threads.h>
@@ -343,9 +344,9 @@ static size_t thread_call_count = 0;
 static size_t thread_fail_call = 0;
 
 /**
- * 1 when thrd_create() waits a moment behind each thread; otherwise 0.
+ * true when thrd_create() waits a moment behind each thread; otherwise false.
  */
-static int is_thread_slow = 0;
+static bool is_thread_slow = false;
 
 /**
  * How many threads have started. They may ask for it themselves.
@@ -365,7 +366,7 @@ static atomic_size_t thread_count = 0;
 /**
  * The number that grows at a time of the planned clock; NULL while the clock is the real one.
  */
-static atomic_int *planned_number = NULL;
+static atomic_size_t *planned_number = NULL;
 
 /**
  * When it grows, in milliseconds from the start.
@@ -393,9 +394,9 @@ static FILE *given_stream = NULL;
 static long open_max_value = 0;
 
 /**
- * 1 while sysconf() has to give open_max_value for _SC_OPEN_MAX; otherwise 0.
+ * true while sysconf() has to give open_max_value for _SC_OPEN_MAX; otherwise false.
  */
-static int open_max_is_set = 0;
+static bool open_max_is_set = false;
 
 /**
  * How many times fcntl() was asked about a file number.
@@ -415,12 +416,12 @@ static int flicker_descriptor = -1;
 /**
  * How many more questions about it get such an answer.
  */
-static int flicker_count = 0;
+static size_t flicker_count = 0;
 
 /**
- * 1 when the next answer is that a file is open; otherwise 0.
+ * true when the next answer is that a file is open.
  */
-static int flicker_is_open = 0;
+static bool flicker_is_open = false;
 
 /** {@inheritdoc} */
 void system_wrapper_fail(enum system_call call) {
@@ -440,7 +441,7 @@ void system_wrapper_fail_nth_thread(size_t thread_number) {
 }
 
 /** {@inheritdoc} */
-void system_wrapper_slow_threads(int is_slow) {
+void system_wrapper_slow_threads(bool is_slow) {
   is_thread_slow = is_slow;
   atomic_store(&thread_count, 0);
 }
@@ -451,7 +452,7 @@ size_t system_wrapper_thread_count(void) {
 }
 
 /** {@inheritdoc} */
-void system_wrapper_plan_clock(atomic_int *number, int arrival) {
+void system_wrapper_plan_clock(atomic_size_t *number, int arrival) {
   planned_number = number;
   planned_arrival = arrival;
   next_time = 0;
@@ -475,19 +476,19 @@ void system_wrapper_give(FILE *stream) {
 /** {@inheritdoc} */
 void system_wrapper_open_max(long value) {
   open_max_value = value;
-  open_max_is_set = 1;
+  open_max_is_set = true;
 }
 
 /** {@inheritdoc} */
 void system_wrapper_restore_open_max(void) {
-  open_max_is_set = 0;
+  open_max_is_set = false;
 }
 
 /** {@inheritdoc} */
-void system_wrapper_flicker(int descriptor, int answer_count) {
+void system_wrapper_flicker(int descriptor, size_t answer_count) {
   flicker_descriptor = descriptor;
   flicker_count = answer_count;
-  flicker_is_open = 1;
+  flicker_is_open = true;
 }
 
 /** {@inheritdoc} */
@@ -592,8 +593,8 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
  *   0, the flags of an open file, or -1 when it is closed: the other answer than the time before.
  */
 static int flicker(void) {
-  int answer = (flicker_is_open != 0) ? 0 : -1;
-  flicker_is_open = 1 - flicker_is_open;
+  int answer = flicker_is_open ? 0 : -1;
+  flicker_is_open = !flicker_is_open;
   flicker_count--;
   return answer;
 }
@@ -651,7 +652,7 @@ int __wrap_mkstemp(char *path) {
 
 /** {@inheritdoc} */
 long __wrap_sysconf(int name) {
-  if (open_max_is_set != 0 && name == _SC_OPEN_MAX) {
+  if (open_max_is_set && name == _SC_OPEN_MAX) {
     return open_max_value;
   }
   return __real_sysconf(name);
@@ -696,7 +697,7 @@ int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument) {
   // It counts before the thread can begin: the last one may look at once.
   atomic_fetch_add(&thread_count, 1);
   int status = __real_thrd_create(thread, function, argument);
-  if (is_thread_slow != 0) {
+  if (is_thread_slow) {
     const struct timespec moment = {.tv_nsec = 2000000};
     (void)thrd_sleep(&moment, NULL); // A signal may end it early: then the test only sees less.
   }

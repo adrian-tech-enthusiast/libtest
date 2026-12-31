@@ -2,6 +2,45 @@
 
 What a program has to change for each new major version of libtest, with the newest first.
 
+## From version 3 to version 4
+
+Each check prints the same line as before, and passes and fails as before. The types say more:
+
+| Version 3 | Version 4 |
+|---|---|
+| A check gives an `int`: 0, 1 or the number of its failures | It gives the number of its failures as a `size_t`. A test adds them up in a `size_t` too |
+| A yes or no is an `int` | It is a `bool` of `<stdbool.h>` |
+| A reader for `unit_test_damaged_texts()`, and a function for `unit_test_shared_memory()`, give 0 when all is right | They give `true` when all is right |
+| A function for `unit_test_run_threads()` gives an `int`, where any number but 0 is one failure | It gives its number of failures as a `size_t`, and all of them are added up |
+
+A reader that still gives 0 for "right" is found by the compiler, because its type is another one.
+Turn its answer around with the type.
+
+The compiler reports each of these calls:
+
+| Version 3 | Version 4 |
+|---|---|
+| `unit_test_open_text(text, length)`, `unit_test_stream_text(name, stream, text, length)` | without the length. With a zero byte inside: `unit_test_open_bytes()`, `unit_test_stream_bytes()` |
+| `unit_test_open_pipe(text, length)`, `unit_test_open_unfinished_pipe(text, length, &end)` | without the length |
+| `unit_test_write_file(path, bytes, length)` | `unit_test_write_text(path, text)`, or `unit_test_write_bytes(path, bytes, length)`. A failure prints a line now, and counts as one |
+| `unit_test_stream_holds()`, `unit_test_file_holds()` | `unit_test_has_stream_bytes()`, `unit_test_has_file_bytes()` |
+| `count = unit_test_count_open_files()`, which gave -1 when nobody could count | `failure_count += unit_test_count_open_files(&count)`. The same for `unit_test_count_inherited_files()` |
+| `unit_test_wait_for(&number, 2)` with an `atomic_int` | `unit_test_has_reached(&number, 2)` with an `atomic_size_t`, or `unit_test_is_set(&flag)` with an `atomic_bool` |
+| `unit_test_identicalf()` | compare each two numbers with `unit_test_is_same_numberf()` |
+
+The library has several headers now. `test.h` has the comparisons and the groups, and doesn't include
+the others:
+
+| Header | What moved there |
+|---|---|
+| `test_float.h`, `test_long_double.h` | the functions for a `float` and a `long double` |
+| `test_files.h` | streams, files, and the count of the open files |
+| `test_surroundings.h` | the folder, the language, the limit for files, and the kept errors |
+| `test_arrays.h` | the marks, and the arrays that share memory |
+| `test_damaged_texts.h` | the damaged copies of a text |
+| `test_numbers.h` | the planned numbers, and the slopes |
+| `test_threads.h` | the threads, and the wait for one of them |
+
 ## From version 2 to version 3
 
 Three types have new names. A program that only hands its function over doesn't name them, so it

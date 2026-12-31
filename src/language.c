@@ -20,10 +20,12 @@
 
 #include <limits.h>
 #include <locale.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "../include/test.h"
+#include "../include/test_surroundings.h"
 #include "check.h"
 
 /**
@@ -32,7 +34,7 @@
 #define HALF_SIZE (MB_LEN_MAX + 3)
 
 /** {@inheritdoc} */
-int unit_test_enter_language(const char *language, const char *half) {
+size_t unit_test_enter_language(const char *language, const char *half) {
   // Without a language, setlocale() only says which one is set.
   if (language == NULL) {
     unit_test_leave_language();
@@ -41,7 +43,7 @@ int unit_test_enter_language(const char *language, const char *half) {
   }
   if (setlocale(LC_ALL, language) == NULL) {
     unit_test_leave_language();
-    return unit_test_report(language, 0, "this machine has the language");
+    return unit_test_report(language, false, "this machine has the language");
   }
   char text[HALF_SIZE];
   (void)snprintf(text, sizeof(text), "%.1f", 0.5); // The room is enough for each language.

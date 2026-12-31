@@ -27,7 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include "../include/test.h"
+#include "../include/test_surroundings.h"
 #include "check.h"
 #include "path.h"
 
@@ -76,7 +76,7 @@ static int enter_new_folder(const char *parent) {
 }
 
 /** {@inheritdoc} */
-int unit_test_enter_folder(const char *parent) {
+size_t unit_test_enter_folder(const char *parent) {
   if (parent == NULL) {
     printf("[Failed] unit_test_enter_folder(): the parent folder is missing.\n");
     return unit_test_internal_fail();
@@ -94,7 +94,7 @@ int unit_test_enter_folder(const char *parent) {
 }
 
 /** {@inheritdoc} */
-int unit_test_leave_folder(void) {
+size_t unit_test_leave_folder(void) {
   if (outer_path[0] == '\0') {
     printf("[Failed] unit_test_leave_folder(): the program is in no folder of its own.\n");
     return unit_test_internal_fail();
