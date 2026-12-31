@@ -158,7 +158,7 @@ static size_t count_whole_lines(const char *text) {
 static size_t check_threads(void) {
   char *text = malloc(OUTPUT_SIZE);
   if (text == NULL) {
-    return unit_test_report("the lines", false, "there is memory for them");
+    return unit_test_report("the lines", "there is memory for them", false);
   }
   void *arguments[THREAD_COUNT] = {NULL};
   struct kept_output output;
@@ -167,8 +167,8 @@ static size_t check_threads(void) {
   kept_output_end(&output, text, OUTPUT_SIZE);
   size_t whole_count = count_whole_lines(text);
   free(text);
-  size_t failure_count = unit_test_report("the lines", failed_count == 0, "every check on every thread fails");
-  return failure_count + unit_test_value("the lines of several threads that are whole", (double)whole_count, LINE_COUNT, 0);
+  size_t failure_count = unit_test_size("the lines: every check on every thread fails", failed_count, 0);
+  return failure_count + unit_test_value("the lines of several threads that are whole", (double)whole_count, LINE_COUNT);
 }
 
 /**
@@ -454,7 +454,7 @@ static pid_t start_printing_process(printing_function print, int writing_end) {
 static size_t check_single_call(const struct line_case *line) {
   int ends[2];
   if (socketpair(AF_UNIX, SOCK_SEQPACKET, 0, ends) != 0) {
-    return unit_test_report("a line in one call", false, "there is a socket for the output");
+    return unit_test_report("a line in one call", "there is a socket for the output", false);
   }
   pid_t process = start_printing_process(line->print, ends[1]);
   close(ends[1]);
@@ -466,7 +466,7 @@ static size_t check_single_call(const struct line_case *line) {
   int status = 0;
   pid_t ended_process = waitpid(process, &status, 0);
   bool has_ended = ended_process == process && WIFSIGNALED(status);
-  return unit_test_report("a line in one call", is_whole && next_length == 0 && has_ended, line->name);
+  return unit_test_report("a line in one call", line->name, is_whole && next_length == 0 && has_ended);
 }
 
 /** {@inheritdoc} */

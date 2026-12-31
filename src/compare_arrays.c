@@ -26,6 +26,7 @@
 #include <string.h>
 #include "../include/test.h"
 #include "check.h"
+#include "tolerance.h"
 
 _Static_assert(sizeof(double) == sizeof(uint64_t), "libtest needs a double of 64 bits: a failure shows its bits as a uint64_t");
 
@@ -91,21 +92,21 @@ static size_t refuse_arrays(const char *name, const void *first, const void *sec
 /**
  * Find the first number that is too far from the one that is expected.
  *
+ * @param struct unit_test_tolerance tolerance
+ *   The largest difference that passes.
  * @param const double *actual
  *   The numbers to check.
  * @param const double *expected
  *   What they have to be.
  * @param size_t count
  *   How many numbers each array has.
- * @param double tolerance
- *   The largest difference that passes.
  *
  * @return size_t
  *   Its index; the count when there is none.
  */
-static size_t find_far_number(const double *actual, const double *expected, size_t count, double tolerance) {
+static size_t find_far_number(struct unit_test_tolerance tolerance, const double *actual, const double *expected, size_t count) {
   size_t index = 0;
-  while (index < count && unit_test_is_close(actual[index], expected[index], tolerance)) {
+  while (index < count && unit_test_is_close(tolerance, actual[index], expected[index])) {
     index++;
   }
   return index;
@@ -155,18 +156,26 @@ static size_t fail_pair(const char *name, size_t index, const struct different_p
 }
 
 /** {@inheritdoc} */
-size_t unit_test_array(const char *name, const double *actual, const double *expected, size_t count, double tolerance) {
-  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
+size_t unit_test_array(const char *name, const double *actual, const double *expected, size_t count) {
+  struct unit_test_tolerance no_difference = unit_test_within(0);
+  return unit_test_close_array(name, no_difference, actual, expected, count);
+}
+
+/** {@inheritdoc} */
+size_t unit_test_close_array(const char *name, struct unit_test_tolerance tolerance, const double *actual, const double *expected, size_t count) {
+  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, &tolerance) != 0) {
     return 1;
   }
   if (refuse_arrays(name, actual, expected, count) != 0) {
     return 1;
   }
-  size_t index = find_far_number(actual, expected, count, tolerance);
+  size_t index = find_far_number(tolerance, actual, expected, count);
   if (index == count) {
     return unit_test_internal_pass(name);
   }
-  printf("[Failed] %s: at index %zu, it is %.*g, and %.*g is expected, within %.*g.\n", name, index, DBL_DECIMAL_DIG, actual[index], DBL_DECIMAL_DIG, expected[index], DBL_DECIMAL_DIG, tolerance);
+  char shown_tolerance[UNIT_TEST_TOLERANCE_SIZE];
+  unit_test_internal_show_tolerance(shown_tolerance, &tolerance, (long double)expected[index], DBL_DECIMAL_DIG);
+  printf("[Failed] %s: at index %zu, it is %.*g, and %.*g is expected%s.\n", name, index, DBL_DECIMAL_DIG, actual[index], DBL_DECIMAL_DIG, expected[index], shown_tolerance);
   return unit_test_internal_fail();
 }
 

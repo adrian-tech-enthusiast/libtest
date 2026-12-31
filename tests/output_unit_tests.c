@@ -90,7 +90,7 @@ static void crash(void) {
  *   What the call gave, as for each function of the table.
  */
 static size_t report_success(void) {
-  return unit_test_report("mean()", true, "three prices");
+  return unit_test_report("mean()", "three prices", true);
 }
 
 /**
@@ -100,7 +100,7 @@ static size_t report_success(void) {
  *   What the call gave.
  */
 static size_t report_failure(void) {
-  return unit_test_report("mean()", false, "three prices");
+  return unit_test_report("mean()", "three prices", false);
 }
 
 /**
@@ -110,7 +110,7 @@ static size_t report_failure(void) {
  *   What the call gave.
  */
 static size_t pass_value(void) {
-  return unit_test_value("a number", 1, 1, 0);
+  return unit_test_value("a number", 1, 1);
 }
 
 /**
@@ -120,7 +120,7 @@ static size_t pass_value(void) {
  *   What the call gave.
  */
 static size_t fail_value(void) {
-  return unit_test_value("a number", 1, 2, 0);
+  return unit_test_value("a number", 1, 2);
 }
 
 /**
@@ -290,7 +290,7 @@ static const struct output_case output_cases[] = {
   {"a check of the test's own that passed", report_success, "[Passed] mean(): three prices.\n"},
   {"a check of the test's own that failed", report_failure, "[Failed] mean(): three prices.\n"},
   {"a comparison that passed", pass_value, "[Passed] a number.\n"},
-  {"a comparison that failed", fail_value, "[Failed] a number: it is 1, and 2 is expected, within 0.\n"},
+  {"a comparison that failed", fail_value, "[Failed] a number: it is 1, and 2 is expected.\n"},
   {"two texts that differ", fail_text, "[Failed] a text: at index 0, it is \"a\", and \"b\" is expected.\n"},
   {"a group before the one that crashes", run_groups, "[Passed] the first group: every check passed.\n"},
   {"no group", run_no_group, "[Failed] unit_test_run_groups(): there is no group to run.\n"},
@@ -358,7 +358,7 @@ static void read_pipe(int reading_end, char *text) {
 static size_t check_output(const struct output_case *line) {
   int ends[2];
   if (pipe(ends) != 0) {
-    return unit_test_report("a crash", false, "there is a pipe for the output");
+    return unit_test_report("a crash", "there is a pipe for the output", false);
   }
   pid_t process = start_crashing_process(line->call, ends[1]);
   close(ends[1]);
@@ -367,7 +367,7 @@ static size_t check_output(const struct output_case *line) {
   int status = 0;
   pid_t ended_process = waitpid(process, &status, 0);
   bool has_crashed = ended_process == process && WIFSIGNALED(status);
-  size_t failure_count = unit_test_report("a crash", has_crashed, line->name);
+  size_t failure_count = unit_test_report("a crash", line->name, has_crashed);
   size_t length = strlen(text);
   size_t last_length = strlen(line->last_lines);
   size_t start = (length > last_length) ? length - last_length : 0;

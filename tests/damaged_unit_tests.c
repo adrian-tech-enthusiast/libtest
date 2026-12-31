@@ -144,15 +144,15 @@ static bool record_copy(const char *text, size_t length, void *context) {
 static size_t check_call_counts(void) {
   size_t count = 0;
   size_t result = unit_test_damaged_texts("a text of 3 bytes", "abc", 3, count_calls, &count);
-  size_t failure_count = unit_test_report(DAMAGED, count == 34, "34 calls for a text of 3 bytes");
-  failure_count += unit_test_report(DAMAGED, result == 0, "a good reader passes");
+  size_t failure_count = unit_test_size(DAMAGED ": 34 calls for a text of 3 bytes", count, 34);
+  failure_count += unit_test_size(DAMAGED ": a good reader passes", result, 0);
   count = 0;
   result = unit_test_damaged_texts("an empty text", "", 0, count_calls, &count);
-  failure_count += unit_test_report(DAMAGED, count == 1, "1 call for an empty text");
-  failure_count += unit_test_report(DAMAGED, result == 0, "an empty text passes");
+  failure_count += unit_test_size(DAMAGED ": 1 call for an empty text", count, 1);
+  failure_count += unit_test_size(DAMAGED ": an empty text passes", result, 0);
   count = 0;
   result = unit_test_damaged_texts("the byte 255", "\xFF", 1, count_calls, &count);
-  failure_count += unit_test_report(DAMAGED, result == 0 && count == 11, "11 calls for the byte 255: it isn't replaced by itself");
+  failure_count += unit_test_report(DAMAGED, "11 calls for the byte 255: it isn't replaced by itself", result == 0 && count == 11);
   return failure_count;
 }
 
@@ -186,7 +186,7 @@ static bool compare_block(const char *text, size_t length, void *context) {
  */
 static size_t check_exact_blocks(void) {
   size_t result = unit_test_damaged_texts("the blocks", "abc", 3, compare_block, NULL);
-  return unit_test_report(DAMAGED, result == 0, "each copy has a block of its exact length");
+  return unit_test_size(DAMAGED ": each copy has a block of its exact length", result, 0);
 }
 
 /**
@@ -281,11 +281,11 @@ static size_t check_each_damage(void) {
   const char text[] = {'a', 'b', 'c'};
   struct recorded_calls recorded = {0};
   size_t result = unit_test_damaged_texts("each kind of damage", text, sizeof(text), record_copy, &recorded);
-  size_t failure_count = unit_test_report(DAMAGED, result == 0, "the recording reader passes");
-  failure_count += unit_test_report(DAMAGED, recorded.count == 34, "34 copies were recorded");
+  size_t failure_count = unit_test_size(DAMAGED ": the recording reader passes", result, 0);
+  failure_count += unit_test_size(DAMAGED ": 34 copies were recorded", recorded.count, 34);
   for (size_t i = 0; i < sizeof(copy_cases) / sizeof(copy_cases[0]); i++) {
     bool is_right = is_copy_right(&recorded, &copy_cases[i]);
-    failure_count += unit_test_report(DAMAGED, is_right, copy_cases[i].name);
+    failure_count += unit_test_report(DAMAGED, copy_cases[i].name, is_right);
   }
   return failure_count;
 }
@@ -347,12 +347,12 @@ static size_t check_more_than_ten_failures(void) {
   int status = 2;
   char lines[TEXT_SIZE];
   size_t result = damage_quietly("ab", fail_every_copy, &status, lines);
-  size_t failure_count = unit_test_report(DAMAGED, result == 23, "23 failures for a text of 2 bytes");
+  size_t failure_count = unit_test_size(DAMAGED ": 23 failures for a text of 2 bytes", result, 23);
   const char *total = strstr(lines, "23 failures");
   failure_count += unit_test_text("the line behind the ten failures", total, "23 failures in all.\n");
   status = -1;
   result = damage_quietly("ab", fail_every_copy, &status, lines);
-  return failure_count + unit_test_report(DAMAGED, result == 23, "23 failures from a reader that returns -1");
+  return failure_count + unit_test_size(DAMAGED ": 23 failures from a reader that returns -1", result, 23);
 }
 
 /**
@@ -403,7 +403,7 @@ static size_t check_missing_memory(void) {
     size_t result = damage_quietly("abc", count_calls, &count, lines);
     system_wrapper_fail_nth_malloc(0);
     failure_count += unit_test_text(line->name, lines, "[Failed] a text: no memory for a damaged copy.\n");
-    failure_count += unit_test_report(DAMAGED, result == 1 && count == line->call - 1, line->name);
+    failure_count += unit_test_report(DAMAGED, line->name, result == 1 && count == line->call - 1);
   }
   return failure_count;
 }
@@ -421,7 +421,7 @@ static size_t check_missing_memory_after_failures(void) {
   system_wrapper_fail_nth_malloc(12);
   size_t result = damage_quietly("abc", fail_every_copy, &status, lines);
   system_wrapper_fail_nth_malloc(0);
-  size_t failure_count = unit_test_report(DAMAGED, result == 12, "11 failures, and one for the missing memory");
+  size_t failure_count = unit_test_size(DAMAGED ": 11 failures, and one for the missing memory", result, 12);
   const char last_lines[] = "[Failed] a text: no memory for a damaged copy.\n[Failed] a text: 12 failures in all.\n";
   const char *end = strstr(lines, "[Failed] a text: no memory");
   return failure_count + unit_test_text("the end of a run without memory", end, last_lines);
@@ -443,11 +443,11 @@ static size_t check_null_arguments(void) {
   size_t without_empty_text = unit_test_damaged_texts("a NULL text without a length", NULL, 0, count_calls, &count);
   char lines[TEXT_SIZE];
   kept_output_end(&output, lines, sizeof(lines));
-  size_t failure_count = unit_test_report(DAMAGED, without_name == 1, "a NULL name");
-  failure_count += unit_test_report(DAMAGED, without_reader == 1, "a NULL reader");
-  failure_count += unit_test_report(DAMAGED, without_text == 1, "a NULL text with a length");
-  failure_count += unit_test_report(DAMAGED, without_empty_text == 1, "a NULL text with a length of 0");
-  failure_count += unit_test_report(DAMAGED, count == 0, "the reader was not called");
+  size_t failure_count = unit_test_size(DAMAGED ": a NULL name", without_name, 1);
+  failure_count += unit_test_size(DAMAGED ": a NULL reader", without_reader, 1);
+  failure_count += unit_test_size(DAMAGED ": a NULL text with a length", without_text, 1);
+  failure_count += unit_test_size(DAMAGED ": a NULL text with a length of 0", without_empty_text, 1);
+  failure_count += unit_test_size(DAMAGED ": the reader was not called", count, 0);
   const char expected_lines[] = "[Failed] unit_test_damaged_texts(): a pointer is NULL.\n[Failed] unit_test_damaged_texts(): a pointer is NULL.\n[Failed] unit_test_damaged_texts(): a pointer is NULL.\n[Failed] unit_test_damaged_texts(): a pointer is NULL.\n";
   failure_count += unit_test_text("the lines of the calls with a NULL", lines, expected_lines);
   return failure_count;
@@ -497,13 +497,13 @@ static bool read_line(const char *text, size_t length, void *context) {
 static size_t check_planted_mistake(void) {
   size_t bytes_too_far = 0;
   size_t result = unit_test_damaged_texts("a right search", "id\n", 3, read_line, &bytes_too_far);
-  size_t failure_count = unit_test_report(DAMAGED, result == 0, "a right reader passes");
+  size_t failure_count = unit_test_size(DAMAGED ": a right reader passes", result, 0);
   bytes_too_far = 1;
   bool is_right = read_line("id\n", 3, &bytes_too_far);
-  failure_count += unit_test_report(DAMAGED, is_right, "the right text doesn't show the mistake");
+  failure_count += unit_test_report(DAMAGED, "the right text doesn't show the mistake", is_right);
   char lines[TEXT_SIZE];
   result = damage_quietly("id\n", read_line, &bytes_too_far, lines);
-  failure_count += unit_test_report(DAMAGED, result == 11, "the 11 copies without a line end show it");
+  failure_count += unit_test_size(DAMAGED ": the 11 copies without a line end show it", result, 11);
   return failure_count;
 }
 

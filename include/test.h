@@ -18,7 +18,9 @@
  * @brief Print the line of each check, compare what came out with what is expected, and run the
  *   groups of a test program.
  *
- * Each check prints one line that starts with [Passed] or [Failed].
+ * Each check prints one line that starts with [Passed] or [Failed]. A failure shows both sides:
+ *
+ *   [Failed] a quoted cell: the length: it is 7, and 5 is expected.
  *
  * One rule holds for the whole library: a check gives the number of its failures as a size_t, and
  * has printed a line for each of them, so that a test can add them up. Each line is written out at
@@ -28,8 +30,8 @@
  *
  * Nothing passes by accident. A check fails, and its line says why, when a pointer is NULL, when
  * there is nothing to compare, when an array or a stream is compared with itself, or when a
- * tolerance is negative, infinite or not a number. Only unit_test_text() takes a NULL as something
- * to compare.
+ * tolerance is negative, infinite or not a number. Only unit_test_text() and unit_test_null() take
+ * a NULL as something to compare.
  *
  * The numbers in a line have the decimal sign of the language that the program has set with
  * setlocale(), such as "it is 1,5".
@@ -56,20 +58,138 @@
 #include <stddef.h>
 
 /**
- * Print the result of one check, such as
+ * How far a number may be from the one that is expected. unit_test_within() and
+ * unit_test_within_part() make one.
+ *
+ * It is a type of its own because a tolerance and an expected number are both a double: when they
+ * changed places, a check would pass that has to fail. One with only zeros asks for exactly the
+ * expected number.
+ */
+struct unit_test_tolerance {
+
+  /**
+   * The largest difference that passes: 0 or more, and finite.
+   *
+   * @var double distance.
+   */
+  double distance;
+
+  /**
+   * What is added to it, as a part of the expected number: 0 or more, and finite. Nothing is added
+   * when the expected number is an infinity or "not a number".
+   *
+   * @var double part.
+   */
+  double part;
+};
+
+/**
+ * Allow a difference that is the same for each expected number.
+ *
+ * @param double distance
+ *   The largest difference that passes, such as 1e-12: 0 or more, and finite.
+ *
+ * @return struct unit_test_tolerance
+ *   The tolerance. A check that gets a wrong one fails, and its line says so.
+ */
+struct unit_test_tolerance unit_test_within(double distance);
+
+/**
+ * Allow a difference that grows with the expected number.
+ *
+ * A result that is rounded a few times is right to a part of its own size: with the part
+ * 4 * DBL_EPSILON, the expected number 1000 allows 1000 times as much as 1 does. When 0 is
+ * expected, only 0 passes.
+ *
+ * @param double part
+ *   The part of the expected number: 0 or more, and finite.
+ *
+ * @return struct unit_test_tolerance
+ *   The tolerance. A check that gets a wrong one fails, and its line says so.
+ */
+struct unit_test_tolerance unit_test_within_part(double part);
+
+/**
+ * Print the result of one check that no other function of this library can make, such as
  * "[Passed] csv_write_record(): a quoted cell.".
+ *
+ * The line of a failure can't show what came out. So a test that compares two values takes one of
+ * the functions below.
  *
  * @param const char *subject
  *   What was checked, such as the function "csv_write_record()".
- * @param bool has_passed
- *   true when it passed.
  * @param const char *name
  *   Which check it was, without a full stop.
+ * @param bool has_passed
+ *   true when it passed.
  *
  * @return size_t
  *   0 when the check passed; 1 when it failed, or a text is NULL.
  */
-size_t unit_test_report(const char *subject, bool has_passed, const char *name);
+size_t unit_test_report(const char *subject, const char *name, bool has_passed);
+
+/**
+ * Compare a yes or a no with the one that is expected, such as the answer to a question whose
+ * right answer stands in a table.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param bool actual
+ *   The answer to check.
+ * @param bool expected
+ *   What it has to be.
+ *
+ * @return size_t
+ *   0 when the check passed; otherwise 1.
+ */
+size_t unit_test_bool(const char *name, bool actual, bool expected);
+
+/**
+ * Compare an int with the one that is expected, such as an exit code or an errno.
+ *
+ * A status isn't an int: unit_test_text() compares its sentence.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param int actual
+ *   The number to check.
+ * @param int expected
+ *   What it has to be.
+ *
+ * @return size_t
+ *   0 when the check passed; otherwise 1.
+ */
+size_t unit_test_int(const char *name, int actual, int expected);
+
+/**
+ * Compare a count, a size or an index with the one that is expected.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param size_t actual
+ *   The number to check.
+ * @param size_t expected
+ *   What it has to be.
+ *
+ * @return size_t
+ *   0 when the check passed; otherwise 1.
+ */
+size_t unit_test_size(const char *name, size_t actual, size_t expected);
+
+/**
+ * Check that a pointer is NULL, as after a call that has to be refused.
+ *
+ * The line of a failure doesn't show the address, because it is another one in each run.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param const void *pointer
+ *   The pointer.
+ *
+ * @return size_t
+ *   0 when it is NULL; otherwise 1.
+ */
+size_t unit_test_null(const char *name, const void *pointer);
 
 /**
  * Compare a text with the one that is expected.
@@ -86,6 +206,12 @@ size_t unit_test_report(const char *subject, bool has_passed, const char *name);
  * - The same address twice is no mistake here, as it is for arrays: two equal texts in the source
  *   can have one address, and a function may give back the pointer that it got.
  *
+ * It is also the check for a status, whose sentence says more than its number:
+ *
+ *   const char *text = csv_status_text(status);
+ *   const char *right = csv_status_text(CSV_OK);
+ *   failure_count += unit_test_text("a quoted cell", text, right);
+ *
  * @param const char *name
  *   Which check it is, without a full stop.
  * @param const char *actual
@@ -99,11 +225,10 @@ size_t unit_test_report(const char *subject, bool has_passed, const char *name);
 size_t unit_test_text(const char *name, const char *actual, const char *expected);
 
 /**
- * Compare a number with the one that is expected.
+ * Compare a number with the one that is expected, and allow no difference.
  *
- * It passes when the two differ by the tolerance or less. A tolerance of 0 asks for
- * exactly this number, where 0.0 and -0.0 are the same. An infinity is only as
- * large as itself, and "not a number" passes only where it is expected.
+ * 0.0 and -0.0 are the same here. An infinity is only as large as itself, and "not a number" passes
+ * only where it is expected.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -111,18 +236,38 @@ size_t unit_test_text(const char *name, const char *actual, const char *expected
  *   The number to check.
  * @param double expected
  *   What it has to be.
- * @param double tolerance
- *   The largest difference that passes: 0 or more, and finite.
  *
  * @return size_t
  *   0 when the check passed; otherwise 1.
  */
-size_t unit_test_value(const char *name, double actual, double expected, double tolerance);
+size_t unit_test_value(const char *name, double actual, double expected);
 
 /**
- * Compare each number of an array with the one that is expected, by the rules of
- * unit_test_value(). The line of a failure has the first one that differs. An array
- * can't be compared with itself: the check would pass whatever stands in it.
+ * Compare a number with the one that is expected, and allow a small difference. The rules of
+ * unit_test_value() hold for an infinity and for "not a number".
+ *
+ *   struct unit_test_tolerance tolerance = unit_test_within(1e-12);
+ *   failure_count += unit_test_close_value("the loss", tolerance, loss, 0.25);
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param struct unit_test_tolerance tolerance
+ *   The largest difference that passes.
+ * @param double actual
+ *   The number to check.
+ * @param double expected
+ *   What it has to be.
+ *
+ * @return size_t
+ *   0 when the check passed; otherwise 1.
+ */
+size_t unit_test_close_value(const char *name, struct unit_test_tolerance tolerance, double actual, double expected);
+
+/**
+ * Compare each number of an array with the one that is expected, as unit_test_value() does. The
+ * line of a failure has the first one that differs.
+ *
+ * An array can't be compared with itself: the check would pass whatever stands in it.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -132,14 +277,32 @@ size_t unit_test_value(const char *name, double actual, double expected, double 
  *   What they have to be.
  * @param size_t count
  *   How many numbers each array has, at least 1.
- * @param double tolerance
- *   The largest difference that passes: 0 or more, and finite.
  *
  * @return size_t
- *   0 when all of them passed. 1 when one didn't, there is nothing to compare, both are
- *   one array, or a pointer is NULL.
+ *   0 when all of them passed. 1 when one didn't, there is nothing to compare, both are one array,
+ *   or a pointer is NULL.
  */
-size_t unit_test_array(const char *name, const double *actual, const double *expected, size_t count, double tolerance);
+size_t unit_test_array(const char *name, const double *actual, const double *expected, size_t count);
+
+/**
+ * Compare each number of an array with the one that is expected, as unit_test_close_value() does.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param struct unit_test_tolerance tolerance
+ *   The largest difference that passes, for each number.
+ * @param const double *actual
+ *   The numbers to check.
+ * @param const double *expected
+ *   What they have to be.
+ * @param size_t count
+ *   How many numbers each array has, at least 1.
+ *
+ * @return size_t
+ *   0 when all of them passed. 1 when one didn't, there is nothing to compare, both are one array,
+ *   or a pointer is NULL.
+ */
+size_t unit_test_close_array(const char *name, struct unit_test_tolerance tolerance, const double *actual, const double *expected, size_t count);
 
 /**
  * Check that two arrays hold the same bits, as two runs with the same input have to.
@@ -194,39 +357,20 @@ bool unit_test_is_same_number(double first, double second);
 bool unit_test_are_same_numbers(const double *first, const double *second, size_t count);
 
 /**
- * Tell whether a number is as close to the expected one as unit_test_value() asks for, without
- * printing anything. It is for a check that counts, or that looks at several numbers at once.
+ * Tell whether unit_test_close_value() would pass. It is for a check that counts, or that looks at
+ * several numbers at once.
  *
+ * @param struct unit_test_tolerance tolerance
+ *   The largest difference that is close.
  * @param double actual
  *   The number to check.
  * @param double expected
  *   What it has to be.
- * @param double tolerance
- *   The largest difference that is close: 0 or more, and finite.
  *
  * @return bool
- *   true when it is; otherwise false, also for "not a number" where another one is expected, and
- *   for a tolerance that unit_test_value() refuses.
+ *   true when it is close. false when it isn't, also for a tolerance that the check refuses.
  */
-bool unit_test_is_close(double actual, double expected, double tolerance);
-
-/**
- * Calculate how far a result may be from the expected number, as a part of that number. It is
- * the tolerance for unit_test_value(), and for its forms for a float and a long double.
- *
- * A result that is rounded a few times is right to a part of its own size: with the part
- * 4 * DBL_EPSILON, the expected number 1000 allows 1000 times as much as 1 does.
- *
- * @param long double expected
- *   The number that is expected.
- * @param double part
- *   The part of it: 0 or more, and finite. 0 asks for exactly this number.
- *
- * @return long double
- *   The tolerance, 0 or more. It is 0 when the expected number is 0, an infinity or "not a
- *   number": only this number itself is right then.
- */
-long double unit_test_tolerance(long double expected, double part);
+bool unit_test_is_close(struct unit_test_tolerance tolerance, double actual, double expected);
 
 /**
  * A function that runs one group of tests, such as run_parser_unit_tests().

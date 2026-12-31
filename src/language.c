@@ -43,7 +43,7 @@ size_t unit_test_enter_language(const char *language, const char *half) {
   }
   if (setlocale(LC_ALL, language) == NULL) {
     unit_test_leave_language();
-    return unit_test_report(language, false, "this machine has the language");
+    return unit_test_report(language, "this machine has the language", false);
   }
   char text[HALF_SIZE];
   (void)snprintf(text, sizeof(text), "%.1f", 0.5); // The room is enough for each language.

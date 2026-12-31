@@ -21,7 +21,6 @@
 #ifndef CHECK_H
 #define CHECK_H
 
-#include <stdbool.h>
 #include <stddef.h>
 
 /**
@@ -59,29 +58,5 @@ size_t unit_test_internal_fail(void);
  *   0 when there is a name; otherwise 1.
  */
 size_t unit_test_internal_refuse_name(const char *name);
-
-/**
- * Tell whether a tolerance can decide anything. With an infinite one, every number would be close.
- *
- * @param long double tolerance
- *   The tolerance.
- *
- * @return bool
- *   true when it is a finite number from 0 up; otherwise false.
- */
-bool unit_test_internal_is_tolerance(long double tolerance);
-
-/**
- * Print a failure when a tolerance can't decide anything.
- *
- * @param const char *name
- *   The name of the check.
- * @param long double tolerance
- *   Its tolerance.
- *
- * @return size_t
- *   0 when it is a finite number from 0 up; otherwise 1.
- */
-size_t unit_test_internal_refuse_tolerance(const char *name, long double tolerance);
 
 #endif // CHECK_H

@@ -269,12 +269,12 @@ static size_t check_right_function(const struct copy_function *function, size_t 
   (void)snprintf(name, sizeof(name), "%s with %zu numbers", function->name, count); // Each name fits.
   const struct unit_test_shared_call call = {.name = name, .run = function->run, .context = &job, .arrays = arrays, .array_count = 2, .number_type = function->type};
   size_t failure_count = unit_test_shared_memory(&call);
-  failure_count += unit_test_report(name, job.wrong_count == 0, "it gets numbers between 0 and 1");
+  failure_count += unit_test_report(name, "it gets numbers between 0 and 1", job.wrong_count == 0);
 
   // With one number, three of the distances are 0.
   size_t one_place_count = (count == 1) ? 3 : 1;
   bool is_count_right = job.call_count == CALLS_FOR_A_PAIR && job.one_place_count == one_place_count;
-  return failure_count + unit_test_report(name, is_count_right, "it is called with each distance");
+  return failure_count + unit_test_report(name, "it is called with each distance", is_count_right);
 }
 
 /**
@@ -354,7 +354,7 @@ static size_t check_last_digits(void) {
   kept_output_start(&output);
   size_t result = unit_test_shared_memory(&call);
   kept_output_end(&output, text, sizeof(text));
-  size_t failure_count = unit_test_report("unit_test_shared_memory()", result == 1, "the last digits of a long double count");
+  size_t failure_count = unit_test_size("unit_test_shared_memory(): the last digits of a long double count", result, 1);
   return failure_count + unit_test_text("the line of a wrong long double", text, "[Failed] enlarge_first(): the source and the target: with both in one place, it is taken, and index 1 of the target isn't the same as with all arrays apart.\n");
 }
 
@@ -429,7 +429,7 @@ static size_t check_most_arrays(void) {
   size_t bad_count = SIZE_MAX;
   const struct unit_test_shared_call call = {.name = "add_arrays()", .run = add_arrays, .context = &bad_count, .arrays = arrays, .array_count = MOST_ARRAYS};
   size_t failure_count = unit_test_shared_memory(&call);
-  return failure_count + unit_test_report("add_arrays()", bad_count == 0, "it gets another number between 0 and 1 at each place");
+  return failure_count + unit_test_size("add_arrays(): it gets another number between 0 and 1 at each place", bad_count, 0);
 }
 
 /**
@@ -452,7 +452,7 @@ static size_t check_missing_memory(void) {
   size_t result = unit_test_shared_memory(&call);
   system_wrapper_fail_nth_malloc(0);
   kept_output_end(&output, text, sizeof(text));
-  size_t failure_count = unit_test_report("unit_test_shared_memory()", result == 1 && job.call_count == 0, "without memory, it fails and calls nothing");
+  size_t failure_count = unit_test_report("unit_test_shared_memory()", "without memory, it fails and calls nothing", result == 1 && job.call_count == 0);
   return failure_count + unit_test_text("the line without memory", text, "[Failed] copy_doubles(): no memory for its arrays.\n");
 }
 
@@ -466,11 +466,11 @@ static size_t check_missing_memory(void) {
 static size_t check_marks(void) {
   double numbers[4] = {1.0, 1.0, 1.0, 1.0};
   unit_test_mark_values(numbers, 3, sizeof(double));
-  size_t failure_count = unit_test_report("unit_test_mark_values()", numbers[3] == 1.0, "it writes nothing behind the array");
+  size_t failure_count = unit_test_value("unit_test_mark_values(): it writes nothing behind the array", numbers[3], 1.0);
   size_t change_count = unit_test_count_changes(numbers, 3, sizeof(double));
-  failure_count += unit_test_report("unit_test_count_changes()", change_count == 0, "a marked array has no change");
+  failure_count += unit_test_size("unit_test_count_changes(): a marked array has no change", change_count, 0);
   change_count = unit_test_count_changes(numbers, 4, sizeof(double));
-  failure_count += unit_test_report("unit_test_count_changes()", change_count == 1, "a number without a mark is a change");
+  failure_count += unit_test_size("unit_test_count_changes(): a number without a mark is a change", change_count, 1);
   size_t missed_count = 0;
   unsigned char *bytes = (unsigned char *)numbers;
   for (size_t i = 0; i < 3 * sizeof(double); i++) {
@@ -480,11 +480,11 @@ static size_t check_marks(void) {
     missed_count += (change_count == 1) ? 0 : 1;
     bytes[i] = mark;
   }
-  failure_count += unit_test_report("unit_test_count_changes()", missed_count == 0, "a change of any byte is one change");
+  failure_count += unit_test_size("unit_test_count_changes(): a change of any byte is one change", missed_count, 0);
   numbers[0] = 0.0;
   numbers[2] = 0.0;
   change_count = unit_test_count_changes(numbers, 3, sizeof(double));
-  return failure_count + unit_test_report("unit_test_count_changes()", change_count == 2, "two numbers are two changes");
+  return failure_count + unit_test_size("unit_test_count_changes(): two numbers are two changes", change_count, 2);
 }
 
 /**
@@ -497,14 +497,14 @@ static size_t check_missing_values(void) {
   double number = 1.0;
   unit_test_mark_values(NULL, 1, sizeof(double));
   unit_test_mark_values(&number, 0, sizeof(double));
-  size_t failure_count = unit_test_report("unit_test_mark_values()", number == 1.0, "no values get no mark");
+  size_t failure_count = unit_test_value("unit_test_mark_values(): no values get no mark", number, 1.0);
   unit_test_mark_values(&number, 1, sizeof(double));
   size_t change_count = unit_test_count_changes(NULL, 1, sizeof(double));
-  failure_count += unit_test_report("unit_test_count_changes()", change_count == 1, "NULL is a change");
+  failure_count += unit_test_size("unit_test_count_changes(): NULL is a change", change_count, 1);
   change_count = unit_test_count_changes(&number, 0, sizeof(double));
-  failure_count += unit_test_report("unit_test_count_changes()", change_count == 1, "no values are a change");
+  failure_count += unit_test_size("unit_test_count_changes(): no values are a change", change_count, 1);
   change_count = unit_test_count_changes(&number, 1, 0);
-  return failure_count + unit_test_report("unit_test_count_changes()", change_count == 1, "values without a size are a change");
+  return failure_count + unit_test_size("unit_test_count_changes(): values without a size are a change", change_count, 1);
 }
 
 /** {@inheritdoc} */

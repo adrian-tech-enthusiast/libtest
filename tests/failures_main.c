@@ -25,6 +25,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <float.h>
+#include <limits.h>
 #include <locale.h>
 #include <math.h>
 #include <stdbool.h>
@@ -362,13 +363,52 @@ static void skip_bytes(FILE *stream, size_t count) {
  */
 static void show_reports(void) {
   printf("unit_test_report()\n");
-  size_t result = unit_test_report("example_add()", true, "two numbers");
+  size_t result = unit_test_report("example_add()", "two numbers", true);
   show(result);
-  result = unit_test_report("example_add()", false, "a sum that is too large");
+  result = unit_test_report("example_add()", "a sum that is too large", false);
   show(result);
-  result = unit_test_report(NULL, true, "no subject");
+  result = unit_test_report(NULL, "no subject", true);
   show(result);
-  result = unit_test_report("example_add()", true, NULL);
+  result = unit_test_report("example_add()", NULL, true);
+  show(result);
+}
+
+/**
+ * Compare a yes or a no, two whole numbers and a pointer: with what is expected, with something
+ * else, and without a name.
+ */
+static void show_results(void) {
+  printf("\nunit_test_bool()\n");
+  size_t result = unit_test_bool("a yes", true, true);
+  show(result);
+  result = unit_test_bool("a no", false, false);
+  show(result);
+  result = unit_test_bool("a yes, where a no is expected", true, false);
+  show(result);
+  result = unit_test_bool("a no, where a yes is expected", false, true);
+  show(result);
+  result = unit_test_bool(NULL, true, true);
+  show(result);
+  printf("\nunit_test_int()\n");
+  result = unit_test_int("the same number", INT_MIN, INT_MIN);
+  show(result);
+  result = unit_test_int("another number", INT_MIN, INT_MAX);
+  show(result);
+  result = unit_test_int(NULL, 1, 1);
+  show(result);
+  printf("\nunit_test_size()\n");
+  result = unit_test_size("the same size", 7, 7);
+  show(result);
+  result = unit_test_size("another size", 7, 5);
+  show(result);
+  result = unit_test_size(NULL, 1, 1);
+  show(result);
+  printf("\nunit_test_null()\n");
+  result = unit_test_null("no pointer", NULL);
+  show(result);
+  result = unit_test_null("a pointer", "");
+  show(result);
+  result = unit_test_null(NULL, NULL);
   show(result);
 }
 
@@ -383,7 +423,8 @@ static void show_reports(void) {
 static void show_doubles(const struct value_case *cases, size_t case_count) {
   for (size_t i = 0; i < case_count; i++) {
     const struct value_case *line = &cases[i];
-    size_t result = unit_test_value(line->name, (double)line->actual, (double)line->expected, (double)line->tolerance);
+    struct unit_test_tolerance tolerance = unit_test_within((double)line->tolerance);
+    size_t result = unit_test_close_value(line->name, tolerance, (double)line->actual, (double)line->expected);
     show(result);
   }
 }
@@ -399,7 +440,8 @@ static void show_doubles(const struct value_case *cases, size_t case_count) {
 static void show_floats(const struct value_case *cases, size_t case_count) {
   for (size_t i = 0; i < case_count; i++) {
     const struct value_case *line = &cases[i];
-    size_t result = unit_test_valuef(line->name, line->actual, line->expected, line->tolerance);
+    struct unit_test_tolerance tolerance = unit_test_within((double)line->tolerance);
+    size_t result = unit_test_close_valuef(line->name, tolerance, line->actual, line->expected);
     show(result);
   }
 }
@@ -415,7 +457,8 @@ static void show_floats(const struct value_case *cases, size_t case_count) {
 static void show_long_doubles(const struct value_case *cases, size_t case_count) {
   for (size_t i = 0; i < case_count; i++) {
     const struct value_case *line = &cases[i];
-    size_t result = unit_test_valuel(line->name, (long double)line->actual, (long double)line->expected, (long double)line->tolerance);
+    struct unit_test_tolerance tolerance = unit_test_within((double)line->tolerance);
+    size_t result = unit_test_close_valuel(line->name, tolerance, (long double)line->actual, (long double)line->expected);
     show(result);
   }
 }
@@ -427,9 +470,28 @@ static void show_unit_test_value(void) {
   printf("\nunit_test_value()\n");
   show_doubles(value_cases, VALUE_COUNT);
   show_doubles(infinity_cases, INFINITY_COUNT);
-  size_t result = unit_test_value("the last digit of a double", 1 + DBL_EPSILON, 1, 0);
+  size_t result = unit_test_value("the last digit of a double", 1 + DBL_EPSILON, 1);
   show(result);
-  result = unit_test_value("a difference that is too large for a double", DBL_MAX, -DBL_MAX, DBL_MAX);
+  struct unit_test_tolerance largest = unit_test_within(DBL_MAX);
+  result = unit_test_close_value("a difference that is too large for a double", largest, DBL_MAX, -DBL_MAX);
+  show(result);
+  struct unit_test_tolerance quarter = unit_test_within_part(0.25);
+  result = unit_test_close_value("a part of the expected number", quarter, 1250.5, -1000);
+  show(result);
+  result = unit_test_close_value("a part of 0", quarter, 0.25, 0);
+  show(result);
+  result = unit_test_close_value("a part of an infinity", quarter, 1.5, INFINITY);
+  show(result);
+  result = unit_test_close_value("a part, and not a number is expected", quarter, 1.5, NAN);
+  show(result);
+  const struct unit_test_tolerance both = {.distance = 0.5, .part = 0.25};
+  result = unit_test_close_value("a distance and a part", both, 1250.75, 1000);
+  show(result);
+  struct unit_test_tolerance negative_part = unit_test_within_part(-0.25);
+  result = unit_test_close_value("a negative part", negative_part, 1.5, 1.5);
+  show(result);
+  const struct unit_test_tolerance wrong = {.distance = -0.5, .part = -0.25};
+  result = unit_test_close_value("a negative distance and a negative part", wrong, 1.5, 1.5);
   show(result);
 }
 
@@ -440,7 +502,10 @@ static void show_unit_test_valuef(void) {
   printf("\nunit_test_valuef()\n");
   show_floats(value_cases, VALUE_COUNT);
   show_floats(infinity_cases, INFINITY_COUNT);
-  size_t result = unit_test_valuef("a difference that is too large for a float", FLT_MAX, -FLT_MAX, FLT_MAX);
+  size_t result = unit_test_valuef("the last digit of a float", 1 + FLT_EPSILON, 1);
+  show(result);
+  struct unit_test_tolerance largest = unit_test_within((double)FLT_MAX);
+  result = unit_test_close_valuef("a difference that is too large for a float", largest, FLT_MAX, -FLT_MAX);
   show(result);
 }
 
@@ -450,6 +515,8 @@ static void show_unit_test_valuef(void) {
 static void show_unit_test_valuel(void) {
   printf("\nunit_test_valuel()\n");
   show_long_doubles(value_cases, VALUE_COUNT);
+  size_t result = unit_test_valuel("the last digit of a double", 1 + (long double)DBL_EPSILON, 1);
+  show(result);
 
   // Valgrind has no infinite long double. A double prints the same lines there.
   double epsilon = unit_test_long_double_epsilon();
@@ -487,9 +554,17 @@ static void show_arrays(void) {
   };
   printf("\nunit_test_array()\n");
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    size_t result = unit_test_array(cases[i].name, cases[i].actual, cases[i].expected, cases[i].count, cases[i].tolerance);
+    struct unit_test_tolerance tolerance = unit_test_within(cases[i].tolerance);
+    size_t result = unit_test_close_array(cases[i].name, tolerance, cases[i].actual, cases[i].expected, cases[i].count);
     show(result);
   }
+  size_t result = unit_test_array("the same numbers, without a tolerance", numbers, same_numbers, 3);
+  show(result);
+  result = unit_test_array("a difference, without a tolerance", numbers, other_numbers, 3);
+  show(result);
+  struct unit_test_tolerance quarter = unit_test_within_part(0.25);
+  result = unit_test_close_array("a part of each number", quarter, other_numbers, numbers, 2);
+  show(result);
 }
 
 /**
@@ -1394,6 +1469,7 @@ static void show_refused_languages(void) {
  */
 int main(void) {
   show_reports();
+  show_results();
   show_unit_test_value();
   show_unit_test_valuef();
   show_unit_test_valuel();
