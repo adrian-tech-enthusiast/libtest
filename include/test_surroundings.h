@@ -103,6 +103,8 @@ size_t unit_test_with_file_limit(size_t size, unit_test_call_function call, void
  *   the program is. It is removed afterwards. When the program ends in between, as after a crash,
  *   the file stays, with the report of a sanitizer in it.
  * - A program that the call starts writes its errors to the file too. It doesn't get the way back.
+ * - When the standard error can't come back, the file stays too, and the line of the failure names
+ *   it. What the program writes to the standard error later is there.
  * - The call ends in the folder in which it began. The file is read by its name, so in another
  *   folder the check fails with "can't be opened", and the file stays.
  *

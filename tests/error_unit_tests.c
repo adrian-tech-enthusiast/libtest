@@ -683,6 +683,33 @@ static void fail_system(void *context) {
 }
 
 /**
+ * Check a standard error that can't come back: the file stays for what the program writes to it
+ * later, and the line names it. The test removes it.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_lost_way_back(void) {
+  enum system_call replace = SYSTEM_CALL_DUP2;
+  struct kept_output output;
+  kept_output_start(&output);
+  size_t result = unit_test_error_text("the errors", "", fail_system, &replace);
+  system_wrapper_fail(SYSTEM_CALL_NONE);
+  char printed[LINES_SIZE];
+  kept_output_end(&output, printed, sizeof(printed));
+  struct kept_file found = {.count = 0};
+  find_files(&found);
+
+  // The line has the name of the file in it.
+  char expected[LINES_SIZE + NAME_SIZE];
+  snprintf(expected, sizeof(expected), "[Failed] the errors: the standard error can't come back, and \"%s\" keeps what the program writes to it from now on.\n", found.name);
+  size_t failure_count = unit_test_text("the standard error can't come back", printed, expected);
+  int remove_status = remove(found.name);
+  bool is_kept = found.count == 1 && remove_status == 0;
+  return failure_count + unit_test_report(ERRORS, "the standard error can't come back", result == 1 && is_kept);
+}
+
+/**
  * Check a system that refuses to write the buffer, or to bring the standard error back.
  *
  * @return size_t
@@ -694,8 +721,7 @@ static size_t check_system_failures(void) {
   size_t failure_count = unit_test_count_open_files(&open_count);
   enum system_call flush = SYSTEM_CALL_FFLUSH;
   failure_count += check_call("a text that is still in the buffer can't be written", "", fail_system, &flush, "[Failed] the errors: the errors can't be written to their file.\n");
-  enum system_call replace = SYSTEM_CALL_DUP2;
-  failure_count += check_call("the standard error can't come back", "", fail_system, &replace, "[Failed] the errors: the standard error can't come back.\n");
+  failure_count += check_lost_way_back();
   struct kept_file found = {.count = 1};
   find_files(&found);
   size_t next_count = 0;
