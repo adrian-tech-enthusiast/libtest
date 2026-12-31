@@ -46,6 +46,11 @@ enum system_call {
   SYSTEM_CALL_NONE,
 
   /**
+   * setlocale() can't set a language, and still says which one is set.
+   */
+  SYSTEM_CALL_SETLOCALE,
+
+  /**
    * tmpfile() gives NULL.
    */
   SYSTEM_CALL_TMPFILE,
@@ -514,6 +519,19 @@ int __wrap_mkstemp(char *path);
  *   0 on success; otherwise -1.
  */
 int __wrap_getrlimit(int resource, struct rlimit *limits);
+
+/**
+ * Take the place of setlocale(). The linker sends each call of it here.
+ *
+ * @param int category
+ *   The part of the language.
+ * @param const char *language
+ *   The language, or NULL.
+ *
+ * @return char*
+ *   The language that is set; NULL when it can't be set.
+ */
+char* __wrap_setlocale(int category, const char *language);
 
 /**
  * Take the place of setrlimit(). The linker sends each call of it here.

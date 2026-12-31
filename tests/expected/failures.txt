@@ -630,11 +630,11 @@ unit_test_shared_memory(), with a wrong description
 [Failed] scale(): it writes no array.
   1
 
-unit_test_enter_language()
+unit_test_in_language()
 [Failed] xx_XX.utf8: this machine has the language.
   1
   the language is "C"
-[Failed] unit_test_enter_language(): the language is missing.
+[Failed] unit_test_in_language(): the language is missing.
   1
   the language is "C"
 [Failed] C: at index 1, it is "0.5", and "0,5" is expected.
@@ -643,6 +643,11 @@ unit_test_enter_language()
 [Failed] es_ES.utf8: at index 1, it is "0,5", and "0.5" is expected.
   1
   the language is "C"
-[Failed] es_ES.utf8: it is "0,5", and NULL is expected.
+[Failed] unit_test_in_language(): the text of 0.5 is missing.
   1
   the language is "C"
+  the checks run
+  0
+  the language is "C"
+[Failed] C: the function with the checks is missing.
+  1

@@ -35,15 +35,20 @@
 #include "../include/test.h"
 #include "../include/test_files.h"
 #include "../include/test_surroundings.h"
+#include "kept_output.h"
 #include "system_file_unit_tests.h"
 #include "system_wrapper.h"
 
 /**
- * What the lines of the three functions start with.
+ * What the lines of the two functions start with.
  */
 #define EXISTS "unit_test_file_exists()"
-#define LIMIT "unit_test_limit_file_size()"
-#define LIFT "unit_test_lift_file_limit()"
+#define LIMIT "unit_test_with_file_limit()"
+
+/**
+ * The room for the lines of two checks.
+ */
+#define LINES_SIZE 256
 
 /**
  * The names of these tests.
@@ -168,19 +173,33 @@ static size_t check_hidden_paths(void) {
 /**
  * Write ten bytes into the file of these tests.
  *
- * @return int
- *   0 when all of them are there; otherwise the reason, as errno has it.
+ * @param void *context
+ *   The int that receives 0 when all of them are there; otherwise the reason, as errno has it.
  */
-static int write_ten_bytes(void) {
+static void write_ten_bytes(void *context) {
+  int *reason = context;
+
   // unit_test_write_text() prints a line when it fails, and the limit holds for the output too.
   FILE *file = fopen(PATH, "wb");
   if (file == NULL) {
-    return errno;
+    *reason = errno;
+    return;
   }
   errno = 0;
   size_t written_length = fwrite("0123456789", 1, 10, file);
   int close_status = fclose(file);
-  return (written_length == 10 && close_status == 0) ? 0 : errno;
+  *reason = (written_length == 10 && close_status == 0) ? 0 : errno;
+}
+
+/**
+ * Leave a reason in errno, and write nothing.
+ *
+ * @param void *context
+ *   Isn't used.
+ */
+static void leave_reason(void *context) {
+  (void)context;
+  errno = EDOM;
 }
 
 /**
@@ -191,77 +210,140 @@ static int write_ten_bytes(void) {
  */
 static size_t check_limit(void) {
   struct file_rule before = find_rule();
-  int limit_status = unit_test_limit_file_size(5);
-  int reason = write_ten_bytes();
-  errno = EFBIG;
-  int lift_status = unit_test_lift_file_limit();
-  int kept_error = errno;
+  int reason = 0;
+  size_t failure_count = unit_test_with_file_limit(5, write_ten_bytes, &reason);
   struct file_rule after = find_rule();
-  bool is_cut = unit_test_has_file_bytes(PATH, "01234", 5);
-  size_t failure_count = unit_test_report(LIMIT, "a file of 10 bytes gets 5, and the reason is EFBIG", limit_status == 0 && reason == EFBIG && is_cut);
-  failure_count += unit_test_report(LIFT, "the limit is lifted, and errno stays as it is", lift_status == 0 && kept_error == EFBIG);
+  failure_count += unit_test_int(LIMIT ": a file of 10 bytes doesn't fit", reason, EFBIG);
+  failure_count += unit_test_file_text(LIMIT ": it gets 5 of them", PATH, "01234");
   bool are_same = are_same_rules(&before, &after);
-  failure_count += unit_test_report(LIFT, "the limit and the signal are as before", are_same);
-  reason = write_ten_bytes();
-  failure_count += unit_test_int(LIFT ": a file gets its 10 bytes again", reason, 0);
-
-  limit_status = unit_test_limit_file_size(5);
-  bool is_whole = unit_test_has_file_bytes(PATH, "0123456789", 10);
-  lift_status = unit_test_lift_file_limit();
+  failure_count += unit_test_report(LIMIT, "the limit and the signal are as before", are_same);
+  write_ten_bytes(&reason);
+  failure_count += unit_test_int(LIMIT ": a file gets its 10 bytes again", reason, 0);
+  errno = 0;
+  failure_count += unit_test_with_file_limit(5, leave_reason, NULL);
+  int kept_error = errno;
+  failure_count += unit_test_int(LIMIT ": errno is as the call left it", kept_error, EDOM);
+  failure_count += unit_test_file_text(LIMIT ": a file that is larger already stays as it is", PATH, "0123456789");
   remove(PATH);
-  bool is_right = limit_status == 0 && lift_status == 0 && is_whole;
-  return failure_count + unit_test_report(LIMIT, "a file that is larger already stays as it is", is_right);
+  return failure_count;
 }
 
 /**
- * Check a second limit while the first one holds, and a lift without a limit.
+ * Set a lower limit, and write ten bytes behind it.
+ *
+ * @param void *context
+ *   The int that receives the reason; -1 when the limit isn't refused.
+ */
+static void set_second_limit(void *context) {
+  int *reason = context;
+  size_t result = unit_test_with_file_limit(5, leave_reason, NULL);
+  write_ten_bytes(reason);
+  if (result != 1) {
+    *reason = -1;
+  }
+}
+
+/**
+ * Check a call, and the lines that it prints.
+ *
+ * @param const char *name
+ *   What the case shows.
+ * @param unit_test_call_function call
+ *   The call.
+ * @param enum system_call failing_call
+ *   The function of the system that fails.
+ * @param void *context
+ *   What the call gets.
+ * @param const char *lines
+ *   The lines that have to be printed.
  *
  * @return size_t
  *   How many checks failed.
  */
-static size_t check_order_of_calls(void) {
-  struct file_rule before = find_rule();
-  int early_status = unit_test_lift_file_limit();
-  int first_status = unit_test_limit_file_size(5);
-  int second_status = unit_test_limit_file_size(1000);
-  int reason = write_ten_bytes();
-  int lift_status = unit_test_lift_file_limit();
-  int late_status = unit_test_lift_file_limit();
-  struct file_rule after = find_rule();
-  remove(PATH);
-  size_t failure_count = unit_test_report(LIMIT, "a second call without a lift in between is refused", first_status == 0 && second_status == 1);
-  failure_count += unit_test_int(LIMIT ": the first limit still holds then", reason, EFBIG);
-  bool are_same = are_same_rules(&before, &after);
-  failure_count += unit_test_report(LIFT, "the limit from before the first call comes back", lift_status == 0 && are_same);
-  return failure_count + unit_test_report(LIFT, "no limit is set", early_status == 1 && late_status == 1);
+static size_t check_refusal(const char *name, unit_test_call_function call, enum system_call failing_call, void *context, const char *lines) {
+  struct kept_output output;
+  kept_output_start(&output);
+  system_wrapper_fail(failing_call);
+
+  // The lines have to fit into their file.
+  size_t result = unit_test_with_file_limit(LINES_SIZE, call, context);
+  system_wrapper_fail(SYSTEM_CALL_NONE);
+  char printed[LINES_SIZE];
+  kept_output_end(&output, printed, sizeof(printed));
+  size_t failure_count = unit_test_report(LIMIT, name, result == 1);
+  return failure_count + unit_test_text(name, printed, lines);
 }
 
 /**
- * Check a system that refuses to give or to change the limit.
+ * Check a call that sets a limit itself: the first one holds, and both calls fail.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_second_limit(void) {
+  struct file_rule before = find_rule();
+  int reason = -1;
+  size_t failure_count = check_refusal("a call that sets a limit itself", set_second_limit, SYSTEM_CALL_NONE, &reason, "[Failed] unit_test_with_file_limit(): another call has a limit already.\n[Failed] unit_test_with_file_limit(): the call sets a limit itself.\n");
+  struct file_rule after = find_rule();
+  failure_count += unit_test_int(LIMIT ": the first limit still holds then", reason, 0);
+  bool are_same = are_same_rules(&before, &after);
+  failure_count += unit_test_report(LIMIT, "the limit from before the first call comes back", are_same);
+  failure_count += unit_test_with_file_limit(5, write_ten_bytes, &reason);
+  remove(PATH);
+  return failure_count + unit_test_int(LIMIT ": the next call has its limit", reason, EFBIG);
+}
+
+/**
+ * Let the limit stay, and leave a reason in errno.
+ *
+ * @param void *context
+ *   Isn't used.
+ */
+static void hold_limit(void *context) {
+  system_wrapper_fail(SYSTEM_CALL_SETRLIMIT);
+  leave_reason(context);
+}
+
+/**
+ * Check a system that doesn't take the limit back: errno is as the call left it all the same.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_held_limit(void) {
+  struct kept_output output;
+  kept_output_start(&output);
+  size_t result = unit_test_with_file_limit(LINES_SIZE, hold_limit, NULL);
+  int kept_error = errno;
+  system_wrapper_fail(SYSTEM_CALL_NONE);
+  char line[LINES_SIZE];
+  kept_output_end(&output, line, sizeof(line));
+  size_t failure_count = unit_test_size(LIMIT ": the limit can't be taken back", result, 1);
+  failure_count += unit_test_int(LIMIT ": errno is as the call left it, behind a limit that stays", kept_error, EDOM);
+  return failure_count + unit_test_text("the line of a limit that stays", line, "[Failed] unit_test_with_file_limit(): the limit can't be taken back.\n");
+}
+
+/**
+ * Check a system that refuses to give or to change the limit, and a call that is missing.
  *
  * @return size_t
  *   How many checks failed.
  */
 static size_t check_refusing_system(void) {
   struct file_rule before = find_rule();
-  system_wrapper_fail(SYSTEM_CALL_GETRLIMIT);
-  int unknown_status = unit_test_limit_file_size(5);
-  system_wrapper_fail(SYSTEM_CALL_SETRLIMIT);
-  int refused_status = unit_test_limit_file_size(5);
-  system_wrapper_fail(SYSTEM_CALL_NONE);
+  int reason = -1;
+  size_t failure_count = check_refusal("no call", NULL, SYSTEM_CALL_NONE, NULL, "[Failed] unit_test_with_file_limit(): the call is missing.\n");
+  failure_count += check_refusal("the limit from before can't be found out", write_ten_bytes, SYSTEM_CALL_GETRLIMIT, &reason, "[Failed] unit_test_with_file_limit(): the limit can't be set.\n");
+  failure_count += check_refusal("the system refuses the limit", write_ten_bytes, SYSTEM_CALL_SETRLIMIT, &reason, "[Failed] unit_test_with_file_limit(): the limit can't be set.\n");
   struct file_rule after = find_rule();
   bool are_same = are_same_rules(&before, &after);
-  int limit_status = unit_test_limit_file_size(5);
-  system_wrapper_fail(SYSTEM_CALL_SETRLIMIT);
-  errno = EFBIG;
-  int held_status = unit_test_lift_file_limit();
-  int kept_error = errno;
-  system_wrapper_fail(SYSTEM_CALL_NONE);
-  int lift_status = unit_test_lift_file_limit();
-  size_t failure_count = unit_test_int(LIMIT ": the limit from before can't be found out", unknown_status, 1);
-  failure_count += unit_test_report(LIMIT, "the system refuses the limit, and nothing has changed", refused_status == 1 && are_same);
-  failure_count += unit_test_report(LIFT, "the system refuses the lift, and errno stays as it is", held_status == 1 && kept_error == EFBIG);
-  return failure_count + unit_test_report(LIFT, "a later lift works", limit_status == 0 && lift_status == 0);
+  failure_count += unit_test_report(LIMIT, "without a limit, the call isn't made, and nothing has changed", reason == -1 && are_same);
+  failure_count += check_held_limit();
+  setrlimit(RLIMIT_FSIZE, &before.limit);
+  sigaction(SIGXFSZ, &before.action, NULL);
+  failure_count += unit_test_with_file_limit(5, write_ten_bytes, &reason);
+  remove(PATH);
+  return failure_count + unit_test_int(LIMIT ": a later call has its limit again", reason, EFBIG);
 }
 
 /** {@inheritdoc} */
@@ -269,7 +351,7 @@ int run_system_file_unit_tests(void) {
   size_t failure_count = check_existing_paths();
   failure_count += check_hidden_paths();
   failure_count += check_limit();
-  failure_count += check_order_of_calls();
+  failure_count += check_second_limit();
   failure_count += check_refusing_system();
   if (failure_count > 0) {
     printf("%zu checks of the paths and the limit failed.\n", failure_count);
