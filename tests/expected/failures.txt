@@ -470,16 +470,18 @@ A good group runs.
 [Passed] it is good: every check passed.
   1
 [Failed] the first check of a forgetful group: it is 1, and 2 is expected.
-[Passed] its second check.
-[Failed] it loses a failure: failed checks: 1; failures that it didn't give back: 1.
+[Failed] its second check: it is 2, and 3 is expected.
+[Failed] it loses a failure: failed checks: 2; failures that it didn't give back: 1.
+[Failed] the only check of an honest group: it is 1, and 2 is expected.
+[Failed] it gives its failure back: failed checks: 1.
 [Failed] the only check of a generous group: it is 1, and 2 is expected.
 [Failed] it gives three for one line: failed checks: 3.
 A good group runs.
 [Passed] it is good behind them: every check passed.
   1
 [Failed] the first check of a forgetful group: it is 1, and 2 is expected.
-[Passed] its second check.
-[Failed] it loses a failure: failed checks: 1; failures that it didn't give back: 1; blocks left: 0.
+[Failed] its second check: it is 2, and 3 is expected.
+[Failed] it loses a failure: failed checks: 2; failures that it didn't give back: 1; blocks left: 0.
   1
 [Failed] it has no folder to go to: it didn't run, because the program can't get a folder in "no-such-folder".
   1

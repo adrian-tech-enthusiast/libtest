@@ -983,14 +983,24 @@ static void show_refused_groups(void) {
 }
 
 /**
- * Run a group that loses the failure of its first check.
+ * Run a group with two checks that fail, which loses the failure of the first one.
  *
  * @return size_t
- *   0.
+ *   1.
  */
 static size_t run_forgetful_group(void) {
   (void)unit_test_int("the first check of a forgetful group", 1, 2); // The mistake that it shows.
-  return unit_test_int("its second check", 2, 2);
+  return unit_test_int("its second check", 2, 3);
+}
+
+/**
+ * Run a group that gives the failure of its check back.
+ *
+ * @return size_t
+ *   1.
+ */
+static size_t run_honest_group(void) {
+  return unit_test_int("the only check of an honest group", 1, 2);
 }
 
 /**
@@ -1011,10 +1021,11 @@ static size_t run_generous_group(void) {
 static void show_lost_failures(void) {
   const struct unit_test_group groups[] = {
     {"it loses a failure", run_forgetful_group, NULL},
+    {"it gives its failure back", run_honest_group, NULL},
     {"it gives three for one line", run_generous_group, NULL},
     {"it is good behind them", run_good_group, NULL},
   };
-  int exit_code = unit_test_run_groups(groups, 3);
+  int exit_code = unit_test_run_groups(groups, 4);
   show_exit_code(exit_code);
   exit_code = unit_test_run_counted_groups(groups, 1, count_blocks, &used_blocks);
   show_exit_code(exit_code);

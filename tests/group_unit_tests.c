@@ -127,6 +127,7 @@ static size_t check_counted_groups(void) {
   const struct unit_test_group silent_group = {"a silent group", run_silent_group, NULL};
   const struct unit_test_group forgetful_group = {"a forgetful group", run_forgetful_group, NULL};
   const struct unit_test_group missing_group = {.name = NULL};
+  const struct unit_test_group lost_group = {"a group without its folder", run_good_group, "no-such-folder"};
   char text[TEXT_SIZE];
   size_t printed_count = count_printed_failures(&good_group, 1, text);
   size_t failure_count = unit_test_size(GROUPS ": a group that passes counts nothing", printed_count, 0);
@@ -138,6 +139,8 @@ static size_t check_counted_groups(void) {
   failure_count += unit_test_text("the lines of a forgetful group", text, "[Failed] a check that fails: it is 1, and 2 is expected.\n[Failed] a forgetful group: failed checks: 1; failures that it didn't give back: 1.\n");
   printed_count = count_printed_failures(NULL, 1, text);
   failure_count += unit_test_size(GROUPS ": the line without a group is counted", printed_count, 1);
+  printed_count = count_printed_failures(&lost_group, 1, text);
+  failure_count += unit_test_size(GROUPS ": the line of a group that didn't run is counted", printed_count, 1);
   printed_count = count_printed_failures(&missing_group, 1, text);
   failure_count += unit_test_size(GROUPS ": the line of a group with only zeros is counted", printed_count, 1);
   return failure_count + unit_test_text("the line of a group with only zeros", text, "[Failed] unit_test_run_groups(): a group has no name or no function.\n");
