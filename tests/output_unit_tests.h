@@ -21,12 +21,14 @@
 #ifndef OUTPUT_UNIT_TESTS_H
 #define OUTPUT_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of the lines that are written out at once.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_output_unit_tests(void);
+size_t run_output_unit_tests(void);
 
 #endif // OUTPUT_UNIT_TESTS_H

@@ -348,7 +348,7 @@ static size_t check_missing_numbers(void) {
 }
 
 /** {@inheritdoc} */
-int run_number_unit_tests(void) {
+size_t run_number_unit_tests(void) {
   size_t failure_count = check_pairs();
   failure_count += check_same_arrays();
   failure_count += check_close_numbers();
@@ -357,9 +357,5 @@ int run_number_unit_tests(void) {
   failure_count += check_long_doubles();
   failure_count += check_planned_numbers();
   failure_count += check_missing_numbers();
-  if (failure_count > 0) {
-    printf("%zu checks failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

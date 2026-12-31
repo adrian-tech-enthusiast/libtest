@@ -21,12 +21,14 @@
 #ifndef SYSTEM_FILE_UNIT_TESTS_H
 #define SYSTEM_FILE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of both.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_system_file_unit_tests(void);
+size_t run_system_file_unit_tests(void);
 
 #endif // SYSTEM_FILE_UNIT_TESTS_H

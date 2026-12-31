@@ -15,51 +15,20 @@
 
 /**
  * @file test_surroundings.h
- * @brief Run a part of a test in a folder of its own, in another language, with a limit for the
- *   size of files, or with the standard error kept.
+ * @brief Run a part of a test in another language, with a limit for the size of files, or with the
+ *   standard error kept.
  *
- * Each of them belongs to the whole program: one function begins it, and another one ends it.
+ * Each function changes something that belongs to the whole program, calls a function of the test,
+ * and brings back what was there before. So no early return can leave it on for later tests. No
+ * other thread may run in between, and none may write errors.
+ *
+ * Everything here needs POSIX, but for unit_test_in_language().
  */
 
 #ifndef TEST_SURROUNDINGS_H
 #define TEST_SURROUNDINGS_H
 
 #include <stddef.h>
-
-/**
- * Make a folder with a name of its own, such as tests-a1b2c3, and go there, so that two
- * runs of the tests at the same time don't disturb each other's files. It needs POSIX.
- *
- * From here on, a path that doesn't begin at the root is one in this folder. A test that
- * reads a file of its repository does so before, or by a path from the root.
- *
- * A failure prints a line; a success prints nothing. A test program calls it before its
- * first group, and ends when it fails: the tests would write their files where they are.
- *
- * When the program ends before unit_test_leave_folder(), as after a crash, the folder stays,
- * with everything that the tests wrote. The next run makes its own.
- *
- * @param const char *parent
- *   The folder in which it is made, such as the one of the build.
- *
- * @return size_t
- *   0 on success. 1 when the parent is NULL, the program has entered a folder already, or
- *   no folder can be made there. The program stays where it is then.
- */
-size_t unit_test_enter_folder(const char *parent);
-
-/**
- * Go back to the folder before unit_test_enter_folder(), and check that no test has left
- * a file or a folder behind. It needs POSIX.
- *
- * The folder is removed. When something is left in it, it stays, and the line of the
- * failure has its path.
- *
- * @return size_t
- *   0 when the folder was empty. 1 when something is left there, the folder can't be
- *   removed, no folder was entered, or there is no way back.
- */
-size_t unit_test_leave_folder(void);
 
 /**
  * A part of a test, with checks of its own.
@@ -134,6 +103,10 @@ size_t unit_test_with_file_limit(size_t size, unit_test_call_function call, void
  *   the program is. It is removed afterwards. When the program ends in between, as after a crash,
  *   the file stays, with the report of a sanitizer in it.
  * - A program that the call starts writes its errors to the file too. It doesn't get the way back.
+ * - When the standard error can't come back, the file stays too, and the line of the failure names
+ *   it. What the program writes to the standard error later is there.
+ * - The call ends in the folder in which it began. The file is read by its name, so in another
+ *   folder the check fails with "can't be opened", and the file stays.
  *
  * @param const char *name
  *   Which check it is, without a full stop.

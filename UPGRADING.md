@@ -17,6 +17,27 @@ doesn't say `within 0` any more. The types say more:
 A reader that still gives 0 for "right" is found by the compiler, because its type is another one.
 Turn its answer around with the type.
 
+The groups of a test program have a new form:
+
+| Version 3 | Version 4 |
+|---|---|
+| `int run_parser_unit_tests(void)` gives `EXIT_SUCCESS` or `EXIT_FAILURE` | `size_t run_parser_unit_tests(void)` gives the number of its failures. The lines that counted them and chose the exit code go |
+| `{"the parser", run_parser_unit_tests}` | `{"the parser", run_parser_unit_tests, "build"}`: the third value is the folder in which the group gets a new one for its files. `NULL` is for a group that writes none |
+| `unit_test_enter_folder("build")` before the groups, and `unit_test_leave_folder()` behind them | The third value of each group. A group can't give a folder to a group of its own |
+| `unit_test_run_groups(groups, count, NULL, NULL)` | `unit_test_run_groups(groups, count)` |
+| `unit_test_run_groups(groups, count, count_blocks, context)` | `unit_test_run_counted_groups(groups, count, count_blocks, context)` |
+
+The compiler reports each of them, but for the third value: without it, a group has no folder, and
+writes its files where the program is. What a test program prints changes in three places:
+
+- **A group that fails** says how many: `failed checks: 3` stands where `a check failed` stood.
+- **A group that loses a failure** fails now. Its checks printed more failures than it gave back,
+  and its line says how many are missing.
+- **The line `[Passed] the folder of the tests: no test has left anything there.`** is gone. The
+  line of a group says when it left something in its folder.
+
+The library needs the atomics of C11 now, `<stdatomic.h>`, to count the failures of all threads.
+
 The compiler reports each of these calls:
 
 | Version 3 | Version 4 |
@@ -45,7 +66,7 @@ the others:
 |---|---|
 | `test_float.h`, `test_long_double.h` | the functions for a `float` and a `long double` |
 | `test_files.h` | streams, files, and the count of the open files |
-| `test_surroundings.h` | the folder, the language, the limit for files, and the errors of a call |
+| `test_surroundings.h` | the language, the limit for files, and the errors of a call |
 | `test_arrays.h` | the marks, and the arrays that share memory |
 | `test_damaged_texts.h` | the damaged copies of a text |
 | `test_numbers.h` | the planned numbers, and the slopes |

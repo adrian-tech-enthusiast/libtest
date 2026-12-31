@@ -20,11 +20,10 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include "../include/test.h"
 #include "../include/test_damaged_texts.h"
+#include "../src/check.h"
 #include "damaged_unit_tests.h"
 #include "kept_output.h"
 #include "system_wrapper.h"
@@ -335,6 +334,29 @@ static size_t damage_quietly(const char *text, unit_test_reader_function reader,
 }
 
 /**
+ * Check what a reader that fails counts for its group: each line of a copy, and not more than the
+ * check gives back. An empty text has one copy, and a text of 2 bytes has 23, of which 10 get a
+ * line.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_counted_copies(void) {
+  size_t count_before = unit_test_internal_count_failures();
+  struct kept_output output;
+  kept_output_start(&output);
+  size_t result = unit_test_damaged_texts("a text", "", 0, fail_every_copy, NULL);
+  size_t one_count = unit_test_internal_count_failures() - count_before;
+  result += unit_test_damaged_texts("a text", "ab", 2, fail_every_copy, NULL);
+  size_t line_count = unit_test_internal_count_failures() - count_before;
+  char lines[TEXT_SIZE];
+  kept_output_end(&output, lines, TEXT_SIZE);
+  size_t failure_count = unit_test_size(DAMAGED ": the copies of two texts fail", result, 24);
+  failure_count += unit_test_size(DAMAGED ": the line of one copy is counted for the group", one_count, 1);
+  return failure_count + unit_test_size(DAMAGED ": each line of a copy is counted, and nothing else", line_count, 11);
+}
+
+/**
  * Check that more than ten failures are all counted, and that ten lines are
  * not mistaken for the total. For a text of 2 bytes there are 2 shorter
  * beginnings, 2 times 8 replacements, 2 omissions, 2 duplications and the text
@@ -508,18 +530,15 @@ static size_t check_planted_mistake(void) {
 }
 
 /** {@inheritdoc} */
-int run_damaged_unit_tests(void) {
+size_t run_damaged_unit_tests(void) {
   size_t failure_count = check_call_counts();
   failure_count += check_exact_blocks();
   failure_count += check_each_damage();
   failure_count += check_more_than_ten_failures();
+  failure_count += check_counted_copies();
   failure_count += check_missing_memory();
   failure_count += check_missing_memory_after_failures();
   failure_count += check_null_arguments();
   failure_count += check_planted_mistake();
-  if (failure_count > 0) {
-    printf("%zu checks failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

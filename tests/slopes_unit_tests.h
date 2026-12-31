@@ -21,12 +21,14 @@
 #ifndef SLOPES_UNIT_TESTS_H
 #define SLOPES_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of the slopes.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_slopes_unit_tests(void);
+size_t run_slopes_unit_tests(void);
 
 #endif // SLOPES_UNIT_TESTS_H

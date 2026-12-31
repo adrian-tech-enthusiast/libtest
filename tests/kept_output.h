@@ -15,7 +15,7 @@
 
 /**
  * @file kept_output.h
- * @brief Keep what a call prints, to compare a line that has a new name in each run.
+ * @brief Keep what a call prints, to compare the line of a check that fails on purpose.
  */
 
 #ifndef KEPT_OUTPUT_H
@@ -42,6 +42,13 @@ struct kept_output {
    * @var int real_output.
    */
   int real_output;
+
+  /**
+   * How many failures the checks had printed before.
+   *
+   * @var size_t failures_before.
+   */
+  size_t failures_before;
 };
 
 /**
@@ -54,7 +61,8 @@ struct kept_output {
 void kept_output_start(struct kept_output *output);
 
 /**
- * Bring the standard output back, and give what was printed.
+ * Bring the standard output back, and give what was printed. The failures that were printed in
+ * between are taken back: the test made them on purpose, and gives none of them to its group.
  *
  * @param struct kept_output *output
  *   The file, which is closed.

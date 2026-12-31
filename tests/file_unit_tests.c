@@ -20,7 +20,6 @@
 
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include "../include/test.h"
 #include "../include/test_files.h"
@@ -284,14 +283,10 @@ static size_t check_compared_files(void) {
 }
 
 /** {@inheritdoc} */
-int run_file_unit_tests(void) {
+size_t run_file_unit_tests(void) {
   size_t failure_count = check_bytes();
   failure_count += check_refused_writes();
   failure_count += check_refused_reads();
   failure_count += check_compared_files();
-  if (failure_count > 0) {
-    printf("%zu checks of the files failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

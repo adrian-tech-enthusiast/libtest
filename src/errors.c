@@ -165,7 +165,7 @@ static size_t restore_errors(const char *name, const struct kept_errors *kept) {
   bool has_lost_bytes = flush_status != 0 || ferror(stderr) != 0;
   clearerr(stderr);
   if (replaced_number == -1) {
-    printf("[Failed] %s: the standard error can't come back.\n", name);
+    printf("[Failed] %s: the standard error can't come back, and \"%s\" keeps what the program writes to it from now on.\n", name, kept->path);
     return unit_test_internal_fail();
   }
   if (has_lost_bytes) {
@@ -241,7 +241,10 @@ size_t unit_test_error_text(const char *name, const char *expected, unit_test_ca
   are_errors_kept = false;
   size_t failure_count = compare_errors(name, &kept, expected);
 
-  // The answer is there already, whether the file is still there or not.
-  (void)remove(kept.path);
+  // Without a way back, the later errors of the program go to the file, so it stays.
+  if (replaced_number != -1) {
+    // The answer is there already, whether the file is still there or not.
+    (void)remove(kept.path);
+  }
   return failure_count;
 }

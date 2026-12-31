@@ -22,9 +22,11 @@
  *
  *   [Failed] a quoted cell: the length: it is 7, and 5 is expected.
  *
- * One rule holds for the whole library: a check gives the number of its failures as a size_t, and
- * has printed a line for each of them, so that a test can add them up. Each line is written out at
- * once, so a crash in the next check takes none of them along.
+ * One rule holds for the whole library: a function that can fail gives the number of its failures
+ * as a size_t, and has printed a line for each of them. A test adds them up, and gives the sum to
+ * its group. When a result gets lost on the way, unit_test_run_groups() notices it: a group fails
+ * when it gives fewer failures than its checks have printed. Each line is written out at once, so a
+ * crash in the next check takes none of them along.
  *
  * A question gives a bool and prints nothing, such as unit_test_is_close().
  *
@@ -43,12 +45,12 @@
  * - test_files.h: streams and files with a text, and disks that are full
  * - test_float.h and test_long_double.h: the comparisons for these two types
  * - test_numbers.h: numbers in the place of random ones, and the gradient of a loss
- * - test_surroundings.h: a folder, another language, a limit for files, and the
- *   standard error
+ * - test_surroundings.h: another language, a limit for files, and the standard error
  * - test_threads.h: several threads at the same time
  *
- * This header is plain C11, but for unit_test_run_groups(): it needs POSIX, to count the open
- * files.
+ * This header is plain C11, but for the two functions that run groups: they need POSIX, to count
+ * the open files and to make a folder. The library counts the printed failures of all threads, so
+ * it needs the atomics of C11, which a compiler may leave out.
  */
 
 #ifndef TEST_H
@@ -375,10 +377,10 @@ bool unit_test_is_close(struct unit_test_tolerance tolerance, double actual, dou
 /**
  * A function that runs one group of tests, such as run_parser_unit_tests().
  *
- * @return int
- *   EXIT_SUCCESS when every check passed; any other number when one failed.
+ * @return size_t
+ *   The number of its failures: the sum of what its checks gave.
  */
-typedef int (*unit_test_group_function)(void);
+typedef size_t (*unit_test_group_function)(void);
 
 /**
  * A function that says how many blocks of memory are in use.
@@ -409,38 +411,74 @@ struct unit_test_group {
    * @var unit_test_group_function run.
    */
   unit_test_group_function run;
+
+  /**
+   * Where the group gets a new folder for its files, such as "build". NULL when it needs none.
+   *
+   * The new folder has a name of its own, such as build/tests-a1b2c3, and the program is in it
+   * while the group runs. So two runs at the same time don't disturb each other, and a path that
+   * doesn't begin at the root is one in this folder. When the group ends, the folder has to be
+   * empty and is removed: a file that is left there is a failure, and stays. After a crash, all of
+   * it stays.
+   *
+   * @var const char *folder.
+   */
+  const char *folder;
 };
 
 /**
- * Run the groups of a test program one after the other, and print a line for each
- * after its own checks.
+ * Run the groups of a test program one after the other, and print a line for each after its own
+ * checks. It is all that the main() of a program does:
  *
- * A group fails when a check of it failed, or when it leaves another number of blocks
- * in use than there were before it, or another number of files open. The line says
- * how many:
+ *   int main(void) {
+ *     static const struct unit_test_group groups[] = {
+ *       {"the scale", run_scale_unit_tests, NULL},
+ *       {"the report", run_report_unit_tests, "build"},
+ *     };
+ *     return unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]));
+ *   }
  *
- *   [Failed] the parser: every check passed; blocks left: 0; files left open: 1.
+ * A group fails when a check of it failed, also when it doesn't give that failure back. It fails
+ * when it leaves another number of files open than there were before it, or when it leaves
+ * something in its folder. The line says what it was:
  *
- * The other groups run too, so that one run shows every group that has a mistake. The
- * blocks and files that one leaves don't count for those after it. When the number of
- * blocks or of open files can't be found out, the group fails too, because nothing is
- * proven then.
+ *   [Failed] the parser: every check passed; files left open: 1.
+ *
+ * The other groups run too, so that one run shows every group that has a mistake. The files that
+ * one leaves open don't count for those after it. When the open files can't be counted, or the
+ * folder can't be made, the group fails too, because nothing is proven then.
+ *
+ * A program that asks for memory uses unit_test_run_counted_groups(), or the function of its
+ * library for memory that calls it.
+ *
+ * @param const struct unit_test_group *groups
+ *   The groups, in the order in which they run.
+ * @param size_t count
+ *   The number of groups.
+ *
+ * @return int
+ *   The exit code for main(): EXIT_SUCCESS when every group passed. EXIT_FAILURE when one failed,
+ *   has no name or no function, or when there is no group.
+ */
+int unit_test_run_groups(const struct unit_test_group *groups, size_t count);
+
+/**
+ * Run the groups of a test program, as unit_test_run_groups() does, and count the blocks of memory
+ * too. A group that leaves another number of blocks in use than there were before it fails.
  *
  * @param const struct unit_test_group *groups
  *   The groups, in the order in which they run.
  * @param size_t count
  *   The number of groups.
  * @param unit_test_block_counter_function count_blocks
- *   The function that counts the blocks in use, such as
- *   allocator_counter_blocks_of_context() of liballocator. NULL when only the checks and
- *   the open files count.
+ *   The function that counts the blocks in use. With NULL, each group fails, because nothing is
+ *   proven then.
  * @param const void *context
  *   What that function gets; may be NULL.
  *
  * @return int
- *   EXIT_SUCCESS when every group passed. EXIT_FAILURE when one failed, has no name or
- *   no function, or when there is no group. main() can return it.
+ *   The exit code for main(), as for unit_test_run_groups().
  */
-int unit_test_run_groups(const struct unit_test_group *groups, size_t count, unit_test_block_counter_function count_blocks, const void *context);
+int unit_test_run_counted_groups(const struct unit_test_group *groups, size_t count, unit_test_block_counter_function count_blocks, const void *context);
 
 #endif // TEST_H

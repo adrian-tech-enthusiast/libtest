@@ -782,101 +782,101 @@ static FILE *left_open_file = NULL;
 /**
  * Run a group whose checks pass, and that gives every block back.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_good_group(void) {
+static size_t run_good_group(void) {
   printf("A good group runs.\n");
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
- * Run a group with a check that fails. It returns another number than EXIT_FAILURE.
+ * Run a group with three checks that fail.
  *
- * @return int
- *   -1.
+ * @return size_t
+ *   3.
  */
-static int run_failing_group(void) {
+static size_t run_failing_group(void) {
   printf("A failing group runs.\n");
-  return -1;
+  return 3;
 }
 
 /**
  * Run a group that leaves two blocks.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_leaking_group(void) {
+static size_t run_leaking_group(void) {
   used_blocks += 2;
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
  * Run a group with a check that fails, and that leaves a block.
  *
- * @return int
- *   EXIT_FAILURE.
+ * @return size_t
+ *   1.
  */
-static int run_failing_and_leaking_group(void) {
+static size_t run_failing_and_leaking_group(void) {
   used_blocks++;
-  return EXIT_FAILURE;
+  return 1;
 }
 
 /**
  * Run a group that frees three blocks of somebody else.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_freeing_group(void) {
+static size_t run_freeing_group(void) {
   used_blocks -= 3;
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
  * Run a group that opens a file and forgets to close it.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_file_leaving_group(void) {
+static size_t run_file_leaving_group(void) {
   left_open_file = tmpfile();
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
  * Run a group that closes a file that was open before it.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_file_closing_group(void) {
+static size_t run_file_closing_group(void) {
   close_stream(left_open_file);
   left_open_file = NULL;
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
  * Run a group after which nobody can count the blocks any more.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_counter_stopping_group(void) {
+static size_t run_counter_stopping_group(void) {
   used_blocks = SIZE_MAX;
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
  * Run a group after which the blocks can be counted again.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_counter_starting_group(void) {
+static size_t run_counter_starting_group(void) {
   used_blocks = 5;
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
@@ -898,15 +898,15 @@ static size_t count_blocks(const void *context) {
  */
 static void show_good_groups(void) {
   const struct unit_test_group groups[] = {
-    {"the first good group", run_good_group},
-    {"the second good group", run_good_group},
+    {"the first good group", run_good_group, NULL},
+    {"the second good group", run_good_group, NULL},
   };
   printf("\nunit_test_run_groups()\n");
-  int exit_code = unit_test_run_groups(groups, 2, NULL, NULL);
+  int exit_code = unit_test_run_groups(groups, 2);
   show_exit_code(exit_code);
-  exit_code = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
+  exit_code = unit_test_run_counted_groups(groups, 2, count_blocks, &used_blocks);
   show_exit_code(exit_code);
-  exit_code = unit_test_run_groups(groups, 1, NULL, NULL);
+  exit_code = unit_test_run_groups(groups, 1);
   show_exit_code(exit_code);
 }
 
@@ -916,22 +916,22 @@ static void show_good_groups(void) {
  */
 static void show_bad_groups(void) {
   const struct unit_test_group groups[] = {
-    {"it fails", run_failing_group},
-    {"it leaves two blocks", run_leaking_group},
-    {"it is good", run_good_group},
-    {"it fails and leaves one", run_failing_and_leaking_group},
-    {"it frees three", run_freeing_group},
-    {"it is good again", run_good_group},
+    {"it fails", run_failing_group, NULL},
+    {"it leaves two blocks", run_leaking_group, NULL},
+    {"it is good", run_good_group, NULL},
+    {"it fails and leaves one", run_failing_and_leaking_group, NULL},
+    {"it frees three", run_freeing_group, NULL},
+    {"it is good again", run_good_group, NULL},
   };
-  int exit_code = unit_test_run_groups(groups, 6, count_blocks, &used_blocks);
+  int exit_code = unit_test_run_counted_groups(groups, 6, count_blocks, &used_blocks);
   show_exit_code(exit_code);
-  exit_code = unit_test_run_groups(&groups[1], 2, NULL, NULL);
+  exit_code = unit_test_run_groups(&groups[1], 2);
   show_exit_code(exit_code);
   const struct unit_test_group last_groups[] = {
-    {"it is good", run_good_group},
-    {"the last one fails", run_failing_group},
+    {"it is good", run_good_group, NULL},
+    {"the last one fails", run_failing_group, NULL},
   };
-  exit_code = unit_test_run_groups(last_groups, 2, NULL, NULL);
+  exit_code = unit_test_run_groups(last_groups, 2);
   show_exit_code(exit_code);
 }
 
@@ -941,13 +941,13 @@ static void show_bad_groups(void) {
  */
 static void show_file_groups(void) {
   const struct unit_test_group groups[] = {
-    {"it leaves a file", run_file_leaving_group},
-    {"it is good after a file", run_good_group},
+    {"it leaves a file", run_file_leaving_group, NULL},
+    {"it is good after a file", run_good_group, NULL},
   };
-  int exit_code = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
+  int exit_code = unit_test_run_counted_groups(groups, 2, count_blocks, &used_blocks);
   show_exit_code(exit_code);
-  const struct unit_test_group closing_group = {"it closes a file", run_file_closing_group};
-  exit_code = unit_test_run_groups(&closing_group, 1, NULL, NULL);
+  const struct unit_test_group closing_group = {"it closes a file", run_file_closing_group, NULL};
+  exit_code = unit_test_run_groups(&closing_group, 1);
   show_exit_code(exit_code);
 }
 
@@ -957,11 +957,11 @@ static void show_file_groups(void) {
  */
 static void show_uncounted_groups(void) {
   const struct unit_test_group groups[] = {
-    {"the counter stops", run_counter_stopping_group},
-    {"the counter has stopped", run_good_group},
-    {"the counter starts again", run_counter_starting_group},
+    {"the counter stops", run_counter_stopping_group, NULL},
+    {"the counter has stopped", run_good_group, NULL},
+    {"the counter starts again", run_counter_starting_group, NULL},
   };
-  int exit_code = unit_test_run_groups(groups, 3, count_blocks, &used_blocks);
+  int exit_code = unit_test_run_counted_groups(groups, 3, count_blocks, &used_blocks);
   show_exit_code(exit_code);
 }
 
@@ -970,15 +970,91 @@ static void show_uncounted_groups(void) {
  */
 static void show_refused_groups(void) {
   const struct unit_test_group groups[] = {
-    {NULL, run_good_group},
-    {"it has no function", NULL},
-    {"it is good", run_good_group},
+    {NULL, run_good_group, NULL},
+    {"it has no function", NULL, NULL},
+    {"it is good", run_good_group, NULL},
   };
-  int exit_code = unit_test_run_groups(NULL, 1, NULL, NULL);
+  int exit_code = unit_test_run_groups(NULL, 1);
   show_exit_code(exit_code);
-  exit_code = unit_test_run_groups(groups, 0, NULL, NULL);
+  exit_code = unit_test_run_groups(groups, 0);
   show_exit_code(exit_code);
-  exit_code = unit_test_run_groups(groups, 3, NULL, NULL);
+  exit_code = unit_test_run_groups(groups, 3);
+  show_exit_code(exit_code);
+}
+
+/**
+ * Run a group with two checks that fail, which loses the failure of the first one.
+ *
+ * @return size_t
+ *   1.
+ */
+static size_t run_forgetful_group(void) {
+  (void)unit_test_int("the first check of a forgetful group", 1, 2); // The mistake that it shows.
+  return unit_test_int("its second check", 2, 3);
+}
+
+/**
+ * Run a group that gives the failure of its check back.
+ *
+ * @return size_t
+ *   1.
+ */
+static size_t run_honest_group(void) {
+  return unit_test_int("the only check of an honest group", 1, 2);
+}
+
+/**
+ * Run a group that gives more failures than its checks print, as after a program that it started.
+ *
+ * @return size_t
+ *   3.
+ */
+static size_t run_generous_group(void) {
+  size_t failure_count = unit_test_int("the only check of a generous group", 1, 2);
+  return failure_count + 2;
+}
+
+/**
+ * Run groups that give another number of failures than their checks print. The good group behind
+ * them has nothing to do with it.
+ */
+static void show_lost_failures(void) {
+  const struct unit_test_group groups[] = {
+    {"it loses a failure", run_forgetful_group, NULL},
+    {"it gives its failure back", run_honest_group, NULL},
+    {"it gives three for one line", run_generous_group, NULL},
+    {"it is good behind them", run_good_group, NULL},
+  };
+  int exit_code = unit_test_run_groups(groups, 4);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_counted_groups(groups, 1, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
+}
+
+/**
+ * Run groups with a count of blocks, and nobody who counts them. Then run none, and one without a
+ * function.
+ */
+static void show_refused_counts(void) {
+  const struct unit_test_group groups[] = {
+    {"it is good, and nobody counts", run_good_group, NULL},
+    {"it has no function, and nobody counts", NULL, NULL},
+  };
+  printf("\nunit_test_run_counted_groups()\n");
+  int exit_code = unit_test_run_counted_groups(groups, 2, NULL, NULL);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_counted_groups(NULL, 2, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_counted_groups(groups, 0, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
+}
+
+/**
+ * Run a group that has no folder to go to.
+ */
+static void show_missing_folder(void) {
+  const struct unit_test_group group = {"it has no folder to go to", run_good_group, "no-such-folder"};
+  int exit_code = unit_test_run_groups(&group, 1);
   show_exit_code(exit_code);
 }
 
@@ -1507,6 +1583,9 @@ int main(void) {
   show_file_groups();
   show_uncounted_groups();
   show_refused_groups();
+  show_lost_failures();
+  show_missing_folder();
+  show_refused_counts();
   show_damaged_texts();
   show_shared_memory();
   show_wrong_descriptions();
