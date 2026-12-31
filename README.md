@@ -53,10 +53,9 @@ You need a C compiler, such as `gcc` or `clang`. Eighteen functions need more th
 of it that a compiler may leave out:
 
 - `unit_test_open_pipe()`, `unit_test_open_pipe_bytes()`, `unit_test_open_unfinished_pipe()`,
-  `unit_test_keep_errors()`, `unit_test_take_errors()`, `unit_test_enter_folder()`,
-  `unit_test_leave_folder()`, `unit_test_file_exists()`, `unit_test_limit_file_size()`,
-  `unit_test_lift_file_limit()`, `unit_test_count_open_files()`, `unit_test_count_inherited_files()`
-  and `unit_test_run_groups()` need POSIX.
+  `unit_test_error_text()`, `unit_test_enter_folder()`, `unit_test_leave_folder()`,
+  `unit_test_file_exists()`, `unit_test_with_file_limit()`, `unit_test_count_open_files()`,
+  `unit_test_count_inherited_files()` and `unit_test_run_groups()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 - `unit_test_run_threads()` needs the threads of C11, `<threads.h>`.
@@ -294,14 +293,12 @@ It prints:
 
 ### Example: test the message of a refusal
 
-Many refusals have the same result, and only the message tells them apart. Two calls around the one
-that you test give you its message:
+Many refusals have the same result, and only the message tells them apart. `unit_test_error_text()`
+makes the call that you test, and compares what it wrote to the standard error:
 
 ```c
-#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <test.h>
 #include <test_surroundings.h>
 
@@ -314,21 +311,25 @@ static int check_price(double price) {
   return 0;
 }
 
-int main(void) {
-  char text[100];
-  int keep_status = unit_test_keep_errors(".");
-  int status = check_price(-2.5);
-  long length = unit_test_take_errors(text, sizeof(text));
-  bool is_right = length > 0 && strcmp(text, "Error: the price -2.50 is below 0.\n") == 0;
-  size_t failures = unit_test_int("check_price(): a price below 0 is refused", status, 1);
-  failures += unit_test_report("check_price()", "the message names the price", is_right);
+/** A call of it, and its result. */
+struct price_call {
+  double price;
+  int status;
+};
 
-  keep_status += unit_test_keep_errors(".");
-  status = check_price(2.5);
-  length = unit_test_take_errors(text, sizeof(text));
-  bool is_silent = status == 0 && length == 0;
-  failures += unit_test_report("check_price()", "a good price gives no message", is_silent);
-  failures += unit_test_int("check_price(): both messages were kept", keep_status, 0);
+static void call_check_price(void *context) {
+  struct price_call *call = context;
+  call->status = check_price(call->price);
+}
+
+int main(void) {
+  struct price_call low = {.price = -2.5};
+  size_t failures = unit_test_error_text("the message names the price", "Error: the price -2.50 is below 0.\n", call_check_price, &low);
+  failures += unit_test_int("a price below 0 is refused", low.status, 1);
+
+  struct price_call good = {.price = 2.5};
+  failures += unit_test_error_text("a good price gives no message", "", call_check_price, &good);
+  failures += unit_test_int("a good price is taken", good.status, 0);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -336,16 +337,17 @@ int main(void) {
 It prints:
 
 ```text
-[Passed] check_price(): a price below 0 is refused.
-[Passed] check_price(): the message names the price.
-[Passed] check_price(): a good price gives no message.
-[Passed] check_price(): both messages were kept.
+[Passed] the message names the price.
+[Passed] a price below 0 is refused.
+[Passed] a good price gives no message.
+[Passed] a good price is taken.
 ```
 
-- **The errors go to a file in between,** such as `errors-a1b2c3` in the folder that you name. Take
-  the folder of your build. `unit_test_take_errors()` removes the file.
-- **The result is the number of bytes.** When it is as large as the room or larger, the text is cut.
+- **The errors go to a file in between,** such as `errors-a1b2c3` in the folder of the program. It
+  is removed afterwards.
 - **When the program crashes in between,** the file stays, with everything that was written to it.
+- **The call makes no check.** It writes its results into the context, and the test looks at them
+  behind it.
 
 ### Example: compare a text
 
@@ -827,9 +829,9 @@ Each function is described in its header:
 | `unit_test_file_exists()` | tells whether something has a path: 1 or 0, and -1 when the system can't look |
 | `unit_test_count_open_files()`, `unit_test_count_inherited_files()` | count how many files the process has open, and how many of them a program would get that it starts |
 | `unit_test_enter_folder()`, `unit_test_leave_folder()` | make a folder for one run of the tests and go there, and go back when nothing is left in it |
-| `unit_test_enter_language()`, `unit_test_leave_language()` | set the program to a language in which numbers look different, and back |
-| `unit_test_limit_file_size()`, `unit_test_lift_file_limit()` | let no file grow above a size, as on a full disk, and end it |
-| `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
+| `unit_test_in_language()` | runs checks in a language in which numbers look different |
+| `unit_test_with_file_limit()` | makes a call while no file may grow above a size, as on a full disk |
+| `unit_test_error_text()` | compares what a call writes to the standard error with a text |
 | `unit_test_mark_values()`, `unit_test_count_changes()` | mark an array, and count the values that a call has changed in it |
 | `unit_test_shared_memory()` | lets each two arrays of a call share memory, and reports those with which the function did wrong |
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
@@ -846,8 +848,8 @@ five groups around that line:
 | Part | Files |
 |---|---|
 | **The line of a check** | `check.c` prints that a check passed, writes each line out at once, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
-| **The comparisons** | `compare_results.c`, `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it. `tolerance.c` says how far a number may be from the expected one |
-| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `folder.c` a folder for one run, `errors.c` what a call writes to the standard error, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the paths for two of them |
+| **The comparisons** | `compare_results.c`, `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it. `errors.c` does so with what a call writes to the standard error. `tolerance.c` says how far a number may be from the expected one |
+| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `folder.c` a folder for one run, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the path of the folder |
 | **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |
 | **The groups of a test program** | `group.c` runs them, and `open_files.c` counts the open files before and after each one. It also counts those that another program would get |
 

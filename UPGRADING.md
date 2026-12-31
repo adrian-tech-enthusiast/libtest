@@ -33,6 +33,9 @@ The compiler reports each of these calls:
 | `unit_test_value(name, actual, expected, 1e-12)` | `unit_test_close_value(name, tolerance, actual, expected)`, with `struct unit_test_tolerance tolerance = unit_test_within(1e-12)`. The same for `unit_test_close_valuef()`, `unit_test_close_valuel()` and `unit_test_close_array()` |
 | `unit_test_is_close(actual, expected, 1e-12)` | `unit_test_is_close(tolerance, actual, expected)`. The same for `unit_test_is_closel()` |
 | `unit_test_tolerance(expected, part)` | `unit_test_within_part(part)`, which takes the part of the expected number itself |
+| `unit_test_keep_errors("build")`, a call, `unit_test_take_errors(text, sizeof(text))` and a comparison | `unit_test_error_text(name, expected, call, context)`. The file for the errors is in the folder of the program |
+| `unit_test_limit_file_size(size)`, a call, and `unit_test_lift_file_limit()` | `unit_test_with_file_limit(size, call, context)` |
+| `unit_test_enter_language(language, half)`, some checks, and `unit_test_leave_language()` | `unit_test_in_language(language, half, run_checks, context)`. The language from before comes back, and no longer always `"C"` |
 | `unit_test_report(subject, has_passed, name)` | `unit_test_report(subject, name, has_passed)`. For a comparison, there is a function that also shows both sides: `unit_test_size()`, `unit_test_int()`, `unit_test_bool()`, `unit_test_null()` or `unit_test_text()` |
 
 The library has several headers now. `test.h` has the comparisons and the groups, and doesn't include
@@ -42,7 +45,7 @@ the others:
 |---|---|
 | `test_float.h`, `test_long_double.h` | the functions for a `float` and a `long double` |
 | `test_files.h` | streams, files, and the count of the open files |
-| `test_surroundings.h` | the folder, the language, the limit for files, and the kept errors |
+| `test_surroundings.h` | the folder, the language, the limit for files, and the errors of a call |
 | `test_arrays.h` | the marks, and the arrays that share memory |
 | `test_damaged_texts.h` | the damaged copies of a text |
 | `test_numbers.h` | the planned numbers, and the slopes |

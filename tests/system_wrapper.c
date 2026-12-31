@@ -264,6 +264,19 @@ void* __real_malloc(size_t size);
 int __real_getrlimit(int resource, struct rlimit *limits);
 
 /**
+ * Call the system's setlocale(), under the name that the linker gives it.
+ *
+ * @param int category
+ *   The part of the language.
+ * @param const char *language
+ *   The language, or NULL.
+ *
+ * @return char*
+ *   The language that is set; NULL when it can't be set.
+ */
+char* __real_setlocale(int category, const char *language);
+
+/**
  * Call the system's setrlimit(), under the name that the linker gives it.
  *
  * @param int resource
@@ -685,9 +698,19 @@ void* __wrap_malloc(size_t size) {
 /** {@inheritdoc} */
 int __wrap_getrlimit(int resource, struct rlimit *limits) {
   if (failing_call == SYSTEM_CALL_GETRLIMIT) {
+    // Whoever doesn't look at the answer finds a limit that works, and the test notices it.
+    (void)__real_getrlimit(resource, limits);
     return -1;
   }
   return __real_getrlimit(resource, limits);
+}
+
+/** {@inheritdoc} */
+char* __wrap_setlocale(int category, const char *language) {
+  if (failing_call == SYSTEM_CALL_SETLOCALE && language != NULL) {
+    return NULL;
+  }
+  return __real_setlocale(category, language);
 }
 
 /** {@inheritdoc} */

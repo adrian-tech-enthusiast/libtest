@@ -62,98 +62,93 @@ size_t unit_test_enter_folder(const char *parent);
 size_t unit_test_leave_folder(void);
 
 /**
- * Set the program to a language in which numbers look different, and check that 0.5 does. A
- * failure prints a line. unit_test_leave_language() ends it.
+ * A part of a test, with checks of its own.
  *
- * A machine without the language is a failure, and no reason to leave the tests out: nobody
- * would notice that they don't run.
+ * @param void *context
+ *   What the caller gave for it.
  *
- * No other thread may run in between: the language belongs to the whole program.
+ * @return size_t
+ *   The number of its failures.
+ */
+typedef size_t (*unit_test_checks_function)(void *context);
+
+/**
+ * The call that is tested. It writes its result into the context, and makes no check: the test does
+ * so afterwards.
+ *
+ * @param void *context
+ *   What the caller gave for it.
+ */
+typedef void (*unit_test_call_function)(void *context);
+
+/**
+ * Run some checks in a language in which numbers look different, and go back afterwards to the one
+ * that the program had before.
+ *
+ * It checks first that 0.5 looks different. A machine without the language is a failure, and no
+ * reason to leave the checks out: nobody would notice that they don't run.
  *
  * @param const char *language
  *   The language, as setlocale() takes it, such as "es_ES.utf8".
  * @param const char *half
  *   How it writes 0.5, such as "0,5".
+ * @param unit_test_checks_function run_checks
+ *   The checks.
+ * @param void *context
+ *   What they get; may be NULL.
  *
  * @return size_t
- *   0 on success. 1 when the machine doesn't have the language, it writes 0.5 in another way,
- *   or a pointer is NULL. The program is set to "C" then.
+ *   The number of failures of the checks, and one more when there is no way back. 1 when they don't
+ *   run, because the machine doesn't have the language, it writes 0.5 in another way, there is
+ *   no memory for the name of the language before, or a pointer other than the context is NULL.
  */
-size_t unit_test_enter_language(const char *language, const char *half);
+size_t unit_test_in_language(const char *language, const char *half, unit_test_checks_function run_checks, void *context);
 
 /**
- * Set the program back to "C", the language in which each program starts.
- */
-void unit_test_leave_language(void);
-
-/**
- * Let no file grow above a size, to test what a program does on a full disk: a write fails
- * with EFBIG there. unit_test_lift_file_limit() ends it. Both need POSIX.
+ * Make a call while no file may grow above a size, to test what a program does on a full disk: a
+ * write fails with EFBIG there.
  *
- * It holds for the whole process and each file it writes, also for one that takes its results.
- * So a test prints nothing in between. A file that is larger already stays as it is.
+ * It holds for each file that the process writes, also for one that takes the lines of the checks.
+ * That is why the call prints nothing. A file that is larger already stays as it is. errno is as
+ * the call left it, so that the test can look at its reason. Only a failure prints a line.
  *
  * @param size_t size
  *   How many bytes a file may have.
+ * @param unit_test_call_function call
+ *   The call.
+ * @param void *context
+ *   What it gets; may be NULL.
  *
- * @return int
- *   0 on success; 1 when a limit is set already, or the system refuses it.
+ * @return size_t
+ *   0 when the limit was there during the call, and is gone. 1 when it can't be set or taken back,
+ *   when the call sets one itself, or the function is NULL.
  */
-int unit_test_limit_file_size(size_t size);
+size_t unit_test_with_file_limit(size_t size, unit_test_call_function call, void *context);
 
 /**
- * Set the size that a file may have back to what it was before unit_test_limit_file_size(). errno
- * stays as it is, so that a test can look at the reason of its call afterwards.
+ * Check what a call writes to the standard error, or that it writes nothing. The line of a failure
+ * shows both texts as unit_test_text() does.
  *
- * @return int
- *   0 on success; 1 when no limit is set, or the system refuses it.
+ * - What was printed before, and still waits in a buffer, goes to the standard error first.
+ * - The errors go to a file with a name of its own, such as errors-a1b2c3, in the folder in which
+ *   the program is. It is removed afterwards. When the program ends in between, as after a crash,
+ *   the file stays, with the report of a sanitizer in it.
+ * - A program that the call starts writes its errors to the file too. It doesn't get the way back.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param const char *expected
+ *   What the call has to write; "" for nothing.
+ * @param unit_test_call_function call
+ *   The call.
+ * @param void *context
+ *   What it gets; may be NULL.
+ *
+ * @return size_t
+ *   0 when it wrote this text and nothing else. 1 when it didn't, when the errors can't be kept and
+ *   read, when the call keeps errors itself, or a pointer other than the context is NULL. The call
+ *   isn't made when its errors can't be kept.
  */
-int unit_test_lift_file_limit(void);
-
-/**
- * Keep what the program writes to the standard error from here on, to test the
- * message of one call, or that there is none. unit_test_take_errors() gives it, and
- * brings the standard error back. Both need POSIX.
- *
- * - What was printed before, and still waits in a buffer, goes to the standard
- *   error first.
- * - Each call makes a file of its own, such as errors-a1b2c3. So two runs of a test
- *   at the same time don't disturb each other.
- * - When the program ends in between, as after a crash, the file stays. The
- *   report of a sanitizer stands in it then, and not on the screen.
- * - No other thread may write errors in between: they would land in the file too.
- * - A program that the test starts in between writes its errors to the file. It
- *   doesn't get the way back.
- *
- * @param const char *folder
- *   The folder for the file, such as the one of the build. When its path doesn't begin at
- *   the root, the program has to be in the same folder when it takes the errors.
- *
- * @return int
- *   0 on success. 1 when the folder is NULL or an empty text, errors are kept already,
- *   the standard error is closed, what waits in its buffer can't be written, the file
- *   can't be made, or the system refuses to put it in the place of the standard error.
- *   The standard error stays as it is then.
- */
-int unit_test_keep_errors(const char *folder);
-
-/**
- * Bring the standard error back, and give what was written to it since
- * unit_test_keep_errors(). It isn't shown again: a test prints the text when it isn't
- * the right one. The file is removed.
- *
- * @param char *text
- *   Receives as much of the errors as it has room for. It always ends with a zero
- *   byte, and it is empty after a -1.
- * @param size_t size
- *   The room of the text, with its zero byte: at least 1.
- *
- * @return long
- *   How many bytes were written. When that is size or more, the text is cut. -1 when
- *   nothing is kept, the text is NULL, the size is 0, or the file can't be written
- *   and read to its end. The standard error is back then too, unless the system
- *   refuses it: in that case the errors are still kept.
- */
-long unit_test_take_errors(char *text, size_t size);
+size_t unit_test_error_text(const char *name, const char *expected, unit_test_call_function call, void *context);
 
 #endif // TEST_SURROUNDINGS_H

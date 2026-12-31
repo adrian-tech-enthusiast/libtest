@@ -1440,8 +1440,23 @@ static void show_wrong_descriptions(void) {
 }
 
 /**
- * Ask for a language that can't be set, or that writes 0.5 in another way. Afterwards, the
- * program has the language of its start.
+ * Say that the checks of a language run.
+ *
+ * @param void *context
+ *   Isn't used.
+ *
+ * @return size_t
+ *   Always 0.
+ */
+static size_t show_checks(void *context) {
+  (void)context;
+  printf("  the checks run\n");
+  return 0;
+}
+
+/**
+ * Run checks in a language that can't be set, that writes 0.5 in another way, and in the right one.
+ * Afterwards, the program has the language of its start.
  */
 static void show_refused_languages(void) {
   const char *const languages[][2] = {
@@ -1450,14 +1465,17 @@ static void show_refused_languages(void) {
     {"C", "0,5"},
     {"es_ES.utf8", "0.5"},
     {"es_ES.utf8", NULL},
+    {"es_ES.utf8", "0,5"},
   };
-  printf("\nunit_test_enter_language()\n");
+  printf("\nunit_test_in_language()\n");
   for (size_t i = 0; i < sizeof(languages) / sizeof(languages[0]); i++) {
-    size_t result = unit_test_enter_language(languages[i][0], languages[i][1]);
+    size_t result = unit_test_in_language(languages[i][0], languages[i][1], show_checks, NULL);
     show(result);
     const char *name = setlocale(LC_ALL, NULL);
     printf("  the language is \"%s\"\n", name);
   }
+  size_t result = unit_test_in_language("C", "0.5", NULL, NULL);
+  show(result);
 }
 
 /**
