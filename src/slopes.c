@@ -23,7 +23,7 @@
 
 #include <math.h>
 #include <stddef.h>
-#include "../include/test.h"
+#include "../include/test_numbers.h"
 
 /**
  * Calculate the loss with another number in the place of a value.

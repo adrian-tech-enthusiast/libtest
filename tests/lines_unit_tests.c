@@ -25,6 +25,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <signal.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -34,6 +35,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "../include/test_arrays.h"
+#include "../include/test_files.h"
+#include "../include/test_threads.h"
 #include "close_stream.h"
 #include "kept_output.h"
 #include "lines_unit_tests.h"
@@ -84,16 +88,16 @@ static const char *const expected_lines[CHECK_COUNT] = {
  * @param void *argument
  *   Not used: each thread prints the same lines.
  *
- * @return int
+ * @return size_t
  *   0 when every check failed; otherwise 1.
  */
-static int fail_checks(void *argument) {
+static size_t fail_checks(void *argument) {
   (void)argument; // The library gives one to every thread.
   const double first_numbers[2] = {1, 2};
   const double second_numbers[2] = {1, 3};
-  FILE *first = unit_test_open_text("ab", 2);
-  FILE *second = unit_test_open_text("a\n", 2);
-  int failure_count = 0;
+  FILE *first = unit_test_open_text("ab");
+  FILE *second = unit_test_open_text("a\n");
+  size_t failure_count = 0;
   for (int i = 0; i < ROUND_COUNT; i++) {
     failure_count += unit_test_text("the text", "one", "one\n");
     failure_count += unit_test_identical("the bits", first_numbers, second_numbers, 2);
@@ -110,17 +114,17 @@ static int fail_checks(void *argument) {
  * @param const char *text
  *   The text.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   true when it does; otherwise false.
  */
-static int begins_with_line(const char *text) {
+static bool has_line_first(const char *text) {
   for (size_t i = 0; i < CHECK_COUNT; i++) {
     size_t length = strlen(expected_lines[i]);
     if (strncmp(text, expected_lines[i], length) == 0) {
-      return 1;
+      return true;
     }
   }
-  return 0;
+  return false;
 }
 
 /**
@@ -129,14 +133,14 @@ static int begins_with_line(const char *text) {
  * @param const char *text
  *   The text.
  *
- * @return int
+ * @return size_t
  *   How many there are.
  */
-static int count_whole_lines(const char *text) {
-  int count = 0;
+static size_t count_whole_lines(const char *text) {
+  size_t count = 0;
   const char *line = text;
   while (line != NULL && line[0] != '\0') {
-    count += begins_with_line(line);
+    count += has_line_first(line) ? 1 : 0;
     line = strchr(line, '\n');
     if (line != NULL) {
       line++;
@@ -148,52 +152,52 @@ static int count_whole_lines(const char *text) {
 /**
  * Check the lines that eight threads print at once.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_threads(void) {
+static size_t check_threads(void) {
   char *text = malloc(OUTPUT_SIZE);
   if (text == NULL) {
-    return unit_test_report("the lines", 0, "there is memory for them");
+    return unit_test_report("the lines", false, "there is memory for them");
   }
   void *arguments[THREAD_COUNT] = {NULL};
   struct kept_output output;
   kept_output_start(&output);
   size_t failed_count = unit_test_run_threads(fail_checks, arguments, THREAD_COUNT);
   kept_output_end(&output, text, OUTPUT_SIZE);
-  int whole_count = count_whole_lines(text);
+  size_t whole_count = count_whole_lines(text);
   free(text);
-  int failure_count = unit_test_report("the lines", failed_count == 0, "every check on every thread fails");
-  return failure_count + unit_test_value("the lines of several threads that are whole", whole_count, LINE_COUNT, 0);
+  size_t failure_count = unit_test_report("the lines", failed_count == 0, "every check on every thread fails");
+  return failure_count + unit_test_value("the lines of several threads that are whole", (double)whole_count, LINE_COUNT, 0);
 }
 
 /**
  * Compare two texts.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int fail_text(void) {
+static size_t fail_text(void) {
   return unit_test_text("a text", "one", "one\n");
 }
 
 /**
  * Compare a text that is missing.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int fail_missing_text(void) {
+static size_t fail_missing_text(void) {
   return unit_test_text("a text", NULL, "one");
 }
 
 /**
  * Compare two arrays bit by bit.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int fail_bits(void) {
+static size_t fail_bits(void) {
   const double first[1] = {0.0};
   const double second[1] = {-0.0};
   return unit_test_identical("two arrays", first, second, 1);
@@ -202,13 +206,13 @@ static int fail_bits(void) {
 /**
  * Compare two streams.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int fail_streams(void) {
-  FILE *first = unit_test_open_text("ab", 2);
-  FILE *second = unit_test_open_text("a", 1);
-  int result = unit_test_streams("two streams", first, second);
+static size_t fail_streams(void) {
+  FILE *first = unit_test_open_text("ab");
+  FILE *second = unit_test_open_text("a");
+  size_t result = unit_test_streams("two streams", first, second);
   close_stream(first);
   close_stream(second);
   return result;
@@ -217,12 +221,12 @@ static int fail_streams(void) {
 /**
  * Compare a stream with a text.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int fail_stream_text(void) {
-  FILE *stream = unit_test_open_text("ab", 2);
-  int result = unit_test_stream_text("a stream", stream, "a", 1);
+static size_t fail_stream_text(void) {
+  FILE *stream = unit_test_open_text("ab");
+  size_t result = unit_test_stream_text("a stream", stream, "a");
   close_stream(stream);
   return result;
 }
@@ -255,12 +259,13 @@ static size_t count_nothing(const void *context) {
 /**
  * Run a group whose line says something of its blocks and of its files.
  *
- * @return int
+ * @return size_t
  *   The result of the group.
  */
-static int fail_group(void) {
+static size_t fail_group(void) {
   const struct unit_test_group group = {"a group", close_input};
-  return unit_test_run_groups(&group, 1, count_nothing, NULL);
+  int status = unit_test_run_groups(&group, 1, count_nothing, NULL);
+  return (status == EXIT_SUCCESS) ? 0 : 1;
 }
 
 /**
@@ -269,13 +274,13 @@ static int fail_group(void) {
  * @param unit_test_shared_runner_function run
  *   The function that gets them.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int share_memory(unit_test_shared_runner_function run) {
+static size_t share_memory(unit_test_shared_runner_function run) {
   static const struct unit_test_shared_array arrays[] = {
     {.name = "the input", .count = 2},
-    {.name = "the output", .count = 2, .is_written = 1},
+    {.name = "the output", .count = 2, .is_written = true},
   };
   const struct unit_test_shared_call call = {.name = "copy()", .run = run, .arrays = arrays, .array_count = 2};
   return unit_test_shared_memory(&call);
@@ -289,13 +294,13 @@ static int share_memory(unit_test_shared_runner_function run) {
  * @param void *context
  *   Not used.
  *
- * @return int
- *   0.
+ * @return bool
+ *   Always true.
  */
-static int take_every_call(void *const *arrays, void *context) {
+static bool take_every_call(void *const *arrays, void *context) {
   (void)arrays;
   (void)context;
-  return 0;
+  return true;
 }
 
 /**
@@ -306,14 +311,14 @@ static int take_every_call(void *const *arrays, void *context) {
  * @param void *context
  *   Not used.
  *
- * @return int
+ * @return bool
  *   0.
  */
-static int write_input(void *const *arrays, void *context) {
+static bool write_input(void *const *arrays, void *context) {
   (void)context;
   double *input = arrays[0];
   input[0] = 5;
-  return 0;
+  return true;
 }
 
 /**
@@ -324,56 +329,56 @@ static int write_input(void *const *arrays, void *context) {
  * @param void *context
  *   Not used.
  *
- * @return int
- *   1 when both are in one place; otherwise 0.
+ * @return bool
+ *   false when both are in one place; otherwise true.
  */
-static int write_and_refuse(void *const *arrays, void *context) {
+static bool write_and_refuse(void *const *arrays, void *context) {
   (void)context;
   double *output = arrays[1];
   if (arrays[0] != arrays[1]) {
-    return 0;
+    return true;
   }
   output[0] = 5;
-  return 1;
+  return false;
 }
 
 /**
  * Share memory with a function that has to refuse the call.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int fail_answer(void) {
+static size_t fail_answer(void) {
   return share_memory(take_every_call);
 }
 
 /**
  * Share memory with a function that does wrong with all arrays apart.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int fail_apart(void) {
+static size_t fail_apart(void) {
   return share_memory(write_input);
 }
 
 /**
  * Share memory with a function that refuses a call, and changes a number.
  *
- * @return int
+ * @return size_t
  *   The result of the check.
  */
-static int fail_number(void) {
+static size_t fail_number(void) {
   return share_memory(write_and_refuse);
 }
 
 /**
  * A function that prints one line.
  *
- * @return int
+ * @return size_t
  *   The result of its check; not used.
  */
-typedef int (*printing_function)(void);
+typedef size_t (*printing_function)(void);
 
 /**
  * A line that has several parts.
@@ -443,35 +448,35 @@ static pid_t start_printing_process(printing_function print, int writing_end) {
  * @param const struct line_case *line
  *   The line.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_single_call(const struct line_case *line) {
+static size_t check_single_call(const struct line_case *line) {
   int ends[2];
   if (socketpair(AF_UNIX, SOCK_SEQPACKET, 0, ends) != 0) {
-    return unit_test_report("a line in one call", 0, "there is a socket for the output");
+    return unit_test_report("a line in one call", false, "there is a socket for the output");
   }
   pid_t process = start_printing_process(line->print, ends[1]);
   close(ends[1]);
   char message[MESSAGE_SIZE];
   ssize_t length = read(ends[0], message, sizeof(message));
-  int is_whole = length > 0 && message[0] == '[' && message[length - 1] == '\n';
+  bool is_whole = length > 0 && message[0] == '[' && message[length - 1] == '\n';
   ssize_t next_length = read(ends[0], message, sizeof(message));
   close(ends[0]);
   int status = 0;
   pid_t ended_process = waitpid(process, &status, 0);
-  int has_ended = ended_process == process && WIFSIGNALED(status);
-  return unit_test_report("a line in one call", is_whole != 0 && next_length == 0 && has_ended != 0, line->name);
+  bool has_ended = ended_process == process && WIFSIGNALED(status);
+  return unit_test_report("a line in one call", is_whole && next_length == 0 && has_ended, line->name);
 }
 
 /** {@inheritdoc} */
 int run_lines_unit_tests(void) {
-  int failure_count = check_threads();
+  size_t failure_count = check_threads();
   for (size_t i = 0; i < sizeof(line_cases) / sizeof(line_cases[0]); i++) {
     failure_count += check_single_call(&line_cases[i]);
   }
   if (failure_count > 0) {
-    printf("%d checks of the lines failed.\n", failure_count);
+    printf("%zu checks of the lines failed.\n", failure_count);
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

@@ -18,11 +18,12 @@
  * @brief Give a reader every damaged copy of a text: the check unit_test_damaged_texts().
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../include/test.h"
+#include "../include/test_damaged_texts.h"
 #include "check.h"
 
 /**
@@ -166,9 +167,9 @@ struct damaged_run {
   /**
    * How many checks have failed.
    *
-   * @var int failure_count.
+   * @var size_t failure_count.
    */
-  int failure_count;
+  size_t failure_count;
 };
 
 /**
@@ -286,11 +287,11 @@ static void count_failure(struct damaged_run *run, const struct damage *damage) 
  * @param const struct damage *damage
  *   What is wrong with the copy.
  *
- * @return int
+ * @return size_t
  *   0 when the copy was given, also when the reader did wrong with it. 1 when there was no
  *   memory for it, which counts as a failure too.
  */
-static int check_copy(struct damaged_run *run, const struct damage *damage) {
+static size_t check_copy(struct damaged_run *run, const struct damage *damage) {
   size_t length = find_copy_length(run, damage);
   char *copy = malloc(length);
   if (copy == NULL) {
@@ -299,9 +300,9 @@ static int check_copy(struct damaged_run *run, const struct damage *damage) {
     return unit_test_internal_fail();
   }
   write_copy(copy, run, damage);
-  int status = run->reader(copy, length, run->context);
+  bool is_right = run->reader(copy, length, run->context);
   free(copy);
-  if (status != 0) {
+  if (!is_right) {
     count_failure(run, damage);
   }
   return 0;
@@ -377,11 +378,11 @@ static int check_replacements(struct damaged_run *run) {
  * @param struct damaged_run *run
  *   The run.
  *
- * @return int
+ * @return size_t
  *   0 when every copy was given; 1 when there was no memory for one, and those behind it
  *   weren't tried.
  */
-static int check_every_copy(struct damaged_run *run) {
+static size_t check_every_copy(struct damaged_run *run) {
   if (check_each_place(run, DAMAGE_PREFIX) != 0 || check_replacements(run) != 0) {
     return 1;
   }
@@ -393,7 +394,7 @@ static int check_every_copy(struct damaged_run *run) {
 }
 
 /** {@inheritdoc} */
-int unit_test_damaged_texts(const char *name, const char *text, size_t length, unit_test_reader_function reader, void *context) {
+size_t unit_test_damaged_texts(const char *name, const char *text, size_t length, unit_test_reader_function reader, void *context) {
   if (name == NULL || text == NULL || reader == NULL) {
     printf("[Failed] unit_test_damaged_texts(): a pointer is NULL.\n");
     return unit_test_internal_fail();
@@ -406,7 +407,7 @@ int unit_test_damaged_texts(const char *name, const char *text, size_t length, u
     return unit_test_internal_pass(name);
   }
   if (run.failure_count > MAX_FAILURE_LINES) {
-    printf("[Failed] %s: %d failures in all.\n", name, run.failure_count);
+    printf("[Failed] %s: %zu failures in all.\n", name, run.failure_count);
     unit_test_internal_write_out();
   }
   return run.failure_count;

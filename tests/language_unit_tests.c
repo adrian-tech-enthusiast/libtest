@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../include/test.h"
+#include "../include/test_surroundings.h"
 #include "kept_output.h"
 #include "language_unit_tests.h"
 
@@ -50,17 +51,17 @@
  * @param const char *half
  *   How it writes 0.5.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_language(const char *language, const char *half) {
-  int status = unit_test_enter_language(language, half);
+static size_t check_language(const char *language, const char *half) {
+  size_t status = unit_test_enter_language(language, half);
   char inside[TEXT_SIZE];
   (void)snprintf(inside, sizeof(inside), "%.1f", 0.5);
   unit_test_leave_language();
   char outside[TEXT_SIZE];
   (void)snprintf(outside, sizeof(outside), "%.1f", 0.5);
-  int failure_count = unit_test_report(ENTER, status == 0, language);
+  size_t failure_count = unit_test_report(ENTER, status == 0, language);
   failure_count += unit_test_text(language, inside, half);
   int order = strcmp(outside, "0.5");
   return failure_count + unit_test_report(LEAVE, order == 0, language);
@@ -69,14 +70,14 @@ static int check_language(const char *language, const char *half) {
 /**
  * Check that a call without a language ends the one that is set.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_missing_language(void) {
-  int failure_count = unit_test_enter_language("es_ES.utf8", "0,5");
+static size_t check_missing_language(void) {
+  size_t failure_count = unit_test_enter_language("es_ES.utf8", "0,5");
   struct kept_output output;
   kept_output_start(&output);
-  int status = unit_test_enter_language(NULL, "0,5");
+  size_t status = unit_test_enter_language(NULL, "0,5");
   char line[LINE_SIZE];
   kept_output_end(&output, line, sizeof(line));
   char number[TEXT_SIZE];
@@ -89,7 +90,7 @@ static int check_missing_language(void) {
 
 /** {@inheritdoc} */
 int run_language_unit_tests(void) {
-  int failure_count = check_language("C", "0.5");
+  size_t failure_count = check_language("C", "0.5");
   failure_count += check_language("es_ES.utf8", "0,5");
 
   // Its decimal sign has two bytes.
@@ -99,7 +100,7 @@ int run_language_unit_tests(void) {
   int order = strcmp(name, "C");
   failure_count += unit_test_report(LEAVE, order == 0, "every part of the language is the one of the start");
   if (failure_count > 0) {
-    printf("%d checks of the language failed.\n", failure_count);
+    printf("%zu checks of the language failed.\n", failure_count);
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

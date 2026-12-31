@@ -42,25 +42,25 @@ passes by accident.
   place of hanging.
 - **Another language:** a test sees whether a number is still written and read right where 0.5 is
   `0,5`. A machine without the language is a failure, and not a test that is left out.
-- **No dependencies:** plain C11 and its standard library, but for the 16 functions under
+- **No dependencies:** plain C11 and its standard library, but for the 18 functions under
   [Requirements](#requirements). It needs no framework, and only two checks take memory, which they
   free before they return: the damaged copies, and the arrays that share memory.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Sixteen functions need more than C11, or a part of
-it that a compiler may leave out:
+You need a C compiler, such as `gcc` or `clang`. Eighteen functions need more than C11, or a part
+of it that a compiler may leave out:
 
-- `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()`,
-  `unit_test_take_errors()`, `unit_test_enter_folder()`, `unit_test_leave_folder()`,
-  `unit_test_file_exists()`, `unit_test_limit_file_size()`, `unit_test_lift_file_limit()`,
-  `unit_test_count_open_files()`, `unit_test_count_inherited_files()` and `unit_test_run_groups()`
-  need POSIX.
+- `unit_test_open_pipe()`, `unit_test_open_pipe_bytes()`, `unit_test_open_unfinished_pipe()`,
+  `unit_test_keep_errors()`, `unit_test_take_errors()`, `unit_test_enter_folder()`,
+  `unit_test_leave_folder()`, `unit_test_file_exists()`, `unit_test_limit_file_size()`,
+  `unit_test_lift_file_limit()`, `unit_test_count_open_files()`, `unit_test_count_inherited_files()`
+  and `unit_test_run_groups()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 - `unit_test_run_threads()` needs the threads of C11, `<threads.h>`.
-- `unit_test_wait_for()` needs these threads and POSIX.
-- The header needs the atomics of C11, `<stdatomic.h>`.
+- `unit_test_has_reached()` and `unit_test_is_set()` need these threads, the atomics of C11,
+  `<stdatomic.h>`, and POSIX.
 
 ## Installation
 
@@ -68,12 +68,14 @@ The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libtest/releases). These commands install
 version 3.4.0:
 
-1. Download the library and its header:
+1. Download the library and its headers:
 
    ```bash
    VERSION=v3.4.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libtest/releases/download/$VERSION/libtest.so -o /usr/local/lib/libtest.so
-   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libtest/$VERSION/include/test.h -o /usr/local/include/test.h
+   for header in test test_arrays test_damaged_texts test_files test_float test_long_double test_numbers test_surroundings test_threads; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libtest/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
    ```
 
 2. Tell the system where it is. The second command prints the path when it is found:
@@ -91,8 +93,8 @@ the library yourself, clone the repository, run `.github/build.sh`, and then
 
 ### Example: test a function
 
-Each function returns 0 when the check passed and 1 when it failed. Add them up, and let the program
-say whether anything failed:
+Each check gives the number of its failures: 0 when it passed, and 1 when it failed. Add them up,
+and let the program say whether anything failed:
 
 ```c
 #include <math.h>
@@ -111,7 +113,7 @@ static double mean(const double *numbers, size_t count) {
 int main(void) {
   const double prices[] = {1.25, 2.5, 5.25};
   double result = mean(prices, 3);
-  int failures = unit_test_value("mean(): three prices", result, 3, 0);
+  size_t failures = unit_test_value("mean(): three prices", result, 3, 0);
 
   const double tenths[] = {0.1, 0.2, 0.3};
   result = mean(tenths, 3);
@@ -145,8 +147,9 @@ When `mean()` forgets the last number, the first line is this one:
 - **Add up every result.** One that is left out is lost: the line says `[Failed]`, and the program
   passes. `clang-tidy` finds such a call with its check `bugprone-unused-return-value`, when the
   option `CheckedFunctions` of the check is `^unit_test_`.
-- **A test that expects a 0** from `unit_test_file_holds()` or `unit_test_stream_holds()` asks first
-  whether the file or the stream is there. One that is missing gives a 0 too.
+- **A test that expects a `false`** from `unit_test_has_file_bytes()` or
+  `unit_test_has_stream_bytes()` asks first whether the file or the stream is there. One that is
+  missing gives a `false` too.
 
 ### Example: test a function that reads and writes
 
@@ -154,9 +157,11 @@ When `mean()` forgets the last number, the first line is this one:
 wrote, and then lets the disk be full:
 
 ```c
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
+#include <test_files.h>
 
 /** The function to test: it adds up the digits that it reads. */
 static int write_total(FILE *input, FILE *output) {
@@ -169,18 +174,18 @@ static int write_total(FILE *input, FILE *output) {
 }
 
 /** Read a file and a pipe, and compare what was written. It gives how many checks failed. */
-static int check_totals(void) {
-  FILE *input = unit_test_open_text("1234", 4);
-  FILE *pipe_input = unit_test_open_pipe("55", 2);
-  FILE *output = unit_test_open_text("", 0);
+static size_t check_totals(void) {
+  FILE *input = unit_test_open_text("1234");
+  FILE *pipe_input = unit_test_open_pipe("55");
+  FILE *output = unit_test_open_text("");
   if (input == NULL || pipe_input == NULL || output == NULL) {
-    return unit_test_report("write_total()", 0, "the streams for the test can be made");
+    return unit_test_report("write_total()", false, "the streams for the test can be made");
   }
   int file_status = write_total(input, output);
   int pipe_status = write_total(pipe_input, output);
-  int are_read = file_status == 0 && pipe_status == 0;
-  int failures = unit_test_report("write_total()", are_read, "a file and a pipe can be read");
-  failures += unit_test_stream_text("write_total(): totals", output, "10\n10\n", 6);
+  bool are_read = file_status == 0 && pipe_status == 0;
+  size_t failures = unit_test_report("write_total()", are_read, "a file and a pipe can be read");
+  failures += unit_test_stream_text("write_total(): totals", output, "10\n10\n");
   fclose(input);
   fclose(pipe_input);
   fclose(output);
@@ -188,21 +193,21 @@ static int check_totals(void) {
 }
 
 /** Let the disk be full. It gives how many checks failed. */
-static int check_full_disk(void) {
-  FILE *input = unit_test_open_text("1234", 4);
+static size_t check_full_disk(void) {
+  FILE *input = unit_test_open_text("1234");
   FILE *full_disk = unit_test_open_full_disk();
   if (input == NULL || full_disk == NULL) {
-    return unit_test_report("write_total()", 0, "the streams for the test can be made");
+    return unit_test_report("write_total()", false, "the streams for the test can be made");
   }
   int status = write_total(input, full_disk);
-  int failures = unit_test_report("write_total()", status == 1, "a full disk is noticed");
+  size_t failures = unit_test_report("write_total()", status == 1, "a full disk is noticed");
   fclose(input);
   fclose(full_disk);
   return failures;
 }
 
 int main(void) {
-  int failures = check_totals();
+  size_t failures = check_totals();
   failures += check_full_disk();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -232,9 +237,11 @@ result. `unit_test_open_nearly_full_disk()` gives a disk that takes some bytes a
 test tries it with every number of bytes that is too small for the table:
 
 ```c
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
+#include <test_files.h>
 
 /** The function to test: a header, and one row for each price. */
 static int write_prices(FILE *output, const double *prices, size_t count) {
@@ -263,11 +270,11 @@ int main(void) {
       return EXIT_FAILURE;
     }
     int status = write_prices(disk, prices, 2);
-    noticed_count += (status == 1);
+    noticed_count += (status == 1) ? 1 : 0;
     fclose(disk);
   }
-  int are_noticed = (noticed_count == table_size);
-  int failures = unit_test_report("write_prices()", are_noticed, "a disk that is full at any byte");
+  bool are_noticed = (noticed_count == table_size);
+  size_t failures = unit_test_report("write_prices()", are_noticed, "a disk that is full at any byte");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -289,10 +296,12 @@ Many refusals have the same result, and only the message tells them apart. Two c
 that you test give you its message:
 
 ```c
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
+#include <test_surroundings.h>
 
 /** The function to test: it refuses a price below 0. */
 static int check_price(double price) {
@@ -308,14 +317,14 @@ int main(void) {
   int keep_status = unit_test_keep_errors(".");
   int status = check_price(-2.5);
   long length = unit_test_take_errors(text, sizeof(text));
-  int is_right = length > 0 && strcmp(text, "Error: the price -2.50 is below 0.\n") == 0;
-  int failures = unit_test_report("check_price()", status == 1, "a price below 0 is refused");
+  bool is_right = length > 0 && strcmp(text, "Error: the price -2.50 is below 0.\n") == 0;
+  size_t failures = unit_test_report("check_price()", status == 1, "a price below 0 is refused");
   failures += unit_test_report("check_price()", is_right, "the message names the price");
 
   keep_status += unit_test_keep_errors(".");
   status = check_price(2.5);
   length = unit_test_take_errors(text, sizeof(text));
-  int is_silent = status == 0 && length == 0;
+  bool is_silent = status == 0 && length == 0;
   failures += unit_test_report("check_price()", is_silent, "a good price gives no message");
   failures += unit_test_report("check_price()", keep_status == 0, "both messages were kept");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -349,7 +358,7 @@ they differ:
 int main(void) {
   char header[50];
   snprintf(header, sizeof(header), "%s;%s\n", "id", "price");
-  int failures = unit_test_text("the header of the table", header, "id;price\n");
+  size_t failures = unit_test_text("the header of the table", header, "id;price\n");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -381,7 +390,7 @@ the same bytes:
 ```c
 #include <stdio.h>
 #include <stdlib.h>
-#include <test.h>
+#include <test_files.h>
 
 /** The function to test: it writes the numbers from 1 to a last one. */
 static void write_numbers(FILE *file, int last) {
@@ -398,7 +407,7 @@ int main(void) {
   }
   write_numbers(first, 3);
   write_numbers(second, 3);
-  int failures = unit_test_streams("two runs write the same", first, second);
+  size_t failures = unit_test_streams("two runs write the same", first, second);
   fclose(first);
   fclose(second);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -437,13 +446,13 @@ static size_t count_blocks(const void *context) {
 }
 
 static int run_sum_unit_tests(void) {
-  int failures = unit_test_value("2 + 2", 2 + 2, 4, 0);
+  size_t failures = unit_test_value("2 + 2", 2 + 2, 4, 0);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 static int run_list_unit_tests(void) {
   used_blocks++; // It takes a block, and forgets to free it.
-  int failures = unit_test_report("list_create()", used_blocks == 1, "a new list");
+  size_t failures = unit_test_report("list_create()", used_blocks == 1, "a new list");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
@@ -489,22 +498,23 @@ It prints:
 
 `read_table()` stands for the function that you test. It gets the text cut short at each place, with
 each byte replaced by up to eight others, left out and doubled, and at last the text as it is. It
-returns 0 when it did right: it took the text, or refused it as it should.
+returns `true` when it did right: it took the text, or refused it as it should.
 
 ```c
+#include <stdbool.h>
 #include <stdlib.h>
-#include <test.h>
+#include <test_damaged_texts.h>
 
 /** The function to test: it takes every text that it is given. */
-static int read_table(const char *text, size_t length, void *context) {
+static bool read_table(const char *text, size_t length, void *context) {
   (void)text;
   (void)length;
   (void)context;
-  return 0;
+  return true;
 }
 
 int main(void) {
-  int failures = unit_test_damaged_texts("a CSV table", "id;1\n", 5, read_table, NULL);
+  size_t failures = unit_test_damaged_texts("a CSV table", "id;1\n", 5, read_table, NULL);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -528,13 +538,14 @@ it has to refuse an output that begins inside the input or the gains: it would w
 that it still needs. Only the input's own place is allowed.
 
 ```c
+#include <stdbool.h>
 #include <stdlib.h>
-#include <test.h>
+#include <test_arrays.h>
 
 #define COUNT 3
 
 /** Tell whether two arrays share a number. Both are parts of one array here. */
-static int share_numbers(const double *first, const double *second) {
+static bool share_numbers(const double *first, const double *second) {
   return first < &second[COUNT] && second < &first[COUNT];
 }
 
@@ -549,17 +560,17 @@ static int scale(const double *input, const double *gains, double *output) {
   return 0;
 }
 
-/** Call it with its arrays where the check wants them. */
-static int run_scale(void *const *arrays, void *context) {
+/** Call it with its arrays where the check wants them. true when it takes the call. */
+static bool run_scale(void *const *arrays, void *context) {
   (void)context;
-  return scale(arrays[0], arrays[1], arrays[2]);
+  return scale(arrays[0], arrays[1], arrays[2]) == 0;
 }
 
 int main(void) {
   const struct unit_test_shared_array arrays[] = {
     {.name = "the input", .count = COUNT},
     {.name = "the gains", .count = COUNT},
-    {.name = "the output", .count = COUNT, .is_written = 1, .in_place_of = "the input"},
+    {.name = "the output", .count = COUNT, .is_written = true, .in_place_of = "the input"},
   };
   const struct unit_test_shared_call call = {
     .name = "scale()",
@@ -567,7 +578,7 @@ int main(void) {
     .arrays = arrays,
     .array_count = 3,
   };
-  int failures = unit_test_shared_memory(&call);
+  size_t failures = unit_test_shared_memory(&call);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -600,6 +611,7 @@ measures the same: it moves each weight a little, up and down, and looks at the 
 ```c
 #include <stdlib.h>
 #include <test.h>
+#include <test_numbers.h>
 
 #define COUNT 3
 
@@ -626,7 +638,7 @@ int main(void) {
   calculate_gradient(weights, gradient);
   double slopes[COUNT] = {0};
   int status = unit_test_measure_slopes(weights, COUNT, 1e-4, calculate_loss, weights, slopes);
-  int failures = unit_test_report("the slopes", status == 0, "can be measured");
+  size_t failures = unit_test_report("the slopes", status == 0, "can be measured");
   failures += unit_test_array("calculate_gradient()", gradient, slopes, COUNT, 1e-9);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -655,6 +667,7 @@ time. `unit_test_run_threads()` lets none begin before the last one has started:
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <test.h>
+#include <test_threads.h>
 
 #define THREAD_COUNT 4
 #define ROUND_COUNT 10000
@@ -662,9 +675,9 @@ time. `unit_test_run_threads()` lets none begin before the last one has started:
 /** The counter to test. */
 static atomic_int counter = 0;
 
-/** What each thread runs. It gives 0 when all went well. */
-static int count_up(void *argument) {
-  (void)argument;
+/** What each thread runs. It gives the number of its failures. */
+static size_t count_up(void *context) {
+  (void)context;
   for (int i = 0; i < ROUND_COUNT; i++) {
     atomic_fetch_add(&counter, 1);
   }
@@ -672,9 +685,9 @@ static int count_up(void *argument) {
 }
 
 int main(void) {
-  void *const arguments[THREAD_COUNT] = {NULL};
-  size_t failed_count = unit_test_run_threads(count_up, arguments, THREAD_COUNT);
-  int failures = unit_test_report("count_up()", failed_count == 0, "each thread went well");
+  void *const contexts[THREAD_COUNT] = {NULL};
+  size_t failed_count = unit_test_run_threads(count_up, contexts, THREAD_COUNT);
+  size_t failures = unit_test_report("count_up()", failed_count == 0, "each thread went well");
   int count = atomic_load(&counter);
   failures += unit_test_value("count_up(): no step is lost", count, THREAD_COUNT * ROUND_COUNT, 0);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -691,29 +704,31 @@ It prints:
 ### Example: wait for another thread
 
 A test sometimes needs a thread to be at some place before it goes on. A loop that waits for it
-hangs when the thread never comes there, and nobody sees which check it was. `unit_test_wait_for()`
-ends after 60 seconds:
+hangs when the thread never comes there, and nobody sees which check it was.
+`unit_test_has_reached()` ends after 60 seconds:
 
 ```c
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <test.h>
+#include <test_threads.h>
 
 /** How many threads are inside. */
-static atomic_int inside_count = 0;
+static atomic_size_t inside_count = 0;
 
 /** Count itself, and wait until both are inside at the same time. It gives 0 when they were. */
-static int meet_the_other(void *argument) {
-  (void)argument;
+static size_t meet_the_other(void *context) {
+  (void)context;
   atomic_fetch_add(&inside_count, 1);
-  int are_both_inside = unit_test_wait_for(&inside_count, 2);
-  return are_both_inside == 0;
+  bool are_both_inside = unit_test_has_reached(&inside_count, 2);
+  return are_both_inside ? 0 : 1;
 }
 
 int main(void) {
-  void *const arguments[2] = {NULL};
-  size_t failed_count = unit_test_run_threads(meet_the_other, arguments, 2);
-  int failures = unit_test_report("two threads", failed_count == 0, "both are inside at once");
+  void *const contexts[2] = {NULL};
+  size_t failed_count = unit_test_run_threads(meet_the_other, contexts, 2);
+  size_t failures = unit_test_report("two threads", failed_count == 0, "both are inside at once");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -724,7 +739,8 @@ It prints:
 [Passed] two threads: both are inside at once.
 ```
 
-- **The number only grows:** each thread that comes adds 1. A flag is a number that reaches 1.
+- **The number only grows:** each thread that comes adds 1. For a flag that another thread sets,
+  there is `unit_test_is_set()`.
 - **One minute in all:** when a wait has ended without its number, no later one in the program
   lasts. So a mistake that keeps every thread away doesn't cost a minute in each test.
 
@@ -766,41 +782,53 @@ gcc -o mean_test mean_test.c libtest.a
 
 ## API
 
-Each function is described in [`include/test.h`](include/test.h):
+Each function is described in its header:
+
+| Header | What it has |
+|---|---|
+| [`test.h`](include/test.h) | the line of a check, the comparisons of a `double`, an array and a text, and the groups of a test program |
+| [`test_float.h`](include/test_float.h), [`test_long_double.h`](include/test_long_double.h) | the comparisons for a `float` and a `long double` |
+| [`test_files.h`](include/test_files.h) | streams and files with a text, disks that are full, and the open files |
+| [`test_surroundings.h`](include/test_surroundings.h) | a folder, another language, a limit for files, and the standard error |
+| [`test_arrays.h`](include/test_arrays.h) | what a call wrote into an array, and arrays that share memory |
+| [`test_damaged_texts.h`](include/test_damaged_texts.h) | every damaged copy of a text |
+| [`test_numbers.h`](include/test_numbers.h) | numbers in the place of random ones, and the slopes for a gradient |
+| [`test_threads.h`](include/test_threads.h) | several threads at the same time, and a wait for one of them |
 
 | Function | What it does |
 |---|---|
 | `unit_test_report()` | prints whether a check passed |
 | `unit_test_value()`, `unit_test_valuef()`, `unit_test_valuel()` | compare a `double`, a `float` or a `long double` with the one that is expected |
 | `unit_test_array()` | compares two arrays of `double` with a tolerance |
-| `unit_test_identical()`, `unit_test_identicalf()` | compare the bits of two arrays of `double` or `float` |
+| `unit_test_identical()` | compares the bits of two arrays of `double` |
+| `unit_test_text()` | compares two texts |
 | `unit_test_is_same_number()`, `unit_test_is_same_numberf()`, `unit_test_is_same_numberl()` | tell whether two numbers have the same value and the same sign, and print nothing |
 | `unit_test_are_same_numbers()` | tells the same of two arrays of `double` |
 | `unit_test_is_close()`, `unit_test_is_closel()` | tell whether a `double` or a `long double` is close to the one that is expected, and print nothing |
 | `unit_test_tolerance()` | calculates a tolerance that is a part of the expected number |
 | `unit_test_long_double_epsilon()` | gives the distance from 1 to the next `long double`, as the program really calculates |
-| `unit_test_open_text()`, `unit_test_open_pipe()`, `unit_test_open_full_disk()` | open a file with a text, a pipe with a text, and a disk that is full |
-| `unit_test_open_unfinished_pipe()` | open a pipe that gives a text, and whose next read fails |
-| `unit_test_open_nearly_full_disk()` | opens a disk that takes some bytes and is full then |
-| `unit_test_stream_holds()` | tells whether a stream holds a text and nothing else, and prints nothing |
-| `unit_test_text()` | compares two texts |
-| `unit_test_stream_text()` | compares what a stream holds with a text |
-| `unit_test_streams()` | compares what two streams hold |
-| `unit_test_write_file()`, `unit_test_file_holds()` | write a file, and tell whether one holds some bytes and nothing else |
-| `unit_test_file_exists()` | tells whether something has a path: 1 or 0, and -1 when the system can't look |
-| `unit_test_limit_file_size()`, `unit_test_lift_file_limit()` | let no file grow above a size, as on a full disk, and end it |
 | `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails, leaves a block, or leaves a file open |
+| `unit_test_open_text()`, `unit_test_open_bytes()` | open a file with a text, or with bytes among which a zero byte may stand |
+| `unit_test_open_pipe()`, `unit_test_open_pipe_bytes()` | open a pipe that gives a text, or bytes among which a zero byte may stand |
+| `unit_test_open_unfinished_pipe()` | opens a pipe whose read fails after its text |
+| `unit_test_open_full_disk()`, `unit_test_open_nearly_full_disk()` | open a disk that is full, and one that takes some bytes and is full then |
+| `unit_test_stream_text()`, `unit_test_stream_bytes()` | compare what a stream holds with a text, or with bytes |
+| `unit_test_streams()` | compares what two streams hold |
+| `unit_test_has_stream_bytes()`, `unit_test_has_file_bytes()` | tell whether a stream or a file holds some bytes and nothing else, and print nothing |
+| `unit_test_write_text()`, `unit_test_write_bytes()` | write a file for the test |
+| `unit_test_file_exists()` | tells whether something has a path: 1 or 0, and -1 when the system can't look |
 | `unit_test_count_open_files()`, `unit_test_count_inherited_files()` | count how many files the process has open, and how many of them a program would get that it starts |
-| `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_enter_folder()`, `unit_test_leave_folder()` | make a folder for one run of the tests and go there, and go back when nothing is left in it |
-| `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |
 | `unit_test_enter_language()`, `unit_test_leave_language()` | set the program to a language in which numbers look different, and back |
-| `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
-| `unit_test_shared_memory()` | lets each two arrays of a call share memory, and reports those with which the function did wrong |
-| `unit_test_measure_slopes()` | measures how a loss changes with each value, to check a gradient |
-| `unit_test_run_threads()` | runs a function on several threads at the same time, and counts those that fail |
-| `unit_test_wait_for()` | waits for another thread, for 60 seconds at most |
+| `unit_test_limit_file_size()`, `unit_test_lift_file_limit()` | let no file grow above a size, as on a full disk, and end it |
+| `unit_test_keep_errors()`, `unit_test_take_errors()` | keep what one call writes to the standard error, and give it as a text |
 | `unit_test_mark_values()`, `unit_test_count_changes()` | mark an array, and count the values that a call has changed in it |
+| `unit_test_shared_memory()` | lets each two arrays of a call share memory, and reports those with which the function did wrong |
+| `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
+| `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |
+| `unit_test_measure_slopes()` | measures how a loss changes with each value, to check a gradient |
+| `unit_test_run_threads()` | runs a function on several threads at the same time, and adds up their failures |
+| `unit_test_has_reached()`, `unit_test_is_set()` | tell whether another thread makes a number large enough, or sets a flag, within 60 seconds |
 
 ## How it is built
 
@@ -821,7 +849,8 @@ A comparison goes the same way in each file. `unit_test_text()`, for example:
 2. It looks for the first place where the two differ.
 3. It prints one line: `[Passed]` with the name, or `[Failed]` with what stands there and what is
    expected.
-4. It writes the line out, so a crash in the next check doesn't take it along, and gives a 0 or a 1.
+4. It writes the line out, so a crash in the next check doesn't take it along, and gives the number
+   of its failures: 0 or 1.
 
 The functions with `internal` in their names are for these files only.
 

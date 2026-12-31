@@ -19,6 +19,7 @@
  *   the library.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include "../include/test.h"
 #include "check.h"
@@ -30,20 +31,20 @@ void unit_test_internal_write_out(void) {
 }
 
 /** {@inheritdoc} */
-int unit_test_internal_pass(const char *name) {
+size_t unit_test_internal_pass(const char *name) {
   printf("[Passed] %s.\n", name);
   unit_test_internal_write_out();
   return 0;
 }
 
 /** {@inheritdoc} */
-int unit_test_internal_fail(void) {
+size_t unit_test_internal_fail(void) {
   unit_test_internal_write_out();
   return 1;
 }
 
 /** {@inheritdoc} */
-int unit_test_internal_refuse_name(const char *name) {
+size_t unit_test_internal_refuse_name(const char *name) {
   if (name == NULL) {
     printf("[Failed] a check has no name.\n");
     return unit_test_internal_fail();
@@ -52,15 +53,15 @@ int unit_test_internal_refuse_name(const char *name) {
 }
 
 /** {@inheritdoc} */
-int unit_test_internal_is_tolerance(long double tolerance) {
+bool unit_test_internal_is_tolerance(long double tolerance) {
   // Only a finite number less itself is 0. isfinite() would take an infinity for a finite
   // number under Valgrind, which has no long double of its own.
-  int is_finite = (tolerance - tolerance == 0);
-  return is_finite != 0 && tolerance >= 0;
+  bool is_finite = (tolerance - tolerance == 0);
+  return is_finite && tolerance >= 0;
 }
 
 /** {@inheritdoc} */
-int unit_test_internal_refuse_tolerance(const char *name, long double tolerance) {
+size_t unit_test_internal_refuse_tolerance(const char *name, long double tolerance) {
   if (!unit_test_internal_is_tolerance(tolerance)) {
     // Valgrind would show an infinite long double as the largest one.
     printf("[Failed] %s: the tolerance has to be a finite number from 0 up, not %g.\n", name, (double)tolerance);
@@ -70,12 +71,12 @@ int unit_test_internal_refuse_tolerance(const char *name, long double tolerance)
 }
 
 /** {@inheritdoc} */
-int unit_test_report(const char *subject, int has_passed, const char *name) {
+size_t unit_test_report(const char *subject, bool has_passed, const char *name) {
   if (subject == NULL || name == NULL) {
     printf("[Failed] unit_test_report(): the check has no subject or no name.\n");
     return unit_test_internal_fail();
   }
-  if (has_passed == 0) {
+  if (!has_passed) {
     printf("[Failed] %s: %s.\n", subject, name);
     return unit_test_internal_fail();
   }

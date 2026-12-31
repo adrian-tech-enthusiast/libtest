@@ -90,7 +90,7 @@ static void quote_text(char quoted[QUOTED_SIZE], const struct shown_text *text, 
 }
 
 /** {@inheritdoc} */
-int unit_test_internal_fail_texts(const char *name, const struct text_difference *difference) {
+size_t unit_test_internal_fail_texts(const char *name, const struct text_difference *difference) {
   char actual[QUOTED_SIZE];
   char expected[QUOTED_SIZE];
   quote_text(actual, &difference->actual, difference->start);
@@ -126,10 +126,10 @@ static struct shown_text show_from_start(const char *text) {
  * @param const char *expected
  *   What it had to be, or NULL.
  *
- * @return int
+ * @return size_t
  *   Always 1, the result of such a check.
  */
-static int fail_missing_text(const char *name, const char *actual, const char *expected) {
+static size_t fail_missing_text(const char *name, const char *actual, const char *expected) {
   const struct shown_text shown_actual = show_from_start(actual);
   const struct shown_text shown_expected = show_from_start(expected);
   char quoted_actual[QUOTED_SIZE];
@@ -162,7 +162,7 @@ static size_t find_text_difference(const char *first, const char *second) {
 }
 
 /** {@inheritdoc} */
-int unit_test_text(const char *name, const char *actual, const char *expected) {
+size_t unit_test_text(const char *name, const char *actual, const char *expected) {
   if (unit_test_internal_refuse_name(name) != 0) {
     return 1;
   }

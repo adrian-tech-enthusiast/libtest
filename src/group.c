@@ -19,11 +19,13 @@
  *   counts the open files for it.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
 #include "check.h"
+#include "open_files.h"
 
 /**
  * The room for what a group's line says of its blocks or its files: a sentence without a number,
@@ -45,11 +47,11 @@ struct resource_use {
   size_t block_count;
 
   /**
-   * The open files; -1 when their number can't be found out.
+   * The open files; SIZE_MAX when their number can't be found out.
    *
-   * @var int file_count.
+   * @var size_t file_count.
    */
-  int file_count;
+  size_t file_count;
 };
 
 /**
@@ -68,7 +70,9 @@ static struct resource_use measure_use(unit_test_block_counter_function count_bl
   if (count_blocks != NULL) {
     use.block_count = count_blocks(context);
   }
-  use.file_count = unit_test_count_open_files();
+  if (!unit_test_internal_can_count_files(&use.file_count)) {
+    use.file_count = SIZE_MAX;
+  }
   return use;
 }
 
@@ -80,13 +84,13 @@ static struct resource_use measure_use(unit_test_block_counter_function count_bl
  * @param const struct resource_use *after
  *   What was in use after it.
  *
- * @return int
- *   1 when both numbers are known, and the same as before; otherwise 0.
+ * @return bool
+ *   true when both numbers are known, and the same as before; otherwise false.
  */
-static int is_same_use(const struct resource_use *before, const struct resource_use *after) {
+static bool is_same_use(const struct resource_use *before, const struct resource_use *after) {
   // Two numbers that can't be found out are the same one, and prove nothing.
-  int is_known = before->file_count != -1 && before->block_count != SIZE_MAX;
-  return is_known != 0 && after->file_count == before->file_count && after->block_count == before->block_count;
+  bool is_known = before->file_count != SIZE_MAX && before->block_count != SIZE_MAX;
+  return is_known && after->file_count == before->file_count && after->block_count == before->block_count;
 }
 
 /**
@@ -121,24 +125,24 @@ static void describe_blocks(char part[USE_SIZE], size_t count_before, size_t cou
  *
  * @param char part[USE_SIZE]
  *   Receives it with a zero byte.
- * @param int count_before
- *   The files open before the group; -1 when the number can't be found out.
- * @param int count_after
- *   Those after it, or -1.
+ * @param size_t count_before
+ *   The files open before the group; SIZE_MAX when the number can't be found out.
+ * @param size_t count_after
+ *   Those after it, or SIZE_MAX.
  */
-static void describe_files(char part[USE_SIZE], int count_before, int count_after) {
+static void describe_files(char part[USE_SIZE], size_t count_before, size_t count_after) {
   part[0] = '\0';
-  if (count_before == -1 || count_after == -1) {
+  if (count_before == SIZE_MAX || count_after == SIZE_MAX) {
     (void)snprintf(part, USE_SIZE, "; the number of open files can't be found out"); // It fits.
     return;
   }
   if (count_after > count_before) {
-    int left_count = count_after - count_before;
-    (void)snprintf(part, USE_SIZE, "; files left open: %d", left_count); // It fits.
+    size_t left_count = count_after - count_before;
+    (void)snprintf(part, USE_SIZE, "; files left open: %zu", left_count); // It fits.
   }
   if (count_after < count_before) {
-    int closed_count = count_before - count_after;
-    (void)snprintf(part, USE_SIZE, "; files closed that it didn't open: %d", closed_count); // It fits.
+    size_t closed_count = count_before - count_after;
+    (void)snprintf(part, USE_SIZE, "; files closed that it didn't open: %zu", closed_count); // It fits.
   }
 }
 
@@ -152,10 +156,10 @@ static void describe_files(char part[USE_SIZE], int count_before, int count_afte
  * @param const void *context
  *   What the function gets.
  *
- * @return int
+ * @return size_t
  *   0 when the group passed; otherwise 1.
  */
-static int run_group(const struct unit_test_group *group, unit_test_block_counter_function count_blocks, const void *context) {
+static size_t run_group(const struct unit_test_group *group, unit_test_block_counter_function count_blocks, const void *context) {
   if (group->name == NULL || group->run == NULL) {
     printf("[Failed] unit_test_run_groups(): a group has no name or no function.\n");
     return unit_test_internal_fail();
@@ -164,8 +168,8 @@ static int run_group(const struct unit_test_group *group, unit_test_block_counte
   int group_status = group->run();
   struct resource_use after = measure_use(count_blocks, context);
 
-  int has_passed = group_status == EXIT_SUCCESS && is_same_use(&before, &after);
-  const char *mark = (has_passed != 0) ? "Passed" : "Failed";
+  bool has_passed = group_status == EXIT_SUCCESS && is_same_use(&before, &after);
+  const char *mark = has_passed ? "Passed" : "Failed";
   const char *result = (group_status == EXIT_SUCCESS) ? "every check passed" : "a check failed";
   char blocks[USE_SIZE] = "";
   char files[USE_SIZE];
@@ -175,18 +179,18 @@ static int run_group(const struct unit_test_group *group, unit_test_block_counte
   describe_files(files, before.file_count, after.file_count);
   printf("[%s] %s: %s%s%s.\n", mark, group->name, result, blocks, files);
   unit_test_internal_write_out();
-  return (has_passed != 0) ? 0 : 1;
+  return has_passed ? 0 : 1;
 }
 
 /** {@inheritdoc} */
-int unit_test_run_groups(const struct unit_test_group *groups, size_t group_count, unit_test_block_counter_function count_blocks, const void *context) {
-  if (groups == NULL || group_count == 0) {
+int unit_test_run_groups(const struct unit_test_group *groups, size_t count, unit_test_block_counter_function count_blocks, const void *context) {
+  if (groups == NULL || count == 0) {
     printf("[Failed] unit_test_run_groups(): there is no group to run.\n");
     unit_test_internal_write_out();
     return EXIT_FAILURE;
   }
   int status = EXIT_SUCCESS;
-  for (size_t i = 0; i < group_count; i++) {
+  for (size_t i = 0; i < count; i++) {
     // The others run too, so that one run shows every group with a mistake.
     if (run_group(&groups[i], count_blocks, context) != 0) {
       status = EXIT_FAILURE;

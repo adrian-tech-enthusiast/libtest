@@ -20,6 +20,7 @@
 
 #include <stdlib.h>
 #include "../include/test.h"
+#include "../include/test_surroundings.h"
 #include "damaged_unit_tests.h"
 #include "error_unit_tests.h"
 #include "file_unit_tests.h"
@@ -70,7 +71,7 @@ int main(void) {
     return EXIT_FAILURE;
   }
   int group_status = unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]), NULL, NULL);
-  int leave_status = unit_test_leave_folder();
+  size_t leave_status = unit_test_leave_folder();
   if (folder_status != EXIT_SUCCESS || group_status != EXIT_SUCCESS || leave_status != 0) {
     return EXIT_FAILURE;
   }

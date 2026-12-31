@@ -18,8 +18,9 @@
  * @brief Mark an array before a call, and count what the call has changed in it.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
-#include "../include/test.h"
+#include "../include/test_arrays.h"
 
 /**
  * The byte of the mark. As a double, a float or an int, its repetition is a number that no
@@ -46,16 +47,16 @@ void unit_test_mark_values(void *values, size_t count, size_t value_size) {
  * @param size_t size
  *   The number of its bytes.
  *
- * @return int
- *   1 when it has; otherwise 0.
+ * @return bool
+ *   true when it has; otherwise false.
  */
-static int is_marked(const unsigned char *bytes, size_t size) {
+static bool is_marked(const unsigned char *bytes, size_t size) {
   for (size_t i = 0; i < size; i++) {
     if (bytes[i] != MARK) {
-      return 0;
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 /** {@inheritdoc} */

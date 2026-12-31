@@ -27,12 +27,18 @@
 #include <float.h>
 #include <locale.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "../include/test_arrays.h"
+#include "../include/test_damaged_texts.h"
+#include "../include/test_files.h"
+#include "../include/test_float.h"
+#include "../include/test_long_double.h"
+#include "../include/test_surroundings.h"
 #include "close_stream.h"
 
 /**
@@ -320,11 +326,21 @@ static const struct stream_case stream_cases[] = {
 /**
  * Print what a function returned, below the line that it printed.
  *
- * @param int result
+ * @param size_t result
  *   What it returned.
  */
-static void show(int result) {
-  printf("  %d\n", result);
+static void show(size_t result) {
+  printf("  %zu\n", result);
+}
+
+/**
+ * Print the exit code that some groups gave, below their lines.
+ *
+ * @param int exit_code
+ *   The exit code.
+ */
+static void show_exit_code(int exit_code) {
+  printf("  %d\n", exit_code);
 }
 
 /**
@@ -346,15 +362,13 @@ static void skip_bytes(FILE *stream, size_t count) {
  */
 static void show_reports(void) {
   printf("unit_test_report()\n");
-  int result = unit_test_report("example_add()", 1, "two numbers");
+  size_t result = unit_test_report("example_add()", true, "two numbers");
   show(result);
-  result = unit_test_report("example_add()", -1, "any number but 0 has passed");
+  result = unit_test_report("example_add()", false, "a sum that is too large");
   show(result);
-  result = unit_test_report("example_add()", 0, "a sum that is too large");
+  result = unit_test_report(NULL, true, "no subject");
   show(result);
-  result = unit_test_report(NULL, 1, "no subject");
-  show(result);
-  result = unit_test_report("example_add()", 1, NULL);
+  result = unit_test_report("example_add()", true, NULL);
   show(result);
 }
 
@@ -369,7 +383,7 @@ static void show_reports(void) {
 static void show_doubles(const struct value_case *cases, size_t case_count) {
   for (size_t i = 0; i < case_count; i++) {
     const struct value_case *line = &cases[i];
-    int result = unit_test_value(line->name, (double)line->actual, (double)line->expected, (double)line->tolerance);
+    size_t result = unit_test_value(line->name, (double)line->actual, (double)line->expected, (double)line->tolerance);
     show(result);
   }
 }
@@ -385,7 +399,7 @@ static void show_doubles(const struct value_case *cases, size_t case_count) {
 static void show_floats(const struct value_case *cases, size_t case_count) {
   for (size_t i = 0; i < case_count; i++) {
     const struct value_case *line = &cases[i];
-    int result = unit_test_valuef(line->name, line->actual, line->expected, line->tolerance);
+    size_t result = unit_test_valuef(line->name, line->actual, line->expected, line->tolerance);
     show(result);
   }
 }
@@ -401,7 +415,7 @@ static void show_floats(const struct value_case *cases, size_t case_count) {
 static void show_long_doubles(const struct value_case *cases, size_t case_count) {
   for (size_t i = 0; i < case_count; i++) {
     const struct value_case *line = &cases[i];
-    int result = unit_test_valuel(line->name, (long double)line->actual, (long double)line->expected, (long double)line->tolerance);
+    size_t result = unit_test_valuel(line->name, (long double)line->actual, (long double)line->expected, (long double)line->tolerance);
     show(result);
   }
 }
@@ -413,7 +427,7 @@ static void show_unit_test_value(void) {
   printf("\nunit_test_value()\n");
   show_doubles(value_cases, VALUE_COUNT);
   show_doubles(infinity_cases, INFINITY_COUNT);
-  int result = unit_test_value("the last digit of a double", 1 + DBL_EPSILON, 1, 0);
+  size_t result = unit_test_value("the last digit of a double", 1 + DBL_EPSILON, 1, 0);
   show(result);
   result = unit_test_value("a difference that is too large for a double", DBL_MAX, -DBL_MAX, DBL_MAX);
   show(result);
@@ -426,7 +440,7 @@ static void show_unit_test_valuef(void) {
   printf("\nunit_test_valuef()\n");
   show_floats(value_cases, VALUE_COUNT);
   show_floats(infinity_cases, INFINITY_COUNT);
-  int result = unit_test_valuef("a difference that is too large for a float", FLT_MAX, -FLT_MAX, FLT_MAX);
+  size_t result = unit_test_valuef("a difference that is too large for a float", FLT_MAX, -FLT_MAX, FLT_MAX);
   show(result);
 }
 
@@ -473,7 +487,7 @@ static void show_arrays(void) {
   };
   printf("\nunit_test_array()\n");
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    int result = unit_test_array(cases[i].name, cases[i].actual, cases[i].expected, cases[i].count, cases[i].tolerance);
+    size_t result = unit_test_array(cases[i].name, cases[i].actual, cases[i].expected, cases[i].count, cases[i].tolerance);
     show(result);
   }
 }
@@ -501,35 +515,7 @@ static void show_identical(void) {
   };
   printf("\nunit_test_identical()\n");
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    int result = unit_test_identical(cases[i].name, cases[i].actual, cases[i].expected, cases[i].count);
-    show(result);
-  }
-}
-
-/**
- * Compare the bits of arrays of floats.
- */
-static void show_identical_floats(void) {
-  const float numbers[] = {0.0F, 1, NAN};
-  const float same_numbers[] = {0.0F, 1, NAN};
-  const float other_numbers[] = {0.0F, 1 + FLT_EPSILON, 2};
-  const float signs[] = {-0.0F, 1, -NAN};
-  const struct float_array_case cases[] = {
-    {"the same bits", numbers, same_numbers, 3},
-    {"the same array twice", numbers, numbers, 3},
-    {"the same array of one number", numbers, numbers, 1},
-    {"the first of two differences", numbers, other_numbers, 3},
-    {"a difference behind the end", numbers, other_numbers, 1},
-    {"0.0 and -0.0", numbers, signs, 3},
-    {"not a number, with two signs", &numbers[1], &signs[1], 2},
-    {"no first array", NULL, numbers, 3},
-    {"no second array", numbers, NULL, 3},
-    {"no numbers", numbers, numbers, 0},
-    {NULL, numbers, same_numbers, 3},
-  };
-  printf("\nunit_test_identicalf()\n");
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    int result = unit_test_identicalf(cases[i].name, cases[i].first, cases[i].second, cases[i].count);
+    size_t result = unit_test_identical(cases[i].name, cases[i].actual, cases[i].expected, cases[i].count);
     show(result);
   }
 }
@@ -540,7 +526,7 @@ static void show_identical_floats(void) {
 static void show_texts(void) {
   printf("\nunit_test_text()\n");
   for (size_t i = 0; i < sizeof(text_cases) / sizeof(text_cases[0]); i++) {
-    int result = unit_test_text(text_cases[i].name, text_cases[i].actual, text_cases[i].expected);
+    size_t result = unit_test_text(text_cases[i].name, text_cases[i].actual, text_cases[i].expected);
     show(result);
   }
 }
@@ -552,10 +538,8 @@ static void show_texts(void) {
  *   The two texts.
  */
 static void show_stream_text(const struct text_case *line) {
-  size_t actual_length = (line->actual == NULL) ? 0 : strlen(line->actual);
-  size_t expected_length = (line->expected == NULL) ? 0 : strlen(line->expected);
-  FILE *stream = unit_test_open_text(line->actual, actual_length);
-  int result = unit_test_stream_text(line->name, stream, line->expected, expected_length);
+  FILE *stream = unit_test_open_text(line->actual);
+  size_t result = unit_test_stream_text(line->name, stream, line->expected);
   show(result);
   close_stream(stream);
 }
@@ -575,18 +559,18 @@ static void show_stream_texts(void) {
  * Compare a text with a stream that has a zero byte, and with a pipe that can't go back.
  */
 static void show_special_stream_texts(void) {
-  FILE *stream = unit_test_open_text("a\0b", 3);
-  int result = unit_test_stream_text("a zero byte is a byte like any other", stream, "a\0c", 3);
+  FILE *stream = unit_test_open_bytes("a\0b", 3);
+  size_t result = unit_test_stream_bytes("a zero byte is a byte like any other", stream, "a\0c", 3);
   show(result);
-  result = unit_test_stream_text("the same stream again, from its start", stream, "a\0b", 3);
+  result = unit_test_stream_bytes("the same stream again, from its start", stream, "a\0b", 3);
   show(result);
-  result = unit_test_stream_text("only the zero byte is too much", stream, "a", 1);
+  result = unit_test_stream_text("only the zero byte is too much", stream, "a");
   show(result);
   close_stream(stream);
 
-  stream = unit_test_open_pipe("xabc", 4);
+  stream = unit_test_open_pipe("xabc");
   skip_bytes(stream, 1);
-  result = unit_test_stream_text("a pipe is read from where it is", stream, "abd", 3);
+  result = unit_test_stream_text("a pipe is read from where it is", stream, "abd");
   show(result);
   close_stream(stream);
 }
@@ -597,23 +581,23 @@ static void show_special_stream_texts(void) {
 static void show_unreadable_stream_texts(void) {
   // The read behind the text fails, so nobody knows what the stream has there.
   int writing_end = -1;
-  FILE *stream = unit_test_open_unfinished_pipe("abc", 3, &writing_end);
-  int result = unit_test_stream_text("a read error behind the text", stream, "abc", 3);
+  FILE *stream = unit_test_open_unfinished_pipe("abc", &writing_end);
+  size_t result = unit_test_stream_text("a read error behind the text", stream, "abc");
   show(result);
-  result = unit_test_stream_text("the stream that failed", stream, "", 0);
+  result = unit_test_stream_text("the stream that failed", stream, "");
   show(result);
   close_stream(stream);
   close(writing_end);
 
-  stream = unit_test_open_unfinished_pipe("abc", 3, &writing_end);
-  result = unit_test_stream_text("a read error behind the difference", stream, "axc", 3);
+  stream = unit_test_open_unfinished_pipe("abc", &writing_end);
+  result = unit_test_stream_text("a read error behind the difference", stream, "axc");
   show(result);
   close_stream(stream);
   close(writing_end);
 
   // A folder can be opened, and fails when it is read.
   stream = fopen("/", "rb");
-  result = unit_test_stream_text("a folder", stream, "", 0);
+  result = unit_test_stream_text("a folder", stream, "");
   show(result);
   close_stream(stream);
 }
@@ -625,9 +609,9 @@ static void show_streams(void) {
   printf("\nunit_test_streams()\n");
   for (size_t i = 0; i < sizeof(stream_cases) / sizeof(stream_cases[0]); i++) {
     const struct stream_case *line = &stream_cases[i];
-    FILE *first = unit_test_open_text(line->first, line->first_length);
-    FILE *second = unit_test_open_text(line->second, line->second_length);
-    int result = unit_test_streams(line->name, first, second);
+    FILE *first = unit_test_open_bytes(line->first, line->first_length);
+    FILE *second = unit_test_open_bytes(line->second, line->second_length);
+    size_t result = unit_test_streams(line->name, first, second);
     show(result);
     close_stream(first);
     close_stream(second);
@@ -638,11 +622,11 @@ static void show_streams(void) {
  * Compare two files that were read before: both go back to their start.
  */
 static void show_used_files(void) {
-  FILE *first = unit_test_open_text("abc", 3);
-  FILE *second = unit_test_open_text("abd", 3);
+  FILE *first = unit_test_open_text("abc");
+  FILE *second = unit_test_open_text("abd");
   skip_bytes(first, 1);
   skip_bytes(second, 3);
-  int result = unit_test_streams("two files, from their start up to c and d", first, second);
+  size_t result = unit_test_streams("two files, from their start up to c and d", first, second);
   show(result);
   result = unit_test_streams("the same two files again", first, second);
   show(result);
@@ -654,11 +638,11 @@ static void show_used_files(void) {
  * Compare two pipes that were read before: both go on from where they are.
  */
 static void show_used_pipes(void) {
-  FILE *first = unit_test_open_pipe("xxabc", 5);
-  FILE *second = unit_test_open_pipe("yabd", 4);
+  FILE *first = unit_test_open_pipe("xxabc");
+  FILE *second = unit_test_open_pipe("yabd");
   skip_bytes(first, 2);
   skip_bytes(second, 1);
-  int result = unit_test_streams("two pipes, from where they are up to c and d", first, second);
+  size_t result = unit_test_streams("two pipes, from where they are up to c and d", first, second);
   show(result);
   result = unit_test_streams("both pipes are at their end now", first, second);
   show(result);
@@ -670,9 +654,9 @@ static void show_used_pipes(void) {
  * Compare a file with a folder, which can be opened, and fails when it is read.
  */
 static void show_unreadable_streams(void) {
-  FILE *file = unit_test_open_text("abc", 3);
+  FILE *file = unit_test_open_text("abc");
   FILE *folder = fopen("/", "rb");
-  int result = unit_test_streams("the first is a folder", folder, file);
+  size_t result = unit_test_streams("the first is a folder", folder, file);
   show(result);
   result = unit_test_streams("the first failed before", folder, file);
   show(result);
@@ -681,7 +665,7 @@ static void show_unreadable_streams(void) {
   clearerr(folder);
   result = unit_test_streams("the second is a folder", file, folder);
   show(result);
-  FILE *empty = unit_test_open_text("", 0);
+  FILE *empty = unit_test_open_text("");
   clearerr(folder);
   result = unit_test_streams("a folder and an empty file", folder, empty);
   show(result);
@@ -694,14 +678,14 @@ static void show_unreadable_streams(void) {
  * Compare streams that are missing, or one with itself.
  */
 static void show_refused_streams(void) {
-  FILE *file = unit_test_open_text("abc", 3);
-  int result = unit_test_streams("no first stream", NULL, file);
+  FILE *file = unit_test_open_text("abc");
+  size_t result = unit_test_streams("no first stream", NULL, file);
   show(result);
   result = unit_test_streams("no second stream", file, NULL);
   show(result);
 
   // Read in turns, its bytes would be two times "ab".
-  FILE *twice = unit_test_open_text("aabb", 4);
+  FILE *twice = unit_test_open_text("aabb");
   result = unit_test_streams("the same stream twice", twice, twice);
   show(result);
   result = unit_test_streams(NULL, file, twice);
@@ -843,12 +827,12 @@ static void show_good_groups(void) {
     {"the second good group", run_good_group},
   };
   printf("\nunit_test_run_groups()\n");
-  int result = unit_test_run_groups(groups, 2, NULL, NULL);
-  show(result);
-  result = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
-  show(result);
-  result = unit_test_run_groups(groups, 1, NULL, NULL);
-  show(result);
+  int exit_code = unit_test_run_groups(groups, 2, NULL, NULL);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_groups(groups, 1, NULL, NULL);
+  show_exit_code(exit_code);
 }
 
 /**
@@ -864,16 +848,16 @@ static void show_bad_groups(void) {
     {"it frees three", run_freeing_group},
     {"it is good again", run_good_group},
   };
-  int result = unit_test_run_groups(groups, 6, count_blocks, &used_blocks);
-  show(result);
-  result = unit_test_run_groups(&groups[1], 2, NULL, NULL);
-  show(result);
+  int exit_code = unit_test_run_groups(groups, 6, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_groups(&groups[1], 2, NULL, NULL);
+  show_exit_code(exit_code);
   const struct unit_test_group last_groups[] = {
     {"it is good", run_good_group},
     {"the last one fails", run_failing_group},
   };
-  result = unit_test_run_groups(last_groups, 2, NULL, NULL);
-  show(result);
+  exit_code = unit_test_run_groups(last_groups, 2, NULL, NULL);
+  show_exit_code(exit_code);
 }
 
 /**
@@ -885,11 +869,11 @@ static void show_file_groups(void) {
     {"it leaves a file", run_file_leaving_group},
     {"it is good after a file", run_good_group},
   };
-  int result = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
-  show(result);
+  int exit_code = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
   const struct unit_test_group closing_group = {"it closes a file", run_file_closing_group};
-  result = unit_test_run_groups(&closing_group, 1, NULL, NULL);
-  show(result);
+  exit_code = unit_test_run_groups(&closing_group, 1, NULL, NULL);
+  show_exit_code(exit_code);
 }
 
 /**
@@ -902,8 +886,8 @@ static void show_uncounted_groups(void) {
     {"the counter has stopped", run_good_group},
     {"the counter starts again", run_counter_starting_group},
   };
-  int result = unit_test_run_groups(groups, 3, count_blocks, &used_blocks);
-  show(result);
+  int exit_code = unit_test_run_groups(groups, 3, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
 }
 
 /**
@@ -915,12 +899,12 @@ static void show_refused_groups(void) {
     {"it has no function", NULL},
     {"it is good", run_good_group},
   };
-  int result = unit_test_run_groups(NULL, 1, NULL, NULL);
-  show(result);
-  result = unit_test_run_groups(groups, 0, NULL, NULL);
-  show(result);
-  result = unit_test_run_groups(groups, 3, NULL, NULL);
-  show(result);
+  int exit_code = unit_test_run_groups(NULL, 1, NULL, NULL);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_groups(groups, 0, NULL, NULL);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_groups(groups, 3, NULL, NULL);
+  show_exit_code(exit_code);
 }
 
 /**
@@ -933,14 +917,14 @@ static void show_refused_groups(void) {
  * @param void *context
  *   Not used.
  *
- * @return int
- *   Always 0.
+ * @return bool
+ *   Always true.
  */
-static int accept_every_text(const char *text, size_t length, void *context) {
+static bool accept_every_text(const char *text, size_t length, void *context) {
   (void)text;
   (void)length;
   (void)context;
-  return 0;
+  return true;
 }
 
 /**
@@ -951,23 +935,23 @@ struct failing_calls {
   /**
    * The first one.
    *
-   * @var int first.
+   * @var size_t first.
    */
-  int first;
+  size_t first;
 
   /**
    * The last one.
    *
-   * @var int last.
+   * @var size_t last.
    */
-  int last;
+  size_t last;
 
   /**
    * How many calls there were.
    *
-   * @var int count.
+   * @var size_t count.
    */
-  int count;
+  size_t count;
 };
 
 /**
@@ -980,15 +964,15 @@ struct failing_calls {
  * @param void *context
  *   The struct failing_calls.
  *
- * @return int
- *   1 for the calls that fail; otherwise 0.
+ * @return bool
+ *   false for the calls that fail; otherwise true.
  */
-static int fail_some_calls(const char *text, size_t length, void *context) {
+static bool fail_some_calls(const char *text, size_t length, void *context) {
   (void)text;
   (void)length;
   struct failing_calls *calls = context;
   calls->count++;
-  return calls->count >= calls->first && calls->count <= calls->last;
+  return calls->count < calls->first || calls->count > calls->last;
 }
 
 /**
@@ -1012,7 +996,7 @@ static const struct failing_calls damaged_cases[] = {
  */
 static void show_damaged_texts(void) {
   printf("\nunit_test_damaged_texts()\n");
-  int result = unit_test_damaged_texts("a CSV table", "id\n", 3, accept_every_text, NULL);
+  size_t result = unit_test_damaged_texts("a CSV table", "id\n", 3, accept_every_text, NULL);
   show(result);
   for (size_t i = 0; i < sizeof(damaged_cases) / sizeof(damaged_cases[0]); i++) {
     struct failing_calls calls = damaged_cases[i];
@@ -1112,8 +1096,8 @@ static const char *const array_mistake_names[ARRAY_MISTAKE_COUNT] = {"scale() wi
 static const struct unit_test_shared_array scale_arrays[] = {
   {.name = "the input", .count = 3},
   {.name = "the gain", .count = 2},
-  {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the input"},
-  {.name = "the sum", .count = 1, .is_written = 1},
+  {.name = "the output", .count = 3, .is_written = true, .in_place_of = "the input"},
+  {.name = "the sum", .count = 1, .is_written = true},
 };
 
 /**
@@ -1128,10 +1112,10 @@ static const struct unit_test_shared_array scale_arrays[] = {
  * @param size_t second
  *   The index of the other array.
  *
- * @return int
- *   1 when they do; otherwise 0.
+ * @return bool
+ *   true when they do; otherwise false.
  */
-static int are_seen_as_shared(enum array_mistake mistake, void *const *arrays, size_t first, size_t second) {
+static bool are_seen_as_shared(enum array_mistake mistake, void *const *arrays, size_t first, size_t second) {
   const double *first_start = arrays[first];
   const double *second_start = arrays[second];
   if (mistake == ARRAY_MISTAKE_LOOKS_AT_STARTS) {
@@ -1155,32 +1139,32 @@ static int are_seen_as_shared(enum array_mistake mistake, void *const *arrays, s
  * @param void *const *arrays
  *   The places of the input, the gain, the output and the sum.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   true when it does; otherwise false.
  */
-static int are_arrays_taken(enum array_mistake mistake, void *const *arrays) {
+static bool are_arrays_taken(enum array_mistake mistake, void *const *arrays) {
   if (mistake == ARRAY_MISTAKE_REFUSES_ALL) {
-    return 0;
+    return false;
   }
   if (mistake == ARRAY_MISTAKE_REFUSES_READING && are_seen_as_shared(mistake, arrays, 0, 1)) {
-    return 0;
+    return false;
   }
   if (mistake != ARRAY_MISTAKE_FORGETS_PAIR && are_seen_as_shared(mistake, arrays, 1, 2)) {
-    return 0;
+    return false;
   }
-  int is_one_place = (arrays[0] == arrays[2]);
-  if (is_one_place != 0 && mistake == ARRAY_MISTAKE_REFUSES_ONE_PLACE) {
-    return 0;
+  bool is_one_place = (arrays[0] == arrays[2]);
+  if (is_one_place && mistake == ARRAY_MISTAKE_REFUSES_ONE_PLACE) {
+    return false;
   }
-  if (is_one_place == 0 && are_seen_as_shared(mistake, arrays, 0, 2)) {
-    return 0;
+  if (!is_one_place && are_seen_as_shared(mistake, arrays, 0, 2)) {
+    return false;
   }
   for (size_t i = 0; i < 3; i++) {
     if (are_seen_as_shared(mistake, arrays, i, 3)) {
-      return 0;
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 /**
@@ -1214,10 +1198,10 @@ static void write_wrongly(enum array_mistake mistake, void *const *arrays) {
  * @param void *context
  *   The mistake: an enum array_mistake.
  *
- * @return int
- *   0 when the call is taken; 2 when it is refused.
+ * @return bool
+ *   true when the call is taken; false when it is refused.
  */
-static int scale(void *const *arrays, void *context) {
+static bool scale(void *const *arrays, void *context) {
   const enum array_mistake *mistake = context;
   const double *input = arrays[0];
   const double *gain = arrays[1];
@@ -1227,7 +1211,7 @@ static int scale(void *const *arrays, void *context) {
     output[0] = 9.0;
   }
   if (!are_arrays_taken(*mistake, arrays)) {
-    return 2;
+    return false;
   }
   double total = 0.0;
   for (size_t i = 0; i < 3; i++) {
@@ -1237,7 +1221,7 @@ static int scale(void *const *arrays, void *context) {
   }
   sum[0] = total;
   write_wrongly(*mistake, arrays);
-  return 0;
+  return true;
 }
 
 /**
@@ -1249,17 +1233,17 @@ static int scale(void *const *arrays, void *context) {
  * @param void *context
  *   Not used.
  *
- * @return int
- *   Always 0.
+ * @return bool
+ *   Always true.
  */
-static int repeat_first(void *const *arrays, void *context) {
+static bool repeat_first(void *const *arrays, void *context) {
   (void)context;
   double *output = arrays[0];
   const double *input = arrays[1];
   for (size_t i = 0; i < 3; i++) {
     output[i] = 2.0 * input[0];
   }
-  return 0;
+  return true;
 }
 
 /**
@@ -1270,17 +1254,17 @@ static int repeat_first(void *const *arrays, void *context) {
  * @param void *context
  *   Not used.
  *
- * @return int
- *   Always 0.
+ * @return bool
+ *   Always true.
  */
-static int repeat_first_float(void *const *arrays, void *context) {
+static bool repeat_first_float(void *const *arrays, void *context) {
   (void)context;
   float *output = arrays[0];
   const float *input = arrays[1];
   for (size_t i = 0; i < 3; i++) {
     output[i] = 2.0F * input[0];
   }
-  return 0;
+  return true;
 }
 
 /**
@@ -1291,24 +1275,24 @@ static int repeat_first_float(void *const *arrays, void *context) {
  * @param void *context
  *   Not used.
  *
- * @return int
- *   Always 0.
+ * @return bool
+ *   Always true.
  */
-static int repeat_first_long(void *const *arrays, void *context) {
+static bool repeat_first_long(void *const *arrays, void *context) {
   (void)context;
   long double *output = arrays[0];
   const long double *input = arrays[1];
   for (size_t i = 0; i < 3; i++) {
     output[i] = 2.0L * input[0];
   }
-  return 0;
+  return true;
 }
 
 /**
  * The arrays of these functions: the one that is written stands first.
  */
 static const struct unit_test_shared_array repeat_arrays[] = {
-  {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the input"},
+  {.name = "the output", .count = 3, .is_written = true, .in_place_of = "the input"},
   {.name = "the input", .count = 3},
 };
 
@@ -1329,11 +1313,11 @@ static void show_shared_memory(void) {
   for (int i = 0; i < ARRAY_MISTAKE_COUNT; i++) {
     enum array_mistake mistake = (enum array_mistake)i;
     const struct unit_test_shared_call call = {.name = array_mistake_names[i], .run = scale, .context = &mistake, .arrays = scale_arrays, .array_count = 4};
-    int result = unit_test_shared_memory(&call);
+    size_t result = unit_test_shared_memory(&call);
     show(result);
   }
   for (size_t i = 0; i < sizeof(repeat_calls) / sizeof(repeat_calls[0]); i++) {
-    int result = unit_test_shared_memory(&repeat_calls[i]);
+    size_t result = unit_test_shared_memory(&repeat_calls[i]);
     show(result);
   }
 }
@@ -1342,13 +1326,13 @@ static void show_shared_memory(void) {
  * Lists of arrays in which something is wrong.
  */
 static const struct unit_test_shared_array wrong_arrays[][3] = {
-  {{.count = 3}, {.name = "the output", .count = 3, .is_written = 1}, {.name = "the sum", .count = 1}},
-  {{.name = "the input", .count = 3}, {.count = 3, .is_written = 1}, {.name = "the sum", .count = 1}},
-  {{.name = "the input", .count = 3}, {.name = "the output", .count = 0, .is_written = 1}, {.name = "the sum", .count = 1}},
-  {{.name = "the input", .count = 3}, {.name = "the output", .count = SIZE_MAX, .is_written = 1}, {.name = "the sum", .count = 1}},
-  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = 1}, {.name = "the input", .count = 1}},
-  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the gain"}, {.name = "the sum", .count = 1}},
-  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = 1, .in_place_of = "the output"}, {.name = "the sum", .count = 1}},
+  {{.count = 3}, {.name = "the output", .count = 3, .is_written = true}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.count = 3, .is_written = true}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = 0, .is_written = true}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = SIZE_MAX, .is_written = true}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = true}, {.name = "the input", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = true, .in_place_of = "the gain"}, {.name = "the sum", .count = 1}},
+  {{.name = "the input", .count = 3}, {.name = "the output", .count = 3, .is_written = true, .in_place_of = "the output"}, {.name = "the sum", .count = 1}},
   {{.name = "the input", .count = 3}, {.name = "the gain", .count = 3}, {.name = "the sum", .count = 1}},
 };
 
@@ -1357,7 +1341,7 @@ static const struct unit_test_shared_array wrong_arrays[][3] = {
  */
 static void show_wrong_descriptions(void) {
   printf("\nunit_test_shared_memory(), with a wrong description\n");
-  int result = unit_test_shared_memory(NULL);
+  size_t result = unit_test_shared_memory(NULL);
   show(result);
   const struct unit_test_shared_call right_call = {.name = "scale()", .run = scale, .arrays = scale_arrays, .array_count = 4};
   struct unit_test_shared_call calls[] = {right_call, right_call, right_call, right_call, right_call, right_call};
@@ -1394,7 +1378,7 @@ static void show_refused_languages(void) {
   };
   printf("\nunit_test_enter_language()\n");
   for (size_t i = 0; i < sizeof(languages) / sizeof(languages[0]); i++) {
-    int result = unit_test_enter_language(languages[i][0], languages[i][1]);
+    size_t result = unit_test_enter_language(languages[i][0], languages[i][1]);
     show(result);
     const char *name = setlocale(LC_ALL, NULL);
     printf("  the language is \"%s\"\n", name);
@@ -1415,7 +1399,6 @@ int main(void) {
   show_unit_test_valuel();
   show_arrays();
   show_identical();
-  show_identical_floats();
   show_texts();
   show_stream_texts();
   show_special_stream_texts();

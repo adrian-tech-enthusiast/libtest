@@ -26,6 +26,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,6 +34,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "../include/test_files.h"
+#include "../include/test_surroundings.h"
 #include "error_unit_tests.h"
 #include "system_wrapper.h"
 
@@ -184,16 +187,16 @@ static int start_test(void) {
  * @param const char *name
  *   Which check it is.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int end_test(int real_errors, const char *expected, const char *name) {
+static size_t end_test(int real_errors, const char *expected, const char *name) {
   fflush(stderr);
   replace_errors(real_errors);
   size_t length = strlen(expected);
-  int is_right = unit_test_file_holds(OUTER_PATH, expected, length);
+  bool is_right = unit_test_has_file_bytes(OUTER_PATH, expected, length);
   remove(OUTER_PATH);
-  int failure_count = unit_test_report(TAKE, is_right, name);
+  size_t failure_count = unit_test_report(TAKE, is_right, name);
 
   // Only an empty folder can be removed.
   int status = rmdir(KEPT_FOLDER);
@@ -208,16 +211,16 @@ static int end_test(int real_errors, const char *expected, const char *name) {
  * @param char *path
  *   Receives its path: PATH_SIZE bytes; an empty text when there is none.
  *
- * @return int
+ * @return size_t
  *   How many files there are. With several, the path is the one of the last.
  */
-static int find_kept_file(char *path) {
+static size_t find_kept_file(char *path) {
   path[0] = '\0';
   DIR *folder = opendir(KEPT_FOLDER);
   if (folder == NULL) {
     return 0;
   }
-  int count = 0;
+  size_t count = 0;
   for (const struct dirent *entry = readdir(folder); entry != NULL; entry = readdir(folder)) {
     if (entry->d_name[0] != '.') {
       snprintf(path, PATH_SIZE, KEPT_FOLDER "/%s", entry->d_name);
@@ -234,11 +237,11 @@ static int find_kept_file(char *path) {
  * @param char *path
  *   Receives its path: PATH_SIZE bytes.
  *
- * @return int
+ * @return size_t
  *   0 on success; 1 when there isn't one file, or it can't be removed.
  */
-static int remove_kept_file(char *path) {
-  int file_count = find_kept_file(path);
+static size_t remove_kept_file(char *path) {
+  size_t file_count = find_kept_file(path);
   int status = remove(path);
   return (file_count == 1 && status == 0) ? 0 : 1;
 }
@@ -267,16 +270,16 @@ static long keep_text(const char *printed, char *text, size_t size) {
 /**
  * Check two calls, one after the other: one that prints, and one that prints nothing.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_two_calls(void) {
+static size_t check_two_calls(void) {
   int real_errors = start_test();
   char text[TEXT_SIZE] = "not empty";
   fputs("before, ", stderr);
   long length = keep_text("Error: no price.\n", text, sizeof(text));
   int text_order = strcmp(text, "Error: no price.\n");
-  int failure_count = unit_test_report(TAKE, length == 17 && text_order == 0, "the message of one call, letter by letter");
+  size_t failure_count = unit_test_report(TAKE, length == 17 && text_order == 0, "the message of one call, letter by letter");
   fputs("between, ", stderr);
   length = keep_text("", text, sizeof(text));
   failure_count += unit_test_report(TAKE, length == 0 && text[0] == '\0', "a call that prints nothing");
@@ -287,22 +290,24 @@ static int check_two_calls(void) {
 /**
  * Check a call that prints a zero byte, and the byte 0xFF.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_bytes(void) {
+static size_t check_bytes(void) {
   int real_errors = start_test();
-  int open_count = unit_test_count_open_files();
+  size_t open_count = 0;
+  size_t failure_count = unit_test_count_open_files(&open_count);
   char text[TEXT_SIZE] = "not empty";
   int status = unit_test_keep_errors(KEPT_FOLDER);
-  int failure_count = unit_test_report(KEEP, status == 0, "the errors are kept");
+  failure_count += unit_test_report(KEEP, status == 0, "the errors are kept");
   fwrite("a\0\xFF", 1, 3, stderr);
   long length = unit_test_take_errors(text, sizeof(text));
   int byte_order = memcmp(text, "a\0\xFF", 4);
   failure_count += unit_test_report(TAKE, length == 3 && byte_order == 0, "a zero byte inside, and the byte 0xFF");
   char path[PATH_SIZE];
-  int file_count = find_kept_file(path);
-  int next_count = unit_test_count_open_files();
+  size_t file_count = find_kept_file(path);
+  size_t next_count = 0;
+  failure_count += unit_test_count_open_files(&next_count);
   failure_count += unit_test_report(TAKE, file_count == 0 && next_count == open_count, "the file is removed, and nothing stays open");
   return failure_count + end_test(real_errors, "", "no byte reaches the standard error");
 }
@@ -311,21 +316,23 @@ static int check_bytes(void) {
  * Check the file for the errors: its name, and that a program which the test starts gets
  * no way around it.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_kept_file(void) {
+static size_t check_kept_file(void) {
   int real_errors = start_test();
-  int inherited_count = unit_test_count_inherited_files();
+  size_t inherited_count = 0;
+  size_t failure_count = unit_test_count_inherited_files(&inherited_count);
   int status = unit_test_keep_errors(KEPT_FOLDER);
-  int next_count = unit_test_count_inherited_files();
+  size_t next_count = 0;
+  failure_count += unit_test_count_inherited_files(&next_count);
   char path[PATH_SIZE];
-  int file_count = find_kept_file(path);
+  size_t file_count = find_kept_file(path);
   size_t path_length = strlen(path);
   int name_order = strncmp(path, KEPT_FOLDER "/errors-", 12);
   char text[TEXT_SIZE];
   long length = unit_test_take_errors(text, sizeof(text));
-  int failure_count = unit_test_report(KEEP, file_count == 1 && name_order == 0 && path_length == 18, "one file, such as errors-a1b2c3");
+  failure_count += unit_test_report(KEEP, file_count == 1 && name_order == 0 && path_length == 18, "one file, such as errors-a1b2c3");
   failure_count += unit_test_report(KEEP, status == 0 && length == 0 && next_count == inherited_count, "a program that the test starts doesn't get the way back");
   return failure_count + end_test(real_errors, "", "nothing of it reaches the standard error");
 }
@@ -354,20 +361,20 @@ static int crash_with_errors(void) {
  * Check two runs in the same folder: one that crashed, whose file stays, and one that
  * goes on.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_two_runs(void) {
+static size_t check_two_runs(void) {
   int real_errors = start_test();
   int crash_status = crash_with_errors();
   char crash_path[PATH_SIZE];
-  int file_count = find_kept_file(crash_path);
-  int failure_count = unit_test_report(KEEP, crash_status == 0 && file_count == 1, "the file stays when the program crashes");
+  size_t file_count = find_kept_file(crash_path);
+  size_t failure_count = unit_test_report(KEEP, crash_status == 0 && file_count == 1, "the file stays when the program crashes");
   char text[TEXT_SIZE] = "";
   long length = keep_text("this run", text, sizeof(text));
   int text_order = strcmp(text, "this run");
   failure_count += unit_test_report(TAKE, length == 8 && text_order == 0, "a run gets its own errors only");
-  int is_held = unit_test_file_holds(crash_path, "the other run", 13);
+  bool is_held = unit_test_has_file_bytes(crash_path, "the other run", 13);
   failure_count += unit_test_report(TAKE, is_held, "the file of the other run is still there");
   remove(crash_path);
   return failure_count + end_test(real_errors, "", "nothing of two runs reaches the standard error");
@@ -376,12 +383,12 @@ static int check_two_runs(void) {
 /**
  * Check a text that is longer than its room.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_rooms(void) {
+static size_t check_rooms(void) {
   int real_errors = start_test();
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(room_cases) / sizeof(room_cases[0]); i++) {
     const struct room_case *room = &room_cases[i];
     char text[TEXT_SIZE];
@@ -397,10 +404,10 @@ static int check_rooms(void) {
  * Check a standard error with a buffer: what waits in it belongs to the call that
  * wrote it.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_buffer(void) {
+static size_t check_buffer(void) {
   int real_errors = start_test();
   char buffer[BUFSIZ];
   setvbuf(stderr, buffer, _IOFBF, sizeof(buffer));
@@ -409,7 +416,7 @@ static int check_buffer(void) {
   long length = keep_text("kept", text, sizeof(text));
   fputs("after.", stderr);
   int text_order = strcmp(text, "kept");
-  int failure_count = unit_test_report(TAKE, length == 4 && text_order == 0, "only the errors of the call, with a buffer");
+  size_t failure_count = unit_test_report(TAKE, length == 4 && text_order == 0, "only the errors of the call, with a buffer");
   failure_count += end_test(real_errors, "before, after.", "what waited in the buffer goes to the standard error");
 
   // The buffer ends with this function.
@@ -420,20 +427,20 @@ static int check_buffer(void) {
 /**
  * Check a second start before the end, and an end without a start.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_order(void) {
+static size_t check_order(void) {
   int real_errors = start_test();
   char text[TEXT_SIZE] = "not empty";
   long length = unit_test_take_errors(text, sizeof(text));
-  int failure_count = unit_test_report(TAKE, length == -1 && text[0] == '\0', "nothing is kept: -1, and an empty text");
+  size_t failure_count = unit_test_report(TAKE, length == -1 && text[0] == '\0', "nothing is kept: -1, and an empty text");
 
   int status = unit_test_keep_errors(KEPT_FOLDER);
   fputs("one ", stderr);
   int second_status = unit_test_keep_errors(KEPT_FOLDER);
   char path[PATH_SIZE];
-  int file_count = find_kept_file(path);
+  size_t file_count = find_kept_file(path);
   failure_count += unit_test_report(KEEP, status == 0 && second_status == 1 && file_count == 1, "a second start is refused, and makes no file");
   fputs("two", stderr);
   length = unit_test_take_errors(text, sizeof(text));
@@ -445,13 +452,13 @@ static int check_order(void) {
 /**
  * Check what unit_test_keep_errors() refuses: nothing changes then.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_refused_starts(void) {
+static size_t check_refused_starts(void) {
   int real_errors = start_test();
-  int open_count = unit_test_count_open_files();
-  int failure_count = 0;
+  size_t open_count = 0;
+  size_t failure_count = unit_test_count_open_files(&open_count);
   for (size_t i = 0; i < sizeof(refused_start_cases) / sizeof(refused_start_cases[0]); i++) {
     const struct refused_start_case *line = &refused_start_cases[i];
     system_wrapper_fail(line->call);
@@ -460,8 +467,9 @@ static int check_refused_starts(void) {
     failure_count += unit_test_report(KEEP, status == 1, line->name);
   }
   char path[PATH_SIZE];
-  int file_count = find_kept_file(path);
-  int next_count = unit_test_count_open_files();
+  size_t file_count = find_kept_file(path);
+  size_t next_count = 0;
+  failure_count += unit_test_count_open_files(&next_count);
   failure_count += unit_test_report(KEEP, next_count == open_count && file_count == 0, "a refusal leaves no file behind, and none open");
   char text[TEXT_SIZE];
   long length = unit_test_take_errors(text, sizeof(text));
@@ -474,10 +482,10 @@ static int check_refused_starts(void) {
  * Check an empty text as the folder: joined with a name, it would be a path at the root,
  * where most users can't write. So the refusal alone doesn't show that the library asks.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_empty_folder(void) {
+static size_t check_empty_folder(void) {
   size_t names_before = system_wrapper_name_count();
   int status = unit_test_keep_errors("");
   size_t name_count = system_wrapper_name_count() - names_before;
@@ -488,13 +496,13 @@ static int check_empty_folder(void) {
  * Check a standard input that is closed: the way back doesn't take its place, where the
  * program would read from it.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_closed_input(void) {
+static size_t check_closed_input(void) {
   int real_input = dup(STDIN_FILENO);
   if (real_input == -1) {
-    return unit_test_report(KEEP, 0, "there is a standard input for the test");
+    return unit_test_report(KEEP, false, "there is a standard input for the test");
   }
   int real_errors = start_test();
   close(STDIN_FILENO);
@@ -504,7 +512,7 @@ static int check_closed_input(void) {
   long length = unit_test_take_errors(text, sizeof(text));
   dup2(real_input, STDIN_FILENO);
   close(real_input);
-  int failure_count = unit_test_report(KEEP, status == 0 && length == 0 && flags == -1, "a standard input that is closed stays closed");
+  size_t failure_count = unit_test_report(KEEP, status == 0 && length == 0 && flags == -1, "a standard input that is closed stays closed");
   return failure_count + end_test(real_errors, "", "nothing reaches the standard error with a closed input");
 }
 
@@ -512,32 +520,32 @@ static int check_closed_input(void) {
  * Check a standard error that is closed: it has no way back, and the file doesn't take
  * its place.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_closed_errors(void) {
+static size_t check_closed_errors(void) {
   int real_errors = start_test();
   int error_number = fileno(stderr);
   close(error_number);
   int status = unit_test_keep_errors(KEPT_FOLDER);
   char path[PATH_SIZE];
-  int file_count = find_kept_file(path);
-  int failure_count = unit_test_report(KEEP, status == 1 && file_count == 0, "a standard error that is closed, and no file is made");
+  size_t file_count = find_kept_file(path);
+  size_t failure_count = unit_test_report(KEEP, status == 1 && file_count == 0, "a standard error that is closed, and no file is made");
   return failure_count + end_test(real_errors, "", "nothing reaches a standard error that is closed");
 }
 
 /**
  * Check an end that has no room for the text: the standard error is back all the same.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_missing_rooms(void) {
+static size_t check_missing_rooms(void) {
   int real_errors = start_test();
   long length = keep_text("lost", NULL, TEXT_SIZE);
   char path[PATH_SIZE];
-  int file_count = find_kept_file(path);
-  int failure_count = unit_test_report(TAKE, length == -1 && file_count == 0, "no text, and the file is removed");
+  size_t file_count = find_kept_file(path);
+  size_t failure_count = unit_test_report(TAKE, length == -1 && file_count == 0, "no text, and the file is removed");
   int status = unit_test_keep_errors(KEPT_FOLDER);
   failure_count += unit_test_report(TAKE, status == 0, "without a text, the standard error comes back too");
   char text[TEXT_SIZE] = "not empty";
@@ -550,21 +558,21 @@ static int check_missing_rooms(void) {
 /**
  * Check a file for the errors that is gone, and a folder in its place.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_lost_files(void) {
+static size_t check_lost_files(void) {
   int real_errors = start_test();
   char text[TEXT_SIZE] = "not empty";
   char path[PATH_SIZE];
   int status = unit_test_keep_errors(KEPT_FOLDER);
-  status += remove_kept_file(path);
+  status += (remove_kept_file(path) == 0) ? 0 : 1;
   long length = unit_test_take_errors(text, sizeof(text));
-  int failure_count = unit_test_report(TAKE, status == 0 && length == -1 && text[0] == '\0', "a file that is gone");
+  size_t failure_count = unit_test_report(TAKE, status == 0 && length == -1 && text[0] == '\0', "a file that is gone");
 
   text[0] = 'n';
   status = unit_test_keep_errors(KEPT_FOLDER);
-  status += remove_kept_file(path);
+  status += (remove_kept_file(path) == 0) ? 0 : 1;
 
   // A folder can be opened, and fails only when it is read.
   status += mkdir(path, S_IRWXU);
@@ -577,20 +585,22 @@ static int check_lost_files(void) {
 /**
  * Check a file for the errors that fails in the middle.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_unfinished_file(void) {
+static size_t check_unfinished_file(void) {
   int real_errors = start_test();
-  int open_count = unit_test_count_open_files();
+  size_t open_count = 0;
+  size_t failure_count = unit_test_count_open_files(&open_count);
   int writing_end = -1;
-  FILE *unfinished = unit_test_open_unfinished_pipe("half", 4, &writing_end);
+  FILE *unfinished = unit_test_open_unfinished_pipe("half", &writing_end);
   system_wrapper_give(unfinished);
   char text[TEXT_SIZE] = "not empty";
   long length = keep_text("", text, sizeof(text));
-  int failure_count = unit_test_report(TAKE, unfinished != NULL && length == -1 && text[0] == '\0', "a file that fails in the middle leaves no text");
+  failure_count += unit_test_report(TAKE, unfinished != NULL && length == -1 && text[0] == '\0', "a file that fails in the middle leaves no text");
   close(writing_end);
-  int next_count = unit_test_count_open_files();
+  size_t next_count = 0;
+  failure_count += unit_test_count_open_files(&next_count);
   failure_count += unit_test_report(TAKE, next_count == open_count, "nothing stays open after a file that can't be read");
   return failure_count + end_test(real_errors, "", "nothing of an unreadable file reaches the standard error");
 }
@@ -598,10 +608,10 @@ static int check_unfinished_file(void) {
 /**
  * Check a disk that is full: the errors are lost, and the call says so.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_full_disk(void) {
+static size_t check_full_disk(void) {
   int real_errors = start_test();
   char text[TEXT_SIZE] = "not empty";
   int status = unit_test_keep_errors(KEPT_FOLDER);
@@ -609,9 +619,9 @@ static int check_full_disk(void) {
   replace_errors(full_disk);
   fputs("no room", stderr);
   long length = unit_test_take_errors(text, sizeof(text));
-  int has_error = ferror(stderr);
-  int failure_count = unit_test_report(TAKE, status == 0 && length == -1 && text[0] == '\0', "a full disk is told");
-  failure_count += unit_test_report(TAKE, has_error == 0, "a full disk is forgotten");
+  bool has_error = (ferror(stderr) != 0);
+  size_t failure_count = unit_test_report(TAKE, status == 0 && length == -1 && text[0] == '\0', "a full disk is told");
+  failure_count += unit_test_report(TAKE, !has_error, "a full disk is forgotten");
 
   // Nothing can be read from the standard error, so this leaves a failure in it.
   int character = fgetc(stderr);
@@ -623,17 +633,17 @@ static int check_full_disk(void) {
 /**
  * Check a system that refuses to write the buffer, or to bring the standard error back.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_system_failures(void) {
+static size_t check_system_failures(void) {
   int real_errors = start_test();
   char text[TEXT_SIZE] = "not empty";
   int status = unit_test_keep_errors(KEPT_FOLDER);
   system_wrapper_fail(SYSTEM_CALL_FFLUSH);
   long length = unit_test_take_errors(text, sizeof(text));
   system_wrapper_fail(SYSTEM_CALL_NONE);
-  int failure_count = unit_test_report(TAKE, status == 0 && length == -1 && text[0] == '\0', "a text that is still in the buffer can't be written");
+  size_t failure_count = unit_test_report(TAKE, status == 0 && length == -1 && text[0] == '\0', "a text that is still in the buffer can't be written");
 
   status = unit_test_keep_errors(KEPT_FOLDER);
   fputs("kept", stderr);
@@ -649,7 +659,7 @@ static int check_system_failures(void) {
 
 /** {@inheritdoc} */
 int run_error_unit_tests(void) {
-  int failure_count = check_two_calls();
+  size_t failure_count = check_two_calls();
   failure_count += check_bytes();
   failure_count += check_kept_file();
   failure_count += check_two_runs();
@@ -666,7 +676,7 @@ int run_error_unit_tests(void) {
   failure_count += check_full_disk();
   failure_count += check_system_failures();
   if (failure_count > 0) {
-    printf("%d checks of the errors failed.\n", failure_count);
+    printf("%zu checks of the errors failed.\n", failure_count);
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

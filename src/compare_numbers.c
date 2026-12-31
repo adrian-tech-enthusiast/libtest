@@ -21,9 +21,12 @@
 
 #include <float.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
+#include "../include/test_float.h"
+#include "../include/test_long_double.h"
 #include "check.h"
 
 /**
@@ -68,10 +71,10 @@ struct comparison {
  * @param const struct comparison *comparison
  *   The two numbers, and the tolerance.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed; otherwise 1.
  */
-static int check_comparison(const char *name, const struct comparison *comparison) {
+static size_t check_comparison(const char *name, const struct comparison *comparison) {
   if (unit_test_is_close(comparison->actual, comparison->expected, comparison->tolerance)) {
     return unit_test_internal_pass(name);
   }
@@ -81,7 +84,7 @@ static int check_comparison(const char *name, const struct comparison *compariso
 }
 
 /** {@inheritdoc} */
-int unit_test_value(const char *name, double actual, double expected, double tolerance) {
+size_t unit_test_value(const char *name, double actual, double expected, double tolerance) {
   if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
@@ -90,7 +93,7 @@ int unit_test_value(const char *name, double actual, double expected, double tol
 }
 
 /** {@inheritdoc} */
-int unit_test_valuef(const char *name, float actual, float expected, float tolerance) {
+size_t unit_test_valuef(const char *name, float actual, float expected, float tolerance) {
   if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
@@ -101,7 +104,7 @@ int unit_test_valuef(const char *name, float actual, float expected, float toler
 }
 
 /** {@inheritdoc} */
-int unit_test_valuel(const char *name, long double actual, long double expected, long double tolerance) {
+size_t unit_test_valuel(const char *name, long double actual, long double expected, long double tolerance) {
   if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
     return 1;
   }
@@ -113,62 +116,61 @@ int unit_test_valuel(const char *name, long double actual, long double expected,
 }
 
 /** {@inheritdoc} */
-int unit_test_is_same_number(double first, double second) {
+bool unit_test_is_same_number(double first, double second) {
   if (isnan(first) || isnan(second)) {
     return isnan(first) && isnan(second);
   }
 
-  // signbit() gives any number but 0 for a minus.
-  int is_first_negative = signbit(first) ? 1 : 0;
-  int is_second_negative = signbit(second) ? 1 : 0;
+  bool is_first_negative = signbit(first);
+  bool is_second_negative = signbit(second);
   return first == second && is_first_negative == is_second_negative;
 }
 
 /** {@inheritdoc} */
-int unit_test_is_same_numberf(float first, float second) {
+bool unit_test_is_same_numberf(float first, float second) {
   // A double holds every float, with its sign.
   return unit_test_is_same_number((double)first, (double)second);
 }
 
 /** {@inheritdoc} */
-int unit_test_is_same_numberl(long double first, long double second) {
+bool unit_test_is_same_numberl(long double first, long double second) {
   if (isnan(first) || isnan(second)) {
     return isnan(first) && isnan(second);
   }
-  int is_first_negative = signbit(first) ? 1 : 0;
-  int is_second_negative = signbit(second) ? 1 : 0;
+  bool is_first_negative = signbit(first);
+  bool is_second_negative = signbit(second);
   return first == second && is_first_negative == is_second_negative;
 }
 
 /** {@inheritdoc} */
-int unit_test_is_close(double actual, double expected, double tolerance) {
+bool unit_test_is_close(double actual, double expected, double tolerance) {
   if (!unit_test_internal_is_tolerance(tolerance)) {
-    return 0;
+    return false;
   }
 
   // When only the first one is not a number, each comparison below says no.
   if (isnan(expected)) {
-    return isnan(actual) ? 1 : 0;
+    return isnan(actual);
   }
 
   // The difference of two infinities is not a number, so they are compared first.
   if (actual == expected) {
-    return 1;
+    return true;
   }
   double difference = fabs(actual - expected);
   return difference <= tolerance;
 }
 
 /** {@inheritdoc} */
-int unit_test_is_closel(long double actual, long double expected, long double tolerance) {
+bool unit_test_is_closel(long double actual, long double expected, long double tolerance) {
   if (!unit_test_internal_is_tolerance(tolerance)) {
-    return 0;
+    return false;
   }
   if (isnan(expected)) {
-    return isnan(actual) ? 1 : 0;
+    return isnan(actual);
   }
   if (actual == expected) {
-    return 1;
+    return true;
   }
   long double difference = fabsl(actual - expected);
   return difference <= tolerance;

@@ -26,10 +26,12 @@
 
 #include <errno.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
-#include "../include/test.h"
+#include "../include/test_files.h"
+#include "../include/test_surroundings.h"
 
 /**
  * The limit before unit_test_limit_file_size().
@@ -42,9 +44,9 @@ static struct rlimit earlier_limit;
 static struct sigaction earlier_action;
 
 /**
- * 1 while a limit is set; otherwise 0.
+ * true while a limit is set; otherwise false.
  */
-static int is_limit_set = 0;
+static bool is_limit_set = false;
 
 /** {@inheritdoc} */
 int unit_test_file_exists(const char *path) {
@@ -62,7 +64,7 @@ int unit_test_file_exists(const char *path) {
 
 /** {@inheritdoc} */
 int unit_test_limit_file_size(size_t size) {
-  if (is_limit_set != 0 || getrlimit(RLIMIT_FSIZE, &earlier_limit) != 0) {
+  if (is_limit_set || getrlimit(RLIMIT_FSIZE, &earlier_limit) != 0) {
     return 1;
   }
   const struct rlimit limit = {.rlim_cur = (rlim_t)size, .rlim_max = earlier_limit.rlim_max};
@@ -75,7 +77,7 @@ int unit_test_limit_file_size(size_t size) {
 
   // It fails only for a signal that no program may ignore.
   (void)sigaction(SIGXFSZ, &ignored, &earlier_action);
-  is_limit_set = 1;
+  is_limit_set = true;
   return 0;
 }
 
@@ -83,9 +85,9 @@ int unit_test_limit_file_size(size_t size) {
 int unit_test_lift_file_limit(void) {
   int error = errno;
   int status = 1;
-  if (is_limit_set != 0 && setrlimit(RLIMIT_FSIZE, &earlier_limit) == 0) {
+  if (is_limit_set && setrlimit(RLIMIT_FSIZE, &earlier_limit) == 0) {
     (void)sigaction(SIGXFSZ, &earlier_action, NULL); // As above.
-    is_limit_set = 0;
+    is_limit_set = false;
     status = 0;
   }
   errno = error;

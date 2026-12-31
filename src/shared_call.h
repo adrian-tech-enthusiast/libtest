@@ -22,7 +22,7 @@
 #define SHARED_CALL_H
 
 #include <stddef.h>
-#include "../include/test.h"
+#include "../include/test_arrays.h"
 
 /**
  * The most arrays of a call.
@@ -59,9 +59,9 @@ size_t unit_test_internal_find_shared_array(const struct unit_test_shared_call *
  * @param const struct unit_test_shared_call *call
  *   The call, or NULL.
  *
- * @return int
+ * @return size_t
  *   0 when it is right; otherwise 1.
  */
-int unit_test_internal_refuse_shared_call(const struct unit_test_shared_call *call);
+size_t unit_test_internal_refuse_shared_call(const struct unit_test_shared_call *call);
 
 #endif // SHARED_CALL_H

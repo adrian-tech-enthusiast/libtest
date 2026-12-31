@@ -21,9 +21,13 @@
 
 #include <float.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
+#include "../include/test_float.h"
+#include "../include/test_long_double.h"
+#include "../include/test_numbers.h"
 #include "number_unit_tests.h"
 
 /**
@@ -58,52 +62,52 @@ struct pair_case {
   float second;
 
   /**
-   * 1 when they are the same; otherwise 0.
+   * true when they are the same; otherwise false.
    *
-   * @var int is_same.
+   * @var bool is_same.
    */
-  int is_same;
+  bool is_same;
 };
 
 /**
  * The pairs.
  */
 static const struct pair_case pair_cases[] = {
-  {"a number and itself", 1.5F, 1.5F, 1},
-  {"two numbers", 1.5F, 2.5F, 0},
-  {"a number and the next one", 1, 1 + FLT_EPSILON, 0},
-  {"a number and its negative", 1.5F, -1.5F, 0},
-  {"0.0 and 0.0", 0.0F, 0.0F, 1},
-  {"-0.0 and -0.0", -0.0F, -0.0F, 1},
-  {"0.0 and -0.0", 0.0F, -0.0F, 0},
-  {"-0.0 and 0.0", -0.0F, 0.0F, 0},
-  {"an infinity and itself", INFINITY, INFINITY, 1},
-  {"the two infinities", INFINITY, -INFINITY, 0},
-  {"not a number, twice", NAN, NAN, 1},
-  {"not a number, with two signs", NAN, -NAN, 1},
-  {"not a number, and a number", NAN, 1.5F, 0},
-  {"a number, and not a number", 1.5F, NAN, 0},
+  {"a number and itself", 1.5F, 1.5F, true},
+  {"two numbers", 1.5F, 2.5F, false},
+  {"a number and the next one", 1, 1 + FLT_EPSILON, false},
+  {"a number and its negative", 1.5F, -1.5F, false},
+  {"0.0 and 0.0", 0.0F, 0.0F, true},
+  {"-0.0 and -0.0", -0.0F, -0.0F, true},
+  {"0.0 and -0.0", 0.0F, -0.0F, false},
+  {"-0.0 and 0.0", -0.0F, 0.0F, false},
+  {"an infinity and itself", INFINITY, INFINITY, true},
+  {"the two infinities", INFINITY, -INFINITY, false},
+  {"not a number, twice", NAN, NAN, true},
+  {"not a number, with two signs", NAN, -NAN, true},
+  {"not a number, and a number", NAN, 1.5F, false},
+  {"a number, and not a number", 1.5F, NAN, false},
 };
 
 /**
  * Check the three functions with each pair.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_pairs(void) {
-  int failure_count = 0;
+static size_t check_pairs(void) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(pair_cases) / sizeof(pair_cases[0]); i++) {
     const struct pair_case *line = &pair_cases[i];
-    int is_same = unit_test_is_same_number((double)line->first, (double)line->second);
+    bool is_same = unit_test_is_same_number((double)line->first, (double)line->second);
     failure_count += unit_test_report("unit_test_is_same_number()", is_same == line->is_same, line->name);
     is_same = unit_test_is_same_numberf(line->first, line->second);
     failure_count += unit_test_report("unit_test_is_same_numberf()", is_same == line->is_same, line->name);
     is_same = unit_test_is_same_numberl((long double)line->first, (long double)line->second);
     failure_count += unit_test_report("unit_test_is_same_numberl()", is_same == line->is_same, line->name);
   }
-  int is_same = unit_test_is_same_number(1, 1 + DBL_EPSILON);
-  failure_count += unit_test_report("unit_test_is_same_number()", is_same == 0, "the last digit of a double");
+  bool is_same = unit_test_is_same_number(1, 1 + DBL_EPSILON);
+  failure_count += unit_test_report("unit_test_is_same_number()", !is_same, "the last digit of a double");
   return failure_count;
 }
 
@@ -111,21 +115,21 @@ static int check_pairs(void) {
  * Check that a long double keeps the digits that a double doesn't have. Where they don't
  * exist, there is nothing to check.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_long_doubles(void) {
+static size_t check_long_doubles(void) {
   double epsilon = unit_test_long_double_epsilon();
   if (epsilon == DBL_EPSILON) {
     printf("A long double has only the digits of a double here, so its last ones are not checked.\n");
     return 0;
   }
-  int is_same = unit_test_is_same_numberl(1, 1 + LDBL_EPSILON);
-  int failure_count = unit_test_report("unit_test_is_same_numberl()", is_same == 0, "the last digit of a long double");
+  bool is_same = unit_test_is_same_numberl(1, 1 + LDBL_EPSILON);
+  size_t failure_count = unit_test_report("unit_test_is_same_numberl()", !is_same, "the last digit of a long double");
 
   // As a double, the difference would be as large as the tolerance.
-  int is_close = unit_test_is_closel(1 + LDBL_EPSILON, 0, 1);
-  failure_count += unit_test_report("unit_test_is_closel()", is_close == 0, "a difference whose last digit a double would lose");
+  bool is_close = unit_test_is_closel(1 + LDBL_EPSILON, 0, 1);
+  failure_count += unit_test_report("unit_test_is_closel()", !is_close, "a difference whose last digit a double would lose");
 
   // It is a little more than half a step of a double above 1. A double would round it
   // up to the whole step, which is more than the tolerance.
@@ -168,50 +172,50 @@ struct close_case {
   double tolerance;
 
   /**
-   * 1 when they are close; otherwise 0.
+   * true when they are close; otherwise false.
    *
-   * @var int is_close.
+   * @var bool is_close.
    */
-  int is_close;
+  bool is_close;
 };
 
 /**
  * The pairs with a tolerance.
  */
 static const struct close_case close_cases[] = {
-  {"the same number, and the tolerance 0", 1.5, 1.5, 0, 1},
-  {"another number, and the tolerance 0", 1.5, 1.25, 0, 0},
-  {"a difference below the tolerance", 1.5, 1.25, 0.5, 1},
-  {"a difference as large as the tolerance", 1.5, 1.25, 0.25, 1},
-  {"a difference above the tolerance", 1.5, 1, 0.25, 0},
-  {"a number below the expected one by the tolerance", 1, 1.25, 0.25, 1},
-  {"a number below the expected one by more", 1, 1.5, 0.25, 0},
-  {"the two zeros", 0.0, -0.0, 0, 1},
-  {"not a number, twice", NAN, NAN, 0, 1},
-  {"not a number, where a number is expected", NAN, 1.5, 100, 0},
-  {"a number, where none is expected", 1.5, NAN, 100, 0},
-  {"an infinity and itself", INFINITY, INFINITY, 0, 1},
-  {"the two infinities", INFINITY, -INFINITY, 100, 0},
-  {"an infinity, where a number is expected", INFINITY, 1.5, 100, 0},
-  {"a number, where an infinity is expected", 1.5, INFINITY, 100, 0},
-  {"an infinite tolerance", 1.5, 1.5, INFINITY, 0},
-  {"an infinite tolerance, and an infinity where a number is expected", INFINITY, 1.5, INFINITY, 0},
-  {"a tolerance below 0", 1.5, 1.5, -0.25, 0},
-  {"a tolerance that isn't a number", 1.5, 1.5, NAN, 0},
-  {"a tolerance that isn't a number, and not a number twice", NAN, NAN, NAN, 0},
+  {"the same number, and the tolerance 0", 1.5, 1.5, 0, true},
+  {"another number, and the tolerance 0", 1.5, 1.25, 0, false},
+  {"a difference below the tolerance", 1.5, 1.25, 0.5, true},
+  {"a difference as large as the tolerance", 1.5, 1.25, 0.25, true},
+  {"a difference above the tolerance", 1.5, 1, 0.25, false},
+  {"a number below the expected one by the tolerance", 1, 1.25, 0.25, true},
+  {"a number below the expected one by more", 1, 1.5, 0.25, false},
+  {"the two zeros", 0.0, -0.0, 0, true},
+  {"not a number, twice", NAN, NAN, 0, true},
+  {"not a number, where a number is expected", NAN, 1.5, 100, false},
+  {"a number, where none is expected", 1.5, NAN, 100, false},
+  {"an infinity and itself", INFINITY, INFINITY, 0, true},
+  {"the two infinities", INFINITY, -INFINITY, 100, false},
+  {"an infinity, where a number is expected", INFINITY, 1.5, 100, false},
+  {"a number, where an infinity is expected", 1.5, INFINITY, 100, false},
+  {"an infinite tolerance", 1.5, 1.5, INFINITY, false},
+  {"an infinite tolerance, and an infinity where a number is expected", INFINITY, 1.5, INFINITY, false},
+  {"a tolerance below 0", 1.5, 1.5, -0.25, false},
+  {"a tolerance that isn't a number", 1.5, 1.5, NAN, false},
+  {"a tolerance that isn't a number, and not a number twice", NAN, NAN, NAN, false},
 };
 
 /**
  * Check both functions with each pair.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_close_numbers(void) {
-  int failure_count = 0;
+static size_t check_close_numbers(void) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(close_cases) / sizeof(close_cases[0]); i++) {
     const struct close_case *line = &close_cases[i];
-    int is_close = unit_test_is_close(line->actual, line->expected, line->tolerance);
+    bool is_close = unit_test_is_close(line->actual, line->expected, line->tolerance);
     failure_count += unit_test_report("unit_test_is_close()", is_close == line->is_close, line->name);
     is_close = unit_test_is_closel((long double)line->actual, (long double)line->expected, (long double)line->tolerance);
     failure_count += unit_test_report("unit_test_is_closel()", is_close == line->is_close, line->name);
@@ -222,41 +226,41 @@ static int check_close_numbers(void) {
 /**
  * Check the arrays that are the same, and those that differ or can't show anything.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_same_arrays(void) {
+static size_t check_same_arrays(void) {
   const double numbers[] = {1.5, -0.0, NAN, INFINITY};
   const double same_numbers[] = {1.5, -0.0, NAN, INFINITY};
   const double other_zero[] = {1.5, 0.0, NAN, INFINITY};
   const double other_end[] = {1.5, -0.0, NAN, DBL_MAX};
-  int are_same = unit_test_are_same_numbers(numbers, same_numbers, 4);
-  int failure_count = unit_test_report(ARE_SAME, are_same != 0, "a zero with its sign, not a number, and an infinity");
+  bool are_same = unit_test_are_same_numbers(numbers, same_numbers, 4);
+  size_t failure_count = unit_test_report(ARE_SAME, are_same, "a zero with its sign, not a number, and an infinity");
   are_same = unit_test_are_same_numbers(numbers, other_zero, 4);
-  failure_count += unit_test_report(ARE_SAME, are_same == 0, "a zero with another sign");
+  failure_count += unit_test_report(ARE_SAME, !are_same, "a zero with another sign");
   are_same = unit_test_are_same_numbers(numbers, other_end, 4);
-  failure_count += unit_test_report(ARE_SAME, are_same == 0, "the last number differs");
+  failure_count += unit_test_report(ARE_SAME, !are_same, "the last number differs");
   are_same = unit_test_are_same_numbers(numbers, other_end, 3);
-  failure_count += unit_test_report(ARE_SAME, are_same != 0, "the number behind the count isn't compared");
+  failure_count += unit_test_report(ARE_SAME, are_same, "the number behind the count isn't compared");
   are_same = unit_test_are_same_numbers(numbers, same_numbers, 0);
-  failure_count += unit_test_report(ARE_SAME, are_same == 0, "no numbers");
+  failure_count += unit_test_report(ARE_SAME, !are_same, "no numbers");
   are_same = unit_test_are_same_numbers(numbers, numbers, 4);
-  failure_count += unit_test_report(ARE_SAME, are_same == 0, "an array and itself");
+  failure_count += unit_test_report(ARE_SAME, !are_same, "an array and itself");
   are_same = unit_test_are_same_numbers(NULL, same_numbers, 4);
-  failure_count += unit_test_report(ARE_SAME, are_same == 0, "no first array");
+  failure_count += unit_test_report(ARE_SAME, !are_same, "no first array");
   are_same = unit_test_are_same_numbers(numbers, NULL, 4);
-  return failure_count + unit_test_report(ARE_SAME, are_same == 0, "no second array");
+  return failure_count + unit_test_report(ARE_SAME, !are_same, "no second array");
 }
 
 /**
  * Check the tolerance that is a part of the expected number.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_tolerance(void) {
+static size_t check_tolerance(void) {
   long double tolerance = unit_test_tolerance(1000, 0.25);
-  int failure_count = unit_test_valuel("unit_test_tolerance(): a quarter of 1000", tolerance, 250, 0);
+  size_t failure_count = unit_test_valuel("unit_test_tolerance(): a quarter of 1000", tolerance, 250, 0);
   tolerance = unit_test_tolerance(-1000, 0.25);
   failure_count += unit_test_valuel("unit_test_tolerance(): a quarter of -1000", tolerance, 250, 0);
   tolerance = unit_test_tolerance(1000, 0);
@@ -275,16 +279,16 @@ static int check_tolerance(void) {
  * Check the distance to the next long double: 1 and the distance are more than 1, and 1 and half
  * of it are rounded back to 1.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_long_double_epsilon(void) {
+static size_t check_long_double_epsilon(void) {
   // The number comes from a text: gcc would work the sums out itself, with all digits.
   long double one = strtold("1", NULL);
   long double epsilon = (long double)unit_test_long_double_epsilon();
   long double next = one + epsilon;
   long double rounded = one + (epsilon / 2);
-  int is_right = next > one && rounded == one;
+  bool is_right = next > one && rounded == one;
   return unit_test_report("unit_test_long_double_epsilon()", is_right, "it is the distance from 1 to the next long double");
 }
 
@@ -292,10 +296,10 @@ static int check_long_double_epsilon(void) {
  * Check the planned numbers: their order, the start from the first one again, and how
  * often one was asked for.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_planned_numbers(void) {
+static size_t check_planned_numbers(void) {
   const double numbers[] = {0.25, 0.75, 0.5};
   struct unit_test_planned_numbers planned = {.numbers = numbers, .count = 3};
   double given[7];
@@ -303,35 +307,35 @@ static int check_planned_numbers(void) {
     given[i] = unit_test_next_number(&planned);
   }
   const double expected[] = {0.25, 0.75, 0.5, 0.25, 0.75, 0.5, 0.25};
-  int failure_count = unit_test_identical("unit_test_next_number(): the numbers in their order, again and again", given, expected, 7);
+  size_t failure_count = unit_test_identical("unit_test_next_number(): the numbers in their order, again and again", given, expected, 7);
   return failure_count + unit_test_report("unit_test_next_number()", planned.given_count == 7, "each number is counted");
 }
 
 /**
  * Check a plan without numbers, and one that is missing.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_missing_numbers(void) {
+static size_t check_missing_numbers(void) {
   const double numbers[] = {0.25};
   struct unit_test_planned_numbers empty = {.numbers = numbers, .count = 0};
   double number = unit_test_next_number(&empty);
-  int is_nan = isnan(number);
-  int failure_count = unit_test_report("unit_test_next_number()", is_nan != 0 && empty.given_count == 1, "a count of 0 gives not a number, and is counted");
+  bool is_nan = isnan(number);
+  size_t failure_count = unit_test_report("unit_test_next_number()", is_nan && empty.given_count == 1, "a count of 0 gives not a number, and is counted");
   struct unit_test_planned_numbers missing = {.numbers = NULL, .count = 3};
   number = unit_test_next_number(&missing);
   is_nan = isnan(number);
-  failure_count += unit_test_report("unit_test_next_number()", is_nan != 0 && missing.given_count == 1, "numbers that are missing give not a number, and are counted");
+  failure_count += unit_test_report("unit_test_next_number()", is_nan && missing.given_count == 1, "numbers that are missing give not a number, and are counted");
   number = unit_test_next_number(NULL);
   is_nan = isnan(number);
-  failure_count += unit_test_report("unit_test_next_number()", is_nan != 0, "no plan gives not a number");
+  failure_count += unit_test_report("unit_test_next_number()", is_nan, "no plan gives not a number");
   return failure_count;
 }
 
 /** {@inheritdoc} */
 int run_number_unit_tests(void) {
-  int failure_count = check_pairs();
+  size_t failure_count = check_pairs();
   failure_count += check_same_arrays();
   failure_count += check_close_numbers();
   failure_count += check_tolerance();
@@ -340,7 +344,7 @@ int run_number_unit_tests(void) {
   failure_count += check_planned_numbers();
   failure_count += check_missing_numbers();
   if (failure_count > 0) {
-    printf("%d checks failed.\n", failure_count);
+    printf("%zu checks failed.\n", failure_count);
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
