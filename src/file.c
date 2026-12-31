@@ -101,6 +101,33 @@ size_t unit_test_write_bytes(const char *path, const char *bytes, size_t length)
 }
 
 /** {@inheritdoc} */
+size_t unit_test_file_text(const char *name, const char *path, const char *expected) {
+  size_t length = (expected != NULL) ? strlen(expected) : 0;
+  return unit_test_file_bytes(name, path, expected, length);
+}
+
+/** {@inheritdoc} */
+size_t unit_test_file_bytes(const char *name, const char *path, const char *expected, size_t length) {
+  if (unit_test_internal_refuse_name(name) != 0) {
+    return 1;
+  }
+  if (path == NULL) {
+    printf("[Failed] %s: the path is missing.\n", name);
+    return unit_test_internal_fail();
+  }
+  FILE *file = fopen(path, "rb");
+  if (file == NULL) {
+    printf("[Failed] %s: \"%s\" can't be opened.\n", name, path);
+    return unit_test_internal_fail();
+  }
+  size_t failure_count = unit_test_stream_bytes(name, file, expected, length);
+
+  // The file was only read, so the close has nothing to write.
+  (void)fclose(file);
+  return failure_count;
+}
+
+/** {@inheritdoc} */
 bool unit_test_has_file_bytes(const char *path, const char *expected, size_t length) {
   if (path == NULL) {
     return false;

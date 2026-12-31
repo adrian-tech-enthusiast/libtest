@@ -155,7 +155,7 @@ static size_t check_failing_count(size_t (*count_open)(size_t *count_out), const
   size_t result = count_open(&count);
   char text[TEXT_SIZE];
   kept_output_end(&output, text, sizeof(text));
-  size_t failure_count = unit_test_report("a count that fails", result == 1 && count == 77, name);
+  size_t failure_count = unit_test_report("a count that fails", name, result == 1 && count == 77);
   return failure_count + unit_test_text(name, text, line);
 }
 
@@ -167,13 +167,13 @@ static size_t check_failing_count(size_t (*count_open)(size_t *count_out), const
  */
 static size_t check_one_file(void) {
   size_t before = count_files();
-  size_t failure_count = unit_test_report(COUNT, before >= 3, "the three standard streams are counted");
+  size_t failure_count = unit_test_report(COUNT, "the three standard streams are counted", before >= 3);
   FILE *stream = fopen("/dev/null", "rb");
   size_t opened = count_files();
-  failure_count += unit_test_report(COUNT, stream != NULL && opened == before + 1, "one more after fopen()");
+  failure_count += unit_test_report(COUNT, "one more after fopen()", stream != NULL && opened == before + 1);
   close_stream(stream);
   size_t closed = count_files();
-  return failure_count + unit_test_report(COUNT, closed == before, "the same number as before after fclose()");
+  return failure_count + unit_test_size(COUNT ": the same number as before after fclose()", closed, before);
 }
 
 /**
@@ -190,10 +190,10 @@ static size_t check_two_files(void) {
   bool are_open = first != NULL && second != NULL;
   close_stream(first);
   size_t above = count_files();
-  size_t failure_count = unit_test_report(COUNT, are_open && above == before + 1, "a file above one that was closed is counted");
+  size_t failure_count = unit_test_report(COUNT, "a file above one that was closed is counted", are_open && above == before + 1);
   close_stream(second);
   size_t closed = count_files();
-  return failure_count + unit_test_report(COUNT, closed == before, "the same number as before after both are closed");
+  return failure_count + unit_test_size(COUNT ": the same number as before after both are closed", closed, before);
 }
 
 /**
@@ -210,7 +210,7 @@ static size_t check_close_on_exec(void) {
   if (descriptor != -1) {
     close(descriptor);
   }
-  return unit_test_report(COUNT, descriptor != -1 && opened == before + 1, "a file that is closed when another program starts is counted");
+  return unit_test_report(COUNT, "a file that is closed when another program starts is counted", descriptor != -1 && opened == before + 1);
 }
 
 /**
@@ -228,8 +228,8 @@ static size_t check_open_path(void) {
   if (descriptor != -1) {
     close(descriptor);
   }
-  size_t failure_count = unit_test_report(COUNT, descriptor != -1 && opened == before + 1, "a file that is opened with O_PATH is counted");
-  return failure_count + unit_test_report(INHERITED, descriptor != -1 && inherited == inherited_before + 1, "a file that is opened with O_PATH is counted");
+  size_t failure_count = unit_test_report(COUNT, "a file that is opened with O_PATH is counted", descriptor != -1 && opened == before + 1);
+  return failure_count + unit_test_report(INHERITED, "a file that is opened with O_PATH is counted", descriptor != -1 && inherited == inherited_before + 1);
 }
 
 /**
@@ -248,15 +248,15 @@ static size_t check_inherited_files(void) {
   close(descriptor);
   close(own_descriptor);
   size_t after = count_inherited();
-  size_t failure_count = unit_test_report(INHERITED, before >= 3 && after == before, "the three standard streams are counted");
-  failure_count += unit_test_report(INHERITED, own_descriptor != -1 && with_own == before, "a file that is closed when another program starts isn't counted");
-  failure_count += unit_test_report(INHERITED, descriptor != -1 && with_both == before + 1, "one more after an ordinary open()");
+  size_t failure_count = unit_test_report(INHERITED, "the three standard streams are counted", before >= 3 && after == before);
+  failure_count += unit_test_report(INHERITED, "a file that is closed when another program starts isn't counted", own_descriptor != -1 && with_own == before);
+  failure_count += unit_test_report(INHERITED, "one more after an ordinary open()", descriptor != -1 && with_both == before + 1);
   system_wrapper_open_max(-1);
   failure_count += check_failing_count(unit_test_count_inherited_files, INHERITED_FAILURE, "no limit for the files that another program gets");
   system_wrapper_open_max(3);
   size_t first_three = count_inherited();
   system_wrapper_restore_open_max();
-  return failure_count + unit_test_report(INHERITED, first_three == 3, "only the file numbers below the limit are asked about");
+  return failure_count + unit_test_size(INHERITED ": only the file numbers below the limit are asked about", first_three, 3);
 }
 
 /**
@@ -305,8 +305,8 @@ static size_t check_edge_numbers(void) {
   size_t before = count_with_limit(SMALL_LIMIT);
   size_t last = count_with_file_at(SMALL_LIMIT - 1);
   size_t first_above = count_with_file_at(SMALL_LIMIT);
-  size_t failure_count = unit_test_report(COUNT, last == before + 1, "a file with the last number below the limit");
-  return failure_count + unit_test_report(COUNT, first_above == before, "a file whose number is the limit");
+  size_t failure_count = unit_test_size(COUNT ": a file with the last number below the limit", last, before + 1);
+  return failure_count + unit_test_size(COUNT ": a file whose number is the limit", first_above, before);
 }
 
 /**
@@ -319,15 +319,15 @@ static size_t check_edge_numbers(void) {
 static size_t check_limits(void) {
   size_t before = count_files();
   size_t count = count_with_limit(3);
-  size_t failure_count = unit_test_report(COUNT, count == 3, "only the three standard streams are asked about");
+  size_t failure_count = unit_test_size(COUNT ": only the three standard streams are asked about", count, 3);
 
   // Valgrind has files of its own above the limit of the system, and they are open too.
   size_t most = count_with_limit(MAX_DESCRIPTOR_LIMIT);
-  failure_count += unit_test_report(COUNT, most >= before, "a limit of 65536 asks about every file");
+  failure_count += unit_test_report(COUNT, "a limit of 65536 asks about every file", most >= before);
   size_t questions_before = system_wrapper_question_count();
   count = count_with_limit(MAX_DESCRIPTOR_LIMIT + 1);
   size_t question_count = system_wrapper_question_count() - questions_before;
-  failure_count += unit_test_report(COUNT, count == most && question_count == (size_t)2 * MAX_DESCRIPTOR_LIMIT, "a limit above 65536 is cut to 65536, and the files are counted twice");
+  failure_count += unit_test_report(COUNT, "a limit above 65536 is cut to 65536, and the files are counted twice", count == most && question_count == (size_t)2 * MAX_DESCRIPTOR_LIMIT);
   system_wrapper_open_max(0);
   failure_count += check_failing_count(unit_test_count_open_files, COUNT_FAILURE, "a limit of 0");
   system_wrapper_open_max(-1);
@@ -346,12 +346,12 @@ static size_t check_passing_file(void) {
   size_t before = count_files();
   system_wrapper_flicker(FREE_DESCRIPTOR, 1);
   size_t once = count_files();
-  size_t failure_count = unit_test_report(COUNT, once == before, "a file that is open during the first count only");
+  size_t failure_count = unit_test_size(COUNT ": a file that is open during the first count only", once, before);
 
   // The eighth count and the ninth are without the file.
   system_wrapper_flicker(FREE_DESCRIPTOR, 8);
   size_t late = count_files();
-  failure_count += unit_test_report(COUNT, late == before, "a file that comes and goes during eight counts");
+  failure_count += unit_test_size(COUNT ": a file that comes and goes during eight counts", late, before);
 
   system_wrapper_flicker(FREE_DESCRIPTOR, 100);
   size_t questions_before = system_wrapper_question_count();
@@ -360,7 +360,7 @@ static size_t check_passing_file(void) {
   system_wrapper_restore_open_max();
   size_t question_count = system_wrapper_question_count() - questions_before;
   system_wrapper_flicker(FREE_DESCRIPTOR, 0);
-  failure_count += unit_test_report(COUNT, question_count == (size_t)10 * SMALL_LIMIT, "nobody counts an eleventh time");
+  failure_count += unit_test_size(COUNT ": nobody counts an eleventh time", question_count, (size_t)10 * SMALL_LIMIT);
   return failure_count;
 }
 
@@ -385,7 +385,7 @@ static size_t check_uncounted_files(const struct unit_test_group *group, const c
   system_wrapper_restore_open_max();
   char text[TEXT_SIZE];
   kept_output_end(&output, text, sizeof(text));
-  size_t failure_count = unit_test_report(GROUPS, result == EXIT_FAILURE, name);
+  size_t failure_count = unit_test_report(GROUPS, name, result == EXIT_FAILURE);
   return failure_count + unit_test_text(group->name, text, expected);
 }
 
@@ -476,10 +476,10 @@ static size_t check_group_without_blocks(void) {
   kept_output_end(&output, lines, sizeof(lines));
   const char expected_lines[] = "[Passed] a good group: every check passed; blocks left: 0.\n[Failed] a good group: every check passed; the number of blocks can't be found out.\n[Failed] a good group: every check passed; the number of blocks can't be found out.\n[Failed] a good group: every check passed; the number of blocks can't be found out.\n";
   size_t failure_count = unit_test_text("the lines of the groups with a count of blocks", lines, expected_lines);
-  failure_count += unit_test_report(GROUPS, results[0] == EXIT_SUCCESS, "a group passes with the same number of blocks");
-  failure_count += unit_test_report(GROUPS, results[1] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out before it");
-  failure_count += unit_test_report(GROUPS, results[2] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out after it");
-  failure_count += unit_test_report(GROUPS, results[3] == EXIT_FAILURE, "a group fails when the number of blocks can't be found out at all");
+  failure_count += unit_test_int(GROUPS ": a group passes with the same number of blocks", results[0], EXIT_SUCCESS);
+  failure_count += unit_test_int(GROUPS ": a group fails when the number of blocks can't be found out before it", results[1], EXIT_FAILURE);
+  failure_count += unit_test_int(GROUPS ": a group fails when the number of blocks can't be found out after it", results[2], EXIT_FAILURE);
+  failure_count += unit_test_int(GROUPS ": a group fails when the number of blocks can't be found out at all", results[3], EXIT_FAILURE);
   return failure_count;
 }
 
@@ -496,7 +496,7 @@ static size_t check_missing_place(void) {
   result += unit_test_count_inherited_files(NULL);
   char text[TEXT_SIZE];
   kept_output_end(&output, text, sizeof(text));
-  size_t failure_count = unit_test_report("a count without a place", result == 2, "both functions refuse it");
+  size_t failure_count = unit_test_size("a count without a place: both functions refuse it", result, 2);
   return failure_count + unit_test_text("the lines without a place", text, "[Failed] unit_test_count_open_files(): the pointer for the count is NULL.\n[Failed] unit_test_count_inherited_files(): the pointer for the count is NULL.\n");
 }
 

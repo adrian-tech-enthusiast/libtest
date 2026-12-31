@@ -155,7 +155,7 @@ static size_t check_meeting(size_t count, const char *name) {
   size_t failed_count = unit_test_run_threads(meet_the_others, arguments, count);
   system_wrapper_slow_threads(false);
   size_t early_count = atomic_load(&state.early_count);
-  return unit_test_report(THREADS, failed_count == 0 && early_count == 0, name);
+  return unit_test_report(THREADS, name, failed_count == 0 && early_count == 0);
 }
 
 /**
@@ -256,7 +256,7 @@ static size_t check_five_threads(const struct five_threads *run) {
   kept_output_end(&output, lines, sizeof(lines));
   size_t begun_count = atomic_load(&state.begun_count);
   size_t expected_begun = (run->unstarted == 0) ? 5 : 4;
-  size_t failure_count = unit_test_report(THREADS, failed_count == run->expected && begun_count == expected_begun, run->name);
+  size_t failure_count = unit_test_report(THREADS, run->name, failed_count == run->expected && begun_count == expected_begun);
   return failure_count + unit_test_text(run->name, lines, run->lines);
 }
 
@@ -329,7 +329,7 @@ static size_t check_refused_threads(const struct refused_threads *refused) {
   char line[LINES_SIZE];
   kept_output_end(&output, line, sizeof(line));
   size_t next_count = system_wrapper_thread_count();
-  size_t failure_count = unit_test_report(THREADS, failed_count == 1 && next_count == started_count, refused->name);
+  size_t failure_count = unit_test_report(THREADS, refused->name, failed_count == 1 && next_count == started_count);
   return failure_count + unit_test_text(refused->name, line, refused->line);
 }
 
@@ -346,7 +346,7 @@ int run_threads_unit_tests(void) {
   }
   void *no_contexts[2] = {NULL, NULL};
   size_t failed_count = unit_test_run_threads(need_nothing, no_contexts, 2);
-  failure_count += unit_test_report(THREADS, failed_count == 0, "a context may be NULL");
+  failure_count += unit_test_size(THREADS ": a context may be NULL", failed_count, 0);
   if (failure_count > 0) {
     printf("%zu checks of the threads failed.\n", failure_count);
     return EXIT_FAILURE;

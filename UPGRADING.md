@@ -4,7 +4,8 @@ What a program has to change for each new major version of libtest, with the new
 
 ## From version 3 to version 4
 
-Each check prints the same line as before, and passes and fails as before. The types say more:
+Each check passes and fails as before, and prints the same line when it passes. The line of a failure
+doesn't say `within 0` any more. The types say more:
 
 | Version 3 | Version 4 |
 |---|---|
@@ -28,6 +29,11 @@ The compiler reports each of these calls:
 | `count = unit_test_count_open_files()`, which gave -1 when nobody could count | `failure_count += unit_test_count_open_files(&count)`. The same for `unit_test_count_inherited_files()` |
 | `unit_test_wait_for(&number, 2)` with an `atomic_int` | `unit_test_has_reached(&number, 2)` with an `atomic_size_t`, or `unit_test_is_set(&flag)` with an `atomic_bool` |
 | `unit_test_identicalf()` | compare each two numbers with `unit_test_is_same_numberf()` |
+| `unit_test_value(name, actual, expected, 0)` | `unit_test_value(name, actual, expected)`. The same for `unit_test_valuef()`, `unit_test_valuel()` and `unit_test_array()` |
+| `unit_test_value(name, actual, expected, 1e-12)` | `unit_test_close_value(name, tolerance, actual, expected)`, with `struct unit_test_tolerance tolerance = unit_test_within(1e-12)`. The same for `unit_test_close_valuef()`, `unit_test_close_valuel()` and `unit_test_close_array()` |
+| `unit_test_is_close(actual, expected, 1e-12)` | `unit_test_is_close(tolerance, actual, expected)`. The same for `unit_test_is_closel()` |
+| `unit_test_tolerance(expected, part)` | `unit_test_within_part(part)`, which takes the part of the expected number itself |
+| `unit_test_report(subject, has_passed, name)` | `unit_test_report(subject, name, has_passed)`. For a comparison, there is a function that also shows both sides: `unit_test_size()`, `unit_test_int()`, `unit_test_bool()`, `unit_test_null()` or `unit_test_text()` |
 
 The library has several headers now. `test.h` has the comparisons and the groups, and doesn't include
 the others:

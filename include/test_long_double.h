@@ -28,6 +28,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include "test.h"
 
 /**
  * Compare a long double with the one that is expected, as unit_test_value() does.
@@ -38,13 +39,28 @@
  *   The number to check.
  * @param long double expected
  *   What it has to be.
- * @param long double tolerance
- *   The largest difference that passes: 0 or more, and finite.
  *
  * @return size_t
  *   0 when the check passed; otherwise 1.
  */
-size_t unit_test_valuel(const char *name, long double actual, long double expected, long double tolerance);
+size_t unit_test_valuel(const char *name, long double actual, long double expected);
+
+/**
+ * Compare a long double with the one that is expected, as unit_test_close_value() does.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param struct unit_test_tolerance tolerance
+ *   The largest difference that passes.
+ * @param long double actual
+ *   The number to check.
+ * @param long double expected
+ *   What it has to be.
+ *
+ * @return size_t
+ *   0 when the check passed; otherwise 1.
+ */
+size_t unit_test_close_valuel(const char *name, struct unit_test_tolerance tolerance, long double actual, long double expected);
 
 /**
  * Tell whether two long doubles are the same, as unit_test_is_same_number() does. memcmp() can't
@@ -63,17 +79,17 @@ bool unit_test_is_same_numberl(long double first, long double second);
 /**
  * Tell whether a long double is close to the expected one, as unit_test_is_close() does.
  *
+ * @param struct unit_test_tolerance tolerance
+ *   The largest difference that is close.
  * @param long double actual
  *   The number to check.
  * @param long double expected
  *   What it has to be.
- * @param long double tolerance
- *   The largest difference that is close: 0 or more, and finite.
  *
  * @return bool
- *   true when it is; otherwise false.
+ *   true when it is close. false when it isn't, also for a tolerance that the check refuses.
  */
-bool unit_test_is_closel(long double actual, long double expected, long double tolerance);
+bool unit_test_is_closel(struct unit_test_tolerance tolerance, long double actual, long double expected);
 
 /**
  * Give the distance from 1 to the next long double, as the program really calculates.

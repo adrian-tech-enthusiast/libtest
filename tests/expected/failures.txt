@@ -8,10 +8,46 @@ unit_test_report()
 [Failed] unit_test_report(): the check has no subject or no name.
   1
 
+unit_test_bool()
+[Passed] a yes.
+  0
+[Passed] a no.
+  0
+[Failed] a yes, where a no is expected: it is true, and false is expected.
+  1
+[Failed] a no, where a yes is expected: it is false, and true is expected.
+  1
+[Failed] a check has no name.
+  1
+
+unit_test_int()
+[Passed] the same number.
+  0
+[Failed] another number: it is -2147483648, and 2147483647 is expected.
+  1
+[Failed] a check has no name.
+  1
+
+unit_test_size()
+[Passed] the same size.
+  0
+[Failed] another size: it is 7, and 5 is expected.
+  1
+[Failed] a check has no name.
+  1
+
+unit_test_null()
+[Passed] no pointer.
+  0
+[Failed] a pointer: the pointer isn't NULL.
+  1
+[Failed] a check has no name.
+  1
+
 unit_test_value()
 [Passed] the same number.
   0
-[Failed] the next number: it is 1.0000001192092896, and 1 is expected, within 0.
+[Failed] the next number: it is 1.0000001192092896, and 1 is expected.
   1
 [Passed] larger by the tolerance.
   0
@@ -49,15 +85,29 @@ unit_test_value()
   1
 [Failed] a number in place of an infinity: it is 1, and inf is expected, within 1024.
   1
-[Failed] the last digit of a double: it is 1.0000000000000002, and 1 is expected, within 0.
+[Failed] the last digit of a double: it is 1.0000000000000002, and 1 is expected.
   1
 [Failed] a difference that is too large for a double: it is 1.7976931348623157e+308, and -1.7976931348623157e+308 is expected, within 1.7976931348623157e+308.
+  1
+[Failed] a part of the expected number: it is 1250.5, and -1000 is expected, within 250.
+  1
+[Failed] a part of 0: it is 0.25, and 0 is expected, within 0.
+  1
+[Failed] a part of an infinity: it is 1.5, and inf is expected, within 0.
+  1
+[Failed] a part, and not a number is expected: it is 1.5, and nan is expected, within 0.
+  1
+[Failed] a distance and a part: it is 1250.75, and 1000 is expected, within 250.5.
+  1
+[Failed] a negative part: the tolerance has to be a finite number from 0 up, not -0.25.
+  1
+[Failed] a negative distance and a negative part: the tolerance has to be a finite number from 0 up, not -0.5.
   1
 
 unit_test_valuef()
 [Passed] the same number.
   0
-[Failed] the next number: it is 1.00000012, and 1 is expected, within 0.
+[Failed] the next number: it is 1.00000012, and 1 is expected.
   1
 [Passed] larger by the tolerance.
   0
@@ -95,13 +145,15 @@ unit_test_valuef()
   1
 [Failed] a number in place of an infinity: it is 1, and inf is expected, within 1024.
   1
+[Failed] the last digit of a float: it is 1.00000012, and 1 is expected.
+  1
 [Failed] a difference that is too large for a float: it is 3.40282347e+38, and -3.40282347e+38 is expected, within 3.40282347e+38.
   1
 
 unit_test_valuel()
 [Passed] the same number.
   0
-[Failed] the next number: it is 1.00000011920928955078, and 1 is expected, within 0.
+[Failed] the next number: it is 1.00000011920928955078, and 1 is expected.
   1
 [Passed] larger by the tolerance.
   0
@@ -130,6 +182,8 @@ unit_test_valuel()
 [Failed] an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
   1
 [Failed] a check has no name.
+  1
+[Failed] the last digit of a double: it is 1.00000000000000022204, and 1 is expected.
   1
 [Passed] an infinity, expected.
   0
@@ -168,6 +222,12 @@ unit_test_array()
 [Failed] a negative tolerance: the tolerance has to be a finite number from 0 up, not -0.5.
   1
 [Failed] a check has no name.
+  1
+[Passed] the same numbers, without a tolerance.
+  0
+[Failed] a difference, without a tolerance: at index 1, it is 2, and 2.75 is expected.
+  1
+[Failed] a part of each number: at index 1, it is 2.75, and 2 is expected, within 0.5.
   1
 
 unit_test_identical()

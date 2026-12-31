@@ -65,8 +65,8 @@ static size_t check_wait(int arrival, bool expected_answer, int expected_time, c
   bool answer = unit_test_has_reached(&number, 2);
   int time = system_wrapper_clock_time();
   system_wrapper_plan_clock(NULL, 0);
-  size_t failure_count = unit_test_report(WAIT, answer == expected_answer, name);
-  return failure_count + unit_test_value(name, time, expected_time, 0);
+  size_t failure_count = unit_test_report(WAIT, name, answer == expected_answer);
+  return failure_count + unit_test_value(name, time, expected_time);
 }
 
 /**
@@ -84,7 +84,7 @@ static size_t check_reached_number(const char *name) {
   bool is_equal_enough = unit_test_has_reached(&number, 3);
   bool is_more_enough = unit_test_has_reached(&number, 2);
   system_wrapper_plan_clock(NULL, 0);
-  return unit_test_report(WAIT, is_equal_enough && is_more_enough, name);
+  return unit_test_report(WAIT, name, is_equal_enough && is_more_enough);
 }
 
 /**
@@ -114,7 +114,7 @@ static size_t check_other_thread(void) {
   size_t failed_count = unit_test_run_threads(wait_in_vain, arguments, 1);
   int time = system_wrapper_clock_time();
   system_wrapper_plan_clock(NULL, 0);
-  return unit_test_report(WAIT, failed_count == 0 && time == 1000, "the next wait on another thread lasts a second");
+  return unit_test_report(WAIT, "the next wait on another thread lasts a second", failed_count == 0 && time == 1000);
 }
 
 /**
@@ -152,8 +152,8 @@ static size_t check_flag(int arrival, bool expected_answer, int expected_time, c
   bool answer = unit_test_is_set(&flag);
   int time = system_wrapper_clock_time();
   system_wrapper_plan_flag(NULL, 0);
-  size_t failure_count = unit_test_report(FLAG, answer == expected_answer, name);
-  return failure_count + unit_test_value(name, time, expected_time, 0);
+  size_t failure_count = unit_test_report(FLAG, name, answer == expected_answer);
+  return failure_count + unit_test_value(name, time, expected_time);
 }
 
 /**
@@ -165,9 +165,9 @@ static size_t check_flag(int arrival, bool expected_answer, int expected_time, c
 static size_t check_flags(void) {
   const atomic_bool flag = true;
   bool is_there = unit_test_is_set(&flag);
-  size_t failure_count = unit_test_report(FLAG, is_there, "a flag that is set already");
+  size_t failure_count = unit_test_report(FLAG, "a flag that is set already", is_there);
   bool missing_answer = unit_test_is_set(NULL);
-  failure_count += unit_test_report(FLAG, !missing_answer, "no flag");
+  failure_count += unit_test_report(FLAG, "no flag", !missing_answer);
   failure_count += check_flag(59750, true, 59750, "a flag that another thread sets in the last second");
   system_wrapper_fail(SYSTEM_CALL_CLOCK_GETTIME);
   failure_count += check_flag(MUCH_TOO_LATE, false, 250, "a flag, and a clock that fails");
@@ -179,7 +179,7 @@ static size_t check_flags(void) {
 int run_wait_unit_tests(void) {
   size_t failure_count = check_reached_number("a number that is there already");
   bool missing_answer = unit_test_has_reached(NULL, 0);
-  failure_count += unit_test_report(WAIT, !missing_answer, "no number");
+  failure_count += unit_test_report(WAIT, "no number", !missing_answer);
   failure_count += check_flags();
   failure_count += check_wait(250, true, 250, "the number comes at once");
   failure_count += check_failing_clock();

@@ -26,10 +26,10 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include "test.h"
 
 /**
- * Compare a float with the one that is expected, as unit_test_value() does. A failure
- * shows the digits of a float.
+ * Compare a float with the one that is expected, as unit_test_value() does.
  *
  * @param const char *name
  *   Which check it is, without a full stop.
@@ -37,13 +37,28 @@
  *   The number to check.
  * @param float expected
  *   What it has to be.
- * @param float tolerance
- *   The largest difference that passes: 0 or more, and finite.
  *
  * @return size_t
  *   0 when the check passed; otherwise 1.
  */
-size_t unit_test_valuef(const char *name, float actual, float expected, float tolerance);
+size_t unit_test_valuef(const char *name, float actual, float expected);
+
+/**
+ * Compare a float with the one that is expected, as unit_test_close_value() does.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param struct unit_test_tolerance tolerance
+ *   The largest difference that passes.
+ * @param float actual
+ *   The number to check.
+ * @param float expected
+ *   What it has to be.
+ *
+ * @return size_t
+ *   0 when the check passed; otherwise 1.
+ */
+size_t unit_test_close_valuef(const char *name, struct unit_test_tolerance tolerance, float actual, float expected);
 
 /**
  * Tell whether two floats are the same, as unit_test_is_same_number() does.

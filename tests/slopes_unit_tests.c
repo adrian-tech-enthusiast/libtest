@@ -151,9 +151,10 @@ static size_t check_known_slopes(void) {
   double slopes[VALUE_COUNT] = {99, 99, 99};
   int status = unit_test_measure_slopes(values, VALUE_COUNT, 1e-4, calculate_loss, &loss, slopes);
   bool is_right = status == 0 && loss.call_count == VALUE_COUNT * LOSSES_PER_VALUE;
-  size_t failure_count = unit_test_report(SLOPES, is_right, "four losses for each value");
+  size_t failure_count = unit_test_report(SLOPES, "four losses for each value", is_right);
   const double derivatives[VALUE_COUNT] = {FIRST_DERIVATIVE, SECOND_DERIVATIVE, THIRD_DERIVATIVE};
-  failure_count += unit_test_array("unit_test_measure_slopes(): the derivatives of a loss", slopes, derivatives, VALUE_COUNT, 1e-10);
+  struct unit_test_tolerance tolerance = unit_test_within(1e-10);
+  failure_count += unit_test_close_array("unit_test_measure_slopes(): the derivatives of a loss", tolerance, slopes, derivatives, VALUE_COUNT);
   return failure_count + unit_test_identical("unit_test_measure_slopes(): each value has its own bits again", values, same_values, VALUE_COUNT);
 }
 
@@ -168,13 +169,13 @@ static size_t check_error_of_step(void) {
   double number = 1;
   double slope = 99;
   int status = unit_test_measure_slopes(&number, 1, 0.5, calculate_fifth_power, &number, &slope);
-  size_t failure_count = unit_test_report(SLOPES, status == 0, "a step of 0.5");
-  failure_count += unit_test_value("unit_test_measure_slopes(): the slope 5, less the error of this step", slope, 4.75, 0);
+  size_t failure_count = unit_test_int(SLOPES ": a step of 0.5", status, 0);
+  failure_count += unit_test_value("unit_test_measure_slopes(): the slope 5, less the error of this step", slope, 4.75);
   number = -0.0;
   status = unit_test_measure_slopes(&number, 1, 0.5, give_constant, NULL, &slope);
   bool is_same = unit_test_is_same_number(number, -0.0);
-  failure_count += unit_test_report(SLOPES, status == 0 && is_same, "no context, and a zero keeps its sign");
-  return failure_count + unit_test_value("unit_test_measure_slopes(): a loss that never changes", slope, 0, 0);
+  failure_count += unit_test_report(SLOPES, "no context, and a zero keeps its sign", status == 0 && is_same);
+  return failure_count + unit_test_value("unit_test_measure_slopes(): a loss that never changes", slope, 0);
 }
 
 /**
@@ -198,12 +199,13 @@ static size_t check_replaced_losses(const char *name, size_t first_place, size_t
   struct loss_context loss = {.values = values, .first_replaced = LOSSES_PER_VALUE + first_place, .replaced_count = count, .replacement = replacement};
   double slopes[VALUE_COUNT] = {99, 99, 99};
   int status = unit_test_measure_slopes(values, VALUE_COUNT, 1e-4, calculate_loss, &loss, slopes);
-  bool is_first_right = unit_test_is_close(slopes[0], FIRST_DERIVATIVE, 1e-10);
-  bool is_last_right = unit_test_is_close(slopes[2], THIRD_DERIVATIVE, 1e-10);
+  struct unit_test_tolerance tolerance = unit_test_within(1e-10);
+  bool is_first_right = unit_test_is_close(tolerance, slopes[0], FIRST_DERIVATIVE);
+  bool is_last_right = unit_test_is_close(tolerance, slopes[2], THIRD_DERIVATIVE);
   bool are_same = unit_test_are_same_numbers(values, same_values, VALUE_COUNT);
   bool is_noticed = status == 1 && !isfinite(slopes[1]);
   bool are_others_right = is_first_right && is_last_right && are_same;
-  return unit_test_report(SLOPES, is_noticed && are_others_right, name);
+  return unit_test_report(SLOPES, name, is_noticed && are_others_right);
 }
 
 /**
@@ -246,9 +248,10 @@ static size_t check_large_number(double number, double step, int expected_status
   double slope = 99;
   int status = unit_test_measure_slopes(&value, 1, step, give_constant, NULL, &slope);
   double expected_slope = (expected_status == 0) ? 0.0 : (double)NAN;
-  bool is_slope_right = unit_test_is_close(slope, expected_slope, 0);
+  struct unit_test_tolerance no_difference = unit_test_within(0);
+  bool is_slope_right = unit_test_is_close(no_difference, slope, expected_slope);
   bool is_same = unit_test_is_same_number(value, number);
-  return unit_test_report(SLOPES, status == expected_status && is_slope_right && is_same, name);
+  return unit_test_report(SLOPES, name, status == expected_status && is_slope_right && is_same);
 }
 
 /**
@@ -328,10 +331,10 @@ static size_t check_refusals(void) {
     unit_test_loss_function function = (line->missing == 2) ? NULL : calculate_loss;
     double *given_slopes = (line->missing == 3) ? NULL : slopes;
     int status = unit_test_measure_slopes(given_values, line->count, line->step, function, &loss, given_slopes);
-    failure_count += unit_test_report(SLOPES, status == 1 && loss.call_count == 0, line->name);
+    failure_count += unit_test_report(SLOPES, line->name, status == 1 && loss.call_count == 0);
   }
   size_t change_count = unit_test_count_changes(slopes, VALUE_COUNT, sizeof(slopes[0]));
-  failure_count += unit_test_report(SLOPES, change_count == 0, "a refused call writes no slope");
+  failure_count += unit_test_size(SLOPES ": a refused call writes no slope", change_count, 0);
   return failure_count + unit_test_identical("unit_test_measure_slopes(): a refused call leaves the values", values, same_values, VALUE_COUNT);
 }
 

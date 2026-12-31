@@ -61,10 +61,10 @@ static size_t check_language(const char *language, const char *half) {
   unit_test_leave_language();
   char outside[TEXT_SIZE];
   (void)snprintf(outside, sizeof(outside), "%.1f", 0.5);
-  size_t failure_count = unit_test_report(ENTER, status == 0, language);
+  size_t failure_count = unit_test_report(ENTER, language, status == 0);
   failure_count += unit_test_text(language, inside, half);
   int order = strcmp(outside, "0.5");
-  return failure_count + unit_test_report(LEAVE, order == 0, language);
+  return failure_count + unit_test_report(LEAVE, language, order == 0);
 }
 
 /**
@@ -83,7 +83,7 @@ static size_t check_missing_language(void) {
   char number[TEXT_SIZE];
   (void)snprintf(number, sizeof(number), "%.1f", 0.5);
   unit_test_leave_language();
-  failure_count += unit_test_report(ENTER, status == 1, "a missing language is refused");
+  failure_count += unit_test_size(ENTER ": a missing language is refused", status, 1);
   failure_count += unit_test_text("the line of a missing language", line, "[Failed] unit_test_enter_language(): the language is missing.\n");
   return failure_count + unit_test_text("the program is set to C behind it", number, "0.5");
 }
@@ -98,7 +98,7 @@ int run_language_unit_tests(void) {
   failure_count += check_missing_language();
   const char *name = setlocale(LC_ALL, NULL);
   int order = strcmp(name, "C");
-  failure_count += unit_test_report(LEAVE, order == 0, "every part of the language is the one of the start");
+  failure_count += unit_test_int(LEAVE ": every part of the language is the one of the start", order, 0);
   if (failure_count > 0) {
     printf("%zu checks of the language failed.\n", failure_count);
     return EXIT_FAILURE;

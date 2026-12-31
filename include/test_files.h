@@ -264,6 +264,41 @@ size_t unit_test_write_text(const char *path, const char *text);
 size_t unit_test_write_bytes(const char *path, const char *bytes, size_t length);
 
 /**
+ * Compare what a file holds with the text that is expected. The line of a failure shows both, as
+ * for unit_test_text(), or says that the file can't be read.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param const char *path
+ *   The file.
+ * @param const char *expected
+ *   The text. With "", the check passes when the file is empty.
+ *
+ * @return size_t
+ *   0 when the file holds this text and nothing else. 1 when it doesn't, isn't there, can't be
+ *   read, or a pointer is NULL.
+ */
+size_t unit_test_file_text(const char *name, const char *path, const char *expected);
+
+/**
+ * Compare what a file holds with the bytes that are expected, as unit_test_file_text() does.
+ *
+ * @param const char *name
+ *   Which check it is, without a full stop.
+ * @param const char *path
+ *   The file.
+ * @param const char *expected
+ *   The bytes. There may be zero bytes among them.
+ * @param size_t length
+ *   How many there are.
+ *
+ * @return size_t
+ *   0 when the file holds these bytes and nothing else. 1 when it doesn't, isn't there, can't be
+ *   read, or a pointer is NULL.
+ */
+size_t unit_test_file_bytes(const char *name, const char *path, const char *expected, size_t length);
+
+/**
  * Tell whether a file holds some bytes and nothing else, for a check that looks at several things
  * at once.
  *

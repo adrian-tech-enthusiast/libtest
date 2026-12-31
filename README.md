@@ -10,10 +10,11 @@ passes by accident.
 
 ## Features
 
-- **One line for each check,** such as `[Passed] mean(): three prices.` A failure also says what the
-  number is and what it has to be, with enough digits to tell any two numbers apart.
-- **Numbers with a tolerance:** a difference as large as the tolerance passes, so a tolerance of 0
-  asks for exactly this number.
+- **One line for each check,** such as `[Passed] mean(): three prices.` A failure also says what
+  came out and what is expected. A number has enough digits there to tell any two apart.
+- **Numbers with a tolerance:** a distance, or a part of the expected number. A difference as large
+  as the tolerance passes. The tolerance has a type of its own, so it can't change places with a
+  number.
 - **Arrays:** a failure names the first number that differs.
 - **The same bits:** for code that has to give the same result in every run.
 - **Nothing passes by accident:** "not a number" passes only where you expect it. A tolerance that
@@ -113,15 +114,16 @@ static double mean(const double *numbers, size_t count) {
 int main(void) {
   const double prices[] = {1.25, 2.5, 5.25};
   double result = mean(prices, 3);
-  size_t failures = unit_test_value("mean(): three prices", result, 3, 0);
+  size_t failures = unit_test_value("mean(): three prices", result, 3);
 
   const double tenths[] = {0.1, 0.2, 0.3};
   result = mean(tenths, 3);
-  failures += unit_test_value("mean(): numbers that a double has to round", result, 0.2, 1e-15);
+  struct unit_test_tolerance tolerance = unit_test_within(1e-15);
+  failures += unit_test_close_value("mean(): numbers that a double has to round", tolerance, result, 0.2);
 
   // Without numbers there is no mean, and "not a number" is what it has to say.
   result = mean(prices, 0);
-  failures += unit_test_value("mean(): no numbers", result, NAN, 0);
+  failures += unit_test_value("mean(): no numbers", result, NAN);
 
   if (failures > 0) {
     return EXIT_FAILURE;
@@ -141,7 +143,7 @@ It prints:
 When `mean()` forgets the last number, the first line is this one:
 
 ```text
-[Failed] mean(): three prices: it is 1.25, and 3 is expected, within 0.
+[Failed] mean(): three prices: it is 1.25, and 3 is expected.
 ```
 
 - **Add up every result.** One that is left out is lost: the line says `[Failed]`, and the program
@@ -179,12 +181,12 @@ static size_t check_totals(void) {
   FILE *pipe_input = unit_test_open_pipe("55");
   FILE *output = unit_test_open_text("");
   if (input == NULL || pipe_input == NULL || output == NULL) {
-    return unit_test_report("write_total()", false, "the streams for the test can be made");
+    return unit_test_report("write_total()", "the streams for the test can be made", false);
   }
   int file_status = write_total(input, output);
   int pipe_status = write_total(pipe_input, output);
   bool are_read = file_status == 0 && pipe_status == 0;
-  size_t failures = unit_test_report("write_total()", are_read, "a file and a pipe can be read");
+  size_t failures = unit_test_report("write_total()", "a file and a pipe can be read", are_read);
   failures += unit_test_stream_text("write_total(): totals", output, "10\n10\n");
   fclose(input);
   fclose(pipe_input);
@@ -197,10 +199,10 @@ static size_t check_full_disk(void) {
   FILE *input = unit_test_open_text("1234");
   FILE *full_disk = unit_test_open_full_disk();
   if (input == NULL || full_disk == NULL) {
-    return unit_test_report("write_total()", false, "the streams for the test can be made");
+    return unit_test_report("write_total()", "the streams for the test can be made", false);
   }
   int status = write_total(input, full_disk);
-  size_t failures = unit_test_report("write_total()", status == 1, "a full disk is noticed");
+  size_t failures = unit_test_int("write_total(): a full disk is noticed", status, 1);
   fclose(input);
   fclose(full_disk);
   return failures;
@@ -274,7 +276,7 @@ int main(void) {
     fclose(disk);
   }
   bool are_noticed = (noticed_count == table_size);
-  size_t failures = unit_test_report("write_prices()", are_noticed, "a disk that is full at any byte");
+  size_t failures = unit_test_report("write_prices()", "a disk that is full at any byte", are_noticed);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -318,15 +320,15 @@ int main(void) {
   int status = check_price(-2.5);
   long length = unit_test_take_errors(text, sizeof(text));
   bool is_right = length > 0 && strcmp(text, "Error: the price -2.50 is below 0.\n") == 0;
-  size_t failures = unit_test_report("check_price()", status == 1, "a price below 0 is refused");
-  failures += unit_test_report("check_price()", is_right, "the message names the price");
+  size_t failures = unit_test_int("check_price(): a price below 0 is refused", status, 1);
+  failures += unit_test_report("check_price()", "the message names the price", is_right);
 
   keep_status += unit_test_keep_errors(".");
   status = check_price(2.5);
   length = unit_test_take_errors(text, sizeof(text));
   bool is_silent = status == 0 && length == 0;
-  failures += unit_test_report("check_price()", is_silent, "a good price gives no message");
-  failures += unit_test_report("check_price()", keep_status == 0, "both messages were kept");
+  failures += unit_test_report("check_price()", "a good price gives no message", is_silent);
+  failures += unit_test_int("check_price(): both messages were kept", keep_status, 0);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -446,13 +448,13 @@ static size_t count_blocks(const void *context) {
 }
 
 static int run_sum_unit_tests(void) {
-  size_t failures = unit_test_value("2 + 2", 2 + 2, 4, 0);
+  size_t failures = unit_test_int("2 + 2", 2 + 2, 4);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 static int run_list_unit_tests(void) {
   used_blocks++; // It takes a block, and forgets to free it.
-  size_t failures = unit_test_report("list_create()", used_blocks == 1, "a new list");
+  size_t failures = unit_test_size("list_create(): a new list", used_blocks, 1);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
@@ -638,8 +640,9 @@ int main(void) {
   calculate_gradient(weights, gradient);
   double slopes[COUNT] = {0};
   int status = unit_test_measure_slopes(weights, COUNT, 1e-4, calculate_loss, weights, slopes);
-  size_t failures = unit_test_report("the slopes", status == 0, "can be measured");
-  failures += unit_test_array("calculate_gradient()", gradient, slopes, COUNT, 1e-9);
+  size_t failures = unit_test_int("the slopes: can be measured", status, 0);
+  struct unit_test_tolerance tolerance = unit_test_within(1e-9);
+  failures += unit_test_close_array("calculate_gradient()", tolerance, gradient, slopes, COUNT);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -687,9 +690,9 @@ static size_t count_up(void *context) {
 int main(void) {
   void *const contexts[THREAD_COUNT] = {NULL};
   size_t failed_count = unit_test_run_threads(count_up, contexts, THREAD_COUNT);
-  size_t failures = unit_test_report("count_up()", failed_count == 0, "each thread went well");
+  size_t failures = unit_test_size("count_up(): each thread went well", failed_count, 0);
   int count = atomic_load(&counter);
-  failures += unit_test_value("count_up(): no step is lost", count, THREAD_COUNT * ROUND_COUNT, 0);
+  failures += unit_test_int("count_up(): no step is lost", count, THREAD_COUNT * ROUND_COUNT);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -728,7 +731,7 @@ static size_t meet_the_other(void *context) {
 int main(void) {
   void *const contexts[2] = {NULL};
   size_t failed_count = unit_test_run_threads(meet_the_other, contexts, 2);
-  size_t failures = unit_test_report("two threads", failed_count == 0, "both are inside at once");
+  size_t failures = unit_test_size("two threads: both are inside at once", failed_count, 0);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -748,18 +751,20 @@ It prints:
 
 | You want to know | Use |
 |---|---|
-| Is the number close enough to the one that I calculated by hand? | `unit_test_value()` with a tolerance |
-| Is it exactly this number? | `unit_test_value()` with the tolerance 0 |
-| Are all numbers of an array right? | `unit_test_array()` |
+| Is a count, a size, an exit code, or a yes or a no the right one? | `unit_test_size()`, `unit_test_int()` or `unit_test_bool()` |
+| Is the number exactly this one? | `unit_test_value()` |
+| Is it close enough to the one that I calculated by hand? | `unit_test_close_value()` with `unit_test_within(1e-12)` |
+| How far may a result be from a large or a small number? | `unit_test_within_part()` with a part such as `4 * DBL_EPSILON` |
+| Are all numbers of an array right? | `unit_test_array()` or `unit_test_close_array()` |
 | Do two runs give the same result, to the last bit? | `unit_test_identical()` |
 | Is the sign of a zero right? | `unit_test_is_same_number()`, and report the answer |
 | Are several numbers or arrays right, in one check? | `unit_test_is_close()` or `unit_test_are_same_numbers()` for each, and report the answer |
-| How far may a result be from a large or a small number? | `unit_test_tolerance()` with a part such as `4 * DBL_EPSILON` |
 | Is a text the right one? | `unit_test_text()` |
-| Did a function write the right text to a file? | `unit_test_stream_text()` |
+| Did a function write the right text to a file? | `unit_test_stream_text()`, or `unit_test_file_text()` with its path |
 | Did two runs write the same file? | `unit_test_streams()` |
 | Did a refused call write anything into my array? | `unit_test_mark_values()` before it, and `unit_test_count_changes()` after it |
-| Anything else, such as a pointer | your own comparison, with `unit_test_report()` |
+| Is a refused call's pointer `NULL`? | `unit_test_null()` |
+| Anything else | your own comparison, with `unit_test_report()` |
 
 The marks show that a call changes an array, and not that it adds to what stands there: as a
 `double`, a mark is about -2.5e-127. For a function that has to write over old values, fill the
@@ -797,15 +802,18 @@ Each function is described in its header:
 
 | Function | What it does |
 |---|---|
-| `unit_test_report()` | prints whether a check passed |
-| `unit_test_value()`, `unit_test_valuef()`, `unit_test_valuel()` | compare a `double`, a `float` or a `long double` with the one that is expected |
-| `unit_test_array()` | compares two arrays of `double` with a tolerance |
+| `unit_test_report()` | prints whether a check passed that no other function can make |
+| `unit_test_bool()`, `unit_test_int()`, `unit_test_size()` | compare a yes or a no, an `int`, or a `size_t` with the one that is expected |
+| `unit_test_null()` | checks that a pointer is `NULL` |
+| `unit_test_value()`, `unit_test_valuef()`, `unit_test_valuel()` | compare a `double`, a `float` or a `long double` with the one that is expected, and allow no difference |
+| `unit_test_within()`, `unit_test_within_part()` | make a tolerance: a distance, or a part of the expected number |
+| `unit_test_close_value()`, `unit_test_close_valuef()`, `unit_test_close_valuel()` | compare a number with the one that is expected, within a tolerance |
+| `unit_test_array()`, `unit_test_close_array()` | compare each number of two arrays of `double`, without a tolerance and with one |
 | `unit_test_identical()` | compares the bits of two arrays of `double` |
 | `unit_test_text()` | compares two texts |
 | `unit_test_is_same_number()`, `unit_test_is_same_numberf()`, `unit_test_is_same_numberl()` | tell whether two numbers have the same value and the same sign, and print nothing |
 | `unit_test_are_same_numbers()` | tells the same of two arrays of `double` |
 | `unit_test_is_close()`, `unit_test_is_closel()` | tell whether a `double` or a `long double` is close to the one that is expected, and print nothing |
-| `unit_test_tolerance()` | calculates a tolerance that is a part of the expected number |
 | `unit_test_long_double_epsilon()` | gives the distance from 1 to the next `long double`, as the program really calculates |
 | `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails, leaves a block, or leaves a file open |
 | `unit_test_open_text()`, `unit_test_open_bytes()` | open a file with a text, or with bytes among which a zero byte may stand |
@@ -838,7 +846,7 @@ five groups around that line:
 | Part | Files |
 |---|---|
 | **The line of a check** | `check.c` prints that a check passed, writes each line out at once, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
-| **The comparisons** | `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it |
+| **The comparisons** | `compare_results.c`, `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it. `tolerance.c` says how far a number may be from the expected one |
 | **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `folder.c` a folder for one run, `errors.c` what a call writes to the standard error, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the paths for two of them |
 | **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |
 | **The groups of a test program** | `group.c` runs them, and `open_files.c` counts the open files before and after each one. It also counts those that another program would get |
