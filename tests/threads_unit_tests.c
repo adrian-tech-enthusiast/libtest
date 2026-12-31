@@ -20,7 +20,6 @@
 
 #include <stdatomic.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
 #include "../include/test_threads.h"
@@ -334,7 +333,7 @@ static size_t check_refused_threads(const struct refused_threads *refused) {
 }
 
 /** {@inheritdoc} */
-int run_threads_unit_tests(void) {
+size_t run_threads_unit_tests(void) {
   size_t failure_count = check_meeting(1, "one thread");
   failure_count += check_meeting(8, "8 threads are inside at once, and none begins early");
   failure_count += check_meeting(UNIT_TEST_MOST_THREADS, "64 threads are inside at once, and none begins early");
@@ -347,9 +346,5 @@ int run_threads_unit_tests(void) {
   void *no_contexts[2] = {NULL, NULL};
   size_t failed_count = unit_test_run_threads(need_nothing, no_contexts, 2);
   failure_count += unit_test_size(THREADS ": a context may be NULL", failed_count, 0);
-  if (failure_count > 0) {
-    printf("%zu checks of the threads failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

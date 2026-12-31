@@ -18,13 +18,12 @@
  * @brief Run the unit tests of the library.
  */
 
-#include <stdlib.h>
 #include "../include/test.h"
-#include "../include/test_surroundings.h"
 #include "damaged_unit_tests.h"
 #include "error_unit_tests.h"
 #include "file_unit_tests.h"
 #include "folder_unit_tests.h"
+#include "group_unit_tests.h"
 #include "language_unit_tests.h"
 #include "lines_unit_tests.h"
 #include "number_unit_tests.h"
@@ -44,36 +43,27 @@
  *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
  */
 int main(void) {
-  const struct unit_test_group groups[] = {
-    {"the numbers", run_number_unit_tests},
-    {"the streams", run_stream_unit_tests},
-    {"the files", run_file_unit_tests},
-    {"the paths and the limit", run_system_file_unit_tests},
-    {"the errors", run_error_unit_tests},
-    {"the damaged texts", run_damaged_unit_tests},
-    {"the open files", run_open_files_unit_tests},
-    {"the output", run_output_unit_tests},
-    {"the arrays that share memory", run_shared_memory_unit_tests},
-    {"the slopes", run_slopes_unit_tests},
-    {"the language", run_language_unit_tests},
-    {"the threads", run_threads_unit_tests},
-    {"the lines of several threads", run_lines_unit_tests},
+  static const struct unit_test_group groups[] = {
+    // Its tests give folders to groups of their own, and a group in a folder can't do that.
+    {"the folder of a group", run_folder_unit_tests, NULL},
+    {"the failures of a group", run_group_unit_tests, "build"},
+    {"the numbers", run_number_unit_tests, "build"},
+    {"the streams", run_stream_unit_tests, "build"},
+    {"the files", run_file_unit_tests, "build"},
+    {"the paths and the limit", run_system_file_unit_tests, "build"},
+    {"the errors", run_error_unit_tests, "build"},
+    {"the damaged texts", run_damaged_unit_tests, "build"},
+    {"the open files", run_open_files_unit_tests, "build"},
+    {"the output", run_output_unit_tests, "build"},
+    {"the arrays that share memory", run_shared_memory_unit_tests, "build"},
+    {"the slopes", run_slopes_unit_tests, "build"},
+    {"the language", run_language_unit_tests, "build"},
+    {"the threads", run_threads_unit_tests, "build"},
+    {"the lines of several threads", run_lines_unit_tests, "build"},
 
     // The last group: one of its waits gives up, and a later group that waits for a thread would
     // have one second for it, and not 60.
-    {"the wait for a thread", run_wait_unit_tests},
+    {"the wait for a thread", run_wait_unit_tests, "build"},
   };
-
-  // Its tests need a program that is in no folder of its own.
-  const struct unit_test_group folder_group = {"the folder", run_folder_unit_tests};
-  int folder_status = unit_test_run_groups(&folder_group, 1, NULL, NULL);
-  if (unit_test_enter_folder("build") != 0) {
-    return EXIT_FAILURE;
-  }
-  int group_status = unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]), NULL, NULL);
-  size_t leave_status = unit_test_leave_folder();
-  if (folder_status != EXIT_SUCCESS || group_status != EXIT_SUCCESS || leave_status != 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]));
 }

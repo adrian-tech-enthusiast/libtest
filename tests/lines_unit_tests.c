@@ -39,6 +39,7 @@
 #include "../include/test_files.h"
 #include "../include/test_threads.h"
 #include "close_stream.h"
+#include "../src/check.h"
 #include "kept_output.h"
 #include "lines_unit_tests.h"
 
@@ -163,11 +164,14 @@ static size_t check_threads(void) {
   void *arguments[THREAD_COUNT] = {NULL};
   struct kept_output output;
   kept_output_start(&output);
+  size_t printed_before = unit_test_internal_count_failures();
   size_t failed_count = unit_test_run_threads(fail_checks, arguments, THREAD_COUNT);
+  size_t printed_count = unit_test_internal_count_failures() - printed_before;
   kept_output_end(&output, text, OUTPUT_SIZE);
   size_t whole_count = count_whole_lines(text);
   free(text);
   size_t failure_count = unit_test_size("the lines: every check on every thread fails", failed_count, 0);
+  failure_count += unit_test_size("the lines: each failure of each thread is counted for the group", printed_count, LINE_COUNT);
   return failure_count + unit_test_value("the lines of several threads that are whole", (double)whole_count, LINE_COUNT);
 }
 
@@ -234,12 +238,12 @@ static size_t fail_stream_text(void) {
 /**
  * Close the standard input, which the group didn't open. The process has no use for it.
  *
- * @return int
- *   EXIT_SUCCESS; EXIT_FAILURE when it was closed already.
+ * @return size_t
+ *   0; 1 when it was closed already.
  */
-static int close_input(void) {
+static size_t close_input(void) {
   int status = close(STDIN_FILENO);
-  return (status == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (status == 0) ? 0 : 1;
 }
 
 /**
@@ -263,8 +267,8 @@ static size_t count_nothing(const void *context) {
  *   The result of the group.
  */
 static size_t fail_group(void) {
-  const struct unit_test_group group = {"a group", close_input};
-  int status = unit_test_run_groups(&group, 1, count_nothing, NULL);
+  const struct unit_test_group group = {"a group", close_input, NULL};
+  int status = unit_test_run_counted_groups(&group, 1, count_nothing, NULL);
   return (status == EXIT_SUCCESS) ? 0 : 1;
 }
 
@@ -470,14 +474,10 @@ static size_t check_single_call(const struct line_case *line) {
 }
 
 /** {@inheritdoc} */
-int run_lines_unit_tests(void) {
+size_t run_lines_unit_tests(void) {
   size_t failure_count = check_threads();
   for (size_t i = 0; i < sizeof(line_cases) / sizeof(line_cases[0]); i++) {
     failure_count += check_single_call(&line_cases[i]);
   }
-  if (failure_count > 0) {
-    printf("%zu checks of the lines failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

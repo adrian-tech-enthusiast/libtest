@@ -790,7 +790,7 @@ static size_t check_unreadable_streams(void) {
 }
 
 /** {@inheritdoc} */
-int run_stream_unit_tests(void) {
+size_t run_stream_unit_tests(void) {
   size_t failure_count = check_texts();
   failure_count += check_file();
   failure_count += check_pipe();
@@ -804,9 +804,5 @@ int run_stream_unit_tests(void) {
   failure_count += check_lost_writes();
   failure_count += check_waiting_text();
   failure_count += check_unreadable_streams();
-  if (failure_count > 0) {
-    printf("%zu checks of the streams failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

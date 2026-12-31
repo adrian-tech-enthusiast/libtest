@@ -51,7 +51,8 @@ typedef size_t (*unit_test_thread_function)(void *context);
  * before the second one starts, and the test would never see two at once. A thread that can't start
  * prints a line, and the others run.
  *
- * A thread may make checks of its own, and gives their failures back. Each line stays whole.
+ * A thread may make checks of its own, and gives their failures back. Each line stays whole, and
+ * each failure is counted for the group.
  *
  * @param unit_test_thread_function function
  *   The function.

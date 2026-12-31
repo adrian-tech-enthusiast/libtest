@@ -705,7 +705,7 @@ static size_t check_system_failures(void) {
 }
 
 /** {@inheritdoc} */
-int run_error_unit_tests(void) {
+size_t run_error_unit_tests(void) {
   size_t failure_count = check_messages();
   failure_count += check_bytes();
   failure_count += check_kept_file();
@@ -720,9 +720,5 @@ int run_error_unit_tests(void) {
   failure_count += check_lost_files();
   failure_count += check_full_disk();
   failure_count += check_system_failures();
-  if (failure_count > 0) {
-    printf("%zu checks of the errors failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

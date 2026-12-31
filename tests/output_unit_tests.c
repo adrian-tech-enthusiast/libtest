@@ -136,22 +136,22 @@ static size_t fail_text(void) {
 /**
  * Run a group that passes.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_good_group(void) {
-  return EXIT_SUCCESS;
+static size_t run_good_group(void) {
+  return 0;
 }
 
 /**
  * Run a group that crashes.
  *
- * @return int
- *   EXIT_SUCCESS, but it doesn't come to that.
+ * @return size_t
+ *   0, but it doesn't come to that.
  */
-static int run_crashing_group(void) {
+static size_t run_crashing_group(void) {
   crash();
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
@@ -162,10 +162,10 @@ static int run_crashing_group(void) {
  */
 static size_t run_groups(void) {
   const struct unit_test_group groups[] = {
-    {"the first group", run_good_group},
-    {"the second group", run_crashing_group},
+    {"the first group", run_good_group, NULL},
+    {"the second group", run_crashing_group, NULL},
   };
-  int status = unit_test_run_groups(groups, 2, NULL, NULL);
+  int status = unit_test_run_groups(groups, 2);
   return (status == EXIT_SUCCESS) ? 0 : 1;
 }
 
@@ -176,7 +176,7 @@ static size_t run_groups(void) {
  *   What the call gave.
  */
 static size_t run_no_group(void) {
-  int status = unit_test_run_groups(NULL, 0, NULL, NULL);
+  int status = unit_test_run_groups(NULL, 0);
   return (status == EXIT_SUCCESS) ? 0 : 1;
 }
 
@@ -375,14 +375,10 @@ static size_t check_output(const struct output_case *line) {
 }
 
 /** {@inheritdoc} */
-int run_output_unit_tests(void) {
+size_t run_output_unit_tests(void) {
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(output_cases) / sizeof(output_cases[0]); i++) {
     failure_count += check_output(&output_cases[i]);
   }
-  if (failure_count > 0) {
-    printf("%zu checks of the output failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

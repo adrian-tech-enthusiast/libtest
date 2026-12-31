@@ -21,12 +21,14 @@
 #ifndef FILE_UNIT_TESTS_H
 #define FILE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of the files. They make theirs in the folder of the program.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_file_unit_tests(void);
+size_t run_file_unit_tests(void);
 
 #endif // FILE_UNIT_TESTS_H

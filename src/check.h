@@ -41,12 +41,31 @@ void unit_test_internal_write_out(void);
 size_t unit_test_internal_pass(const char *name);
 
 /**
- * Write out the line of a check that failed. The caller has printed it.
+ * Count the line of a check that failed, and write it out. The caller has printed it.
  *
  * @return size_t
  *   Always 1, the result of such a check.
  */
 size_t unit_test_internal_fail(void);
+
+/**
+ * Tell how many failures the checks of all threads have printed since the program began.
+ * unit_test_run_groups() asks before and after a group, and so finds a failure that the group
+ * doesn't give back.
+ *
+ * @return size_t
+ *   The number of these lines.
+ */
+size_t unit_test_internal_count_failures(void);
+
+/**
+ * Take printed failures back, as if their checks had never run. Only the library's own tests call
+ * it: they make checks fail on purpose, compare the lines, and give no failure to their group.
+ *
+ * @param size_t count
+ *   How many failures go: at most as many as were printed.
+ */
+void unit_test_internal_take_back_failures(size_t count);
 
 /**
  * Print a failure when a check has no name.

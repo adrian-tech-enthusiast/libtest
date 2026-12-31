@@ -19,10 +19,16 @@
  *   the library.
  */
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include "../include/test.h"
 #include "check.h"
+
+/**
+ * How many failures the checks have printed. Several threads may make checks at the same time.
+ */
+static atomic_size_t printed_failure_count = 0;
 
 /** {@inheritdoc} */
 void unit_test_internal_write_out(void) {
@@ -39,8 +45,19 @@ size_t unit_test_internal_pass(const char *name) {
 
 /** {@inheritdoc} */
 size_t unit_test_internal_fail(void) {
+  atomic_fetch_add(&printed_failure_count, 1);
   unit_test_internal_write_out();
   return 1;
+}
+
+/** {@inheritdoc} */
+size_t unit_test_internal_count_failures(void) {
+  return atomic_load(&printed_failure_count);
+}
+
+/** {@inheritdoc} */
+void unit_test_internal_take_back_failures(size_t count) {
+  atomic_fetch_sub(&printed_failure_count, count);
 }
 
 /** {@inheritdoc} */

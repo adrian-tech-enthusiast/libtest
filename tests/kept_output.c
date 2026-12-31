@@ -15,7 +15,7 @@
 
 /**
  * @file kept_output.c
- * @brief Keep what a call prints, to compare a line that has a new name in each run.
+ * @brief Keep what a call prints, to compare the line of a check that fails on purpose.
  */
 
 /**
@@ -25,11 +25,12 @@
 
 #include <stdio.h>
 #include <unistd.h>
+#include "../src/check.h"
 #include "kept_output.h"
 
 /** {@inheritdoc} */
 void kept_output_start(struct kept_output *output) {
-  *output = (struct kept_output){.file = tmpfile(), .real_output = -1};
+  *output = (struct kept_output){.file = tmpfile(), .real_output = -1, .failures_before = unit_test_internal_count_failures()};
   if (output->file == NULL) {
     return;
   }
@@ -43,6 +44,8 @@ void kept_output_start(struct kept_output *output) {
 
 /** {@inheritdoc} */
 void kept_output_end(struct kept_output *output, char *text, size_t size) {
+  size_t printed_count = unit_test_internal_count_failures() - output->failures_before;
+  unit_test_internal_take_back_failures(printed_count);
   text[0] = '\0';
   if (output->file == NULL) {
     return;

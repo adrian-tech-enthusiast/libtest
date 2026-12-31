@@ -27,7 +27,6 @@
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -347,15 +346,11 @@ static size_t check_refusing_system(void) {
 }
 
 /** {@inheritdoc} */
-int run_system_file_unit_tests(void) {
+size_t run_system_file_unit_tests(void) {
   size_t failure_count = check_existing_paths();
   failure_count += check_hidden_paths();
   failure_count += check_limit();
   failure_count += check_second_limit();
   failure_count += check_refusing_system();
-  if (failure_count > 0) {
-    printf("%zu checks of the paths and the limit failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

@@ -274,7 +274,7 @@ static void write_copy(char *copy, const struct damaged_run *run, const struct d
 static void count_failure(struct damaged_run *run, const struct damage *damage) {
   if (run->failure_count < MAX_FAILURE_LINES) {
     print_failure(run->name, damage);
-    unit_test_internal_write_out();
+    (void)unit_test_internal_fail(); // It counts the line. The run counts the copy below.
   }
   run->failure_count++;
 }

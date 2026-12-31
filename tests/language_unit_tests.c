@@ -20,7 +20,6 @@
 
 #include <locale.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include "../include/test.h"
 #include "../include/test_surroundings.h"
@@ -163,7 +162,7 @@ static size_t check_system_failures(void) {
 }
 
 /** {@inheritdoc} */
-int run_language_unit_tests(void) {
+size_t run_language_unit_tests(void) {
   size_t failure_count = check_language("C", "0.5");
   failure_count += check_language("es_ES.utf8", "0,5");
 
@@ -173,9 +172,5 @@ int run_language_unit_tests(void) {
   failure_count += check_system_failures();
   const char *name = setlocale(LC_ALL, NULL);
   failure_count += unit_test_text(LANGUAGE ": every part of the language is the one of the start", name, "C");
-  if (failure_count > 0) {
-    printf("%zu checks of the language failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

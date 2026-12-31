@@ -24,8 +24,6 @@
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include "../include/test.h"
 #include "../include/test_threads.h"
 #include "system_wrapper.h"
@@ -176,7 +174,7 @@ static size_t check_flags(void) {
 }
 
 /** {@inheritdoc} */
-int run_wait_unit_tests(void) {
+size_t run_wait_unit_tests(void) {
   size_t failure_count = check_reached_number("a number that is there already");
   bool missing_answer = unit_test_has_reached(NULL, 0);
   failure_count += unit_test_report(WAIT, "no number", !missing_answer);
@@ -192,9 +190,5 @@ int run_wait_unit_tests(void) {
   failure_count += check_wait(750, true, 750, "the number comes within that second");
   failure_count += check_other_thread();
   failure_count += check_reached_number("a number that is there already, after a wait that failed");
-  if (failure_count > 0) {
-    printf("%zu checks of the wait failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

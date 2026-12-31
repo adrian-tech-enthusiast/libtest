@@ -81,33 +81,33 @@
 /**
  * Run a group whose checks pass, and that opens and closes nothing.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_good_group(void) {
-  return EXIT_SUCCESS;
+static size_t run_good_group(void) {
+  return 0;
 }
 
 /**
  * Run a group whose checks pass, and after which the open files can't be counted.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_breaking_count_group(void) {
+static size_t run_breaking_count_group(void) {
   system_wrapper_open_max(-1);
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
  * Run a group whose checks pass, and after which the open files can be counted again.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_repairing_count_group(void) {
+static size_t run_repairing_count_group(void) {
   system_wrapper_restore_open_max();
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
@@ -381,7 +381,7 @@ static size_t check_uncounted_files(const struct unit_test_group *group, const c
   snprintf(expected, sizeof(expected), "[Failed] %s: every check passed; the number of open files can't be found out.\n", group->name);
   struct kept_output output;
   kept_output_start(&output);
-  int result = unit_test_run_groups(group, 1, NULL, NULL);
+  int result = unit_test_run_groups(group, 1);
   system_wrapper_restore_open_max();
   char text[TEXT_SIZE];
   kept_output_end(&output, text, sizeof(text));
@@ -397,9 +397,9 @@ static size_t check_uncounted_files(const struct unit_test_group *group, const c
  *   How many checks failed.
  */
 static size_t check_group_without_count(void) {
-  const struct unit_test_group good_group = {"a good group without a count", run_good_group};
-  const struct unit_test_group breaking_group = {"a group that breaks the count", run_breaking_count_group};
-  const struct unit_test_group repairing_group = {"a group that repairs the count", run_repairing_count_group};
+  const struct unit_test_group good_group = {"a good group without a count", run_good_group, NULL};
+  const struct unit_test_group breaking_group = {"a group that breaks the count", run_breaking_count_group, NULL};
+  const struct unit_test_group repairing_group = {"a group that repairs the count", run_repairing_count_group, NULL};
   size_t failure_count = check_uncounted_files(&breaking_group, "a group fails when the number of open files can't be found out after it");
   system_wrapper_open_max(-1);
   failure_count += check_uncounted_files(&good_group, "a group fails when the number of open files can't be found out at all");
@@ -458,7 +458,7 @@ static size_t count_planned_blocks(const void *context) {
  *   How many checks failed.
  */
 static size_t check_group_without_blocks(void) {
-  const struct unit_test_group group = {"a good group", run_good_group};
+  const struct unit_test_group group = {"a good group", run_good_group, NULL};
   struct planned_counts counts[] = {
     {.before = 3, .after = 3},
     {.before = SIZE_MAX, .after = 3},
@@ -470,7 +470,7 @@ static size_t check_group_without_blocks(void) {
   kept_output_start(&output);
   for (size_t i = 0; i < 4; i++) {
     struct planned_counts *planned = &counts[i];
-    results[i] = unit_test_run_groups(&group, 1, count_planned_blocks, &planned);
+    results[i] = unit_test_run_counted_groups(&group, 1, count_planned_blocks, &planned);
   }
   char lines[TEXT_SIZE];
   kept_output_end(&output, lines, sizeof(lines));
@@ -501,7 +501,7 @@ static size_t check_missing_place(void) {
 }
 
 /** {@inheritdoc} */
-int run_open_files_unit_tests(void) {
+size_t run_open_files_unit_tests(void) {
   size_t failure_count = check_one_file();
   failure_count += check_two_files();
   failure_count += check_close_on_exec();
@@ -513,9 +513,5 @@ int run_open_files_unit_tests(void) {
   failure_count += check_missing_place();
   failure_count += check_group_without_count();
   failure_count += check_group_without_blocks();
-  if (failure_count > 0) {
-    printf("%zu checks of the open files failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

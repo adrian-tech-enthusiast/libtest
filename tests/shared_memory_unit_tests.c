@@ -24,7 +24,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include "../include/test.h"
 #include "../include/test_arrays.h"
 #include "../include/test_long_double.h"
@@ -508,7 +507,7 @@ static size_t check_missing_values(void) {
 }
 
 /** {@inheritdoc} */
-int run_shared_memory_unit_tests(void) {
+size_t run_shared_memory_unit_tests(void) {
   static const size_t counts[] = {1, 2, 3, LARGE_COUNT};
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(copy_functions) / sizeof(copy_functions[0]); i++) {
@@ -522,5 +521,5 @@ int run_shared_memory_unit_tests(void) {
   failure_count += check_missing_memory();
   failure_count += check_marks();
   failure_count += check_missing_values();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

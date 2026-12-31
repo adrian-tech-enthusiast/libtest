@@ -25,11 +25,11 @@ passes by accident.
 - **Streams to test with:** a file that holds a text, a pipe that can't go back, a pipe whose read
   fails after its text, a disk that is full, and one that fills up in the middle of a file.
 - **The message of one call:** a test can read what a single call writes to the standard error.
-- **A folder for each run of the tests:** two runs at the same time don't disturb each other, and a
-  test that leaves a file behind is noticed.
+- **A folder for each group of tests:** two runs at the same time don't disturb each other, and a
+  group that leaves a file behind fails.
 - **Planned numbers** in the place of a random generator.
-- **The groups of a test program:** one call runs them all, and names each one that fails, leaves a
-  block of memory behind, or leaves a file open.
+- **The groups of a test program:** one call runs them all, and names each one that fails, loses
+  the failure of a check, leaves a block of memory behind, or leaves a file open.
 - **Every damaged copy of a text** for a function that reads one: cut short at each place, and with
   each byte changed, left out or doubled.
 - **Arrays that share memory:** a function has to refuse a call that would write a result over a
@@ -43,24 +43,25 @@ passes by accident.
   place of hanging.
 - **Another language:** a test sees whether a number is still written and read right where 0.5 is
   `0,5`. A machine without the language is a failure, and not a test that is left out.
-- **No dependencies:** plain C11 and its standard library, but for the 18 functions under
+- **No dependencies:** C11 and its standard library, but for the 17 functions under
   [Requirements](#requirements). It needs no framework, and only two checks take memory, which they
   free before they return: the damaged copies, and the arrays that share memory.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Eighteen functions need more than C11, or a part
-of it that a compiler may leave out:
+You need a C compiler, such as `gcc` or `clang`, with the atomics of C11, `<stdatomic.h>`. A
+compiler may leave them out, and the library counts the failures of all threads with them.
+Seventeen functions need more:
 
 - `unit_test_open_pipe()`, `unit_test_open_pipe_bytes()`, `unit_test_open_unfinished_pipe()`,
-  `unit_test_error_text()`, `unit_test_enter_folder()`, `unit_test_leave_folder()`,
+  `unit_test_error_text()`,
   `unit_test_file_exists()`, `unit_test_with_file_limit()`, `unit_test_count_open_files()`,
-  `unit_test_count_inherited_files()` and `unit_test_run_groups()` need POSIX.
+  `unit_test_count_inherited_files()`, `unit_test_run_groups()` and
+  `unit_test_run_counted_groups()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 - `unit_test_run_threads()` needs the threads of C11, `<threads.h>`.
-- `unit_test_has_reached()` and `unit_test_is_set()` need these threads, the atomics of C11,
-  `<stdatomic.h>`, and POSIX.
+- `unit_test_has_reached()` and `unit_test_is_set()` need these threads and POSIX.
 
 ## Installation
 
@@ -434,8 +435,9 @@ Two streams with nothing to read are a failure too: a test that wrote nothing wo
 
 ### Example: run the groups of a test program
 
-`unit_test_run_groups()` runs one group of tests after the other, and prints a line for each. With a
-function that counts the blocks of memory in use, it also finds the group that leaves one behind:
+`unit_test_run_groups()` runs one group of tests after the other, and prints a line for each. A
+group gives the number of its failures. `unit_test_run_counted_groups()` also takes a function that
+counts the blocks of memory in use, and so finds the group that leaves one behind:
 
 ```c
 #include <stdlib.h>
@@ -449,23 +451,21 @@ static size_t count_blocks(const void *context) {
   return *block_count;
 }
 
-static int run_sum_unit_tests(void) {
-  size_t failures = unit_test_int("2 + 2", 2 + 2, 4);
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+static size_t run_sum_unit_tests(void) {
+  return unit_test_int("2 + 2", 2 + 2, 4);
 }
 
-static int run_list_unit_tests(void) {
+static size_t run_list_unit_tests(void) {
   used_blocks++; // It takes a block, and forgets to free it.
-  size_t failures = unit_test_size("list_create(): a new list", used_blocks, 1);
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return unit_test_size("list_create(): a new list", used_blocks, 1);
 }
 
 int main(void) {
-  const struct unit_test_group groups[] = {
-    {"the sums", run_sum_unit_tests},
-    {"the lists", run_list_unit_tests},
+  static const struct unit_test_group groups[] = {
+    {"the sums", run_sum_unit_tests, NULL},
+    {"the lists", run_list_unit_tests, NULL},
   };
-  int status = unit_test_run_groups(groups, 2, count_blocks, &used_blocks);
+  int status = unit_test_run_counted_groups(groups, 2, count_blocks, &used_blocks);
 
   // A real test program returns this status. Here, it has to be a failure.
   return (status == EXIT_FAILURE) ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -483,6 +483,17 @@ It prints:
 
 - **All groups run,** also after one that fails. The blocks and files that it leaves don't count for
   the others.
+- **A failure can't get lost.** A group that gives fewer failures than its checks printed fails, as
+  with a `=` in the place of a `+=`:
+
+  ```text
+  [Failed] the lists: failed checks: 2; failures that it didn't give back: 1.
+  ```
+
+- **The third value of a group is the parent of its folder.** With `"build"`, the group gets a new
+  folder such as `build/tests-a1b2c3`, and the program is in it while the group runs. So two runs at
+  the same time don't disturb each other's files. A group that leaves something there fails, and the
+  folder stays. `NULL` is for a group that writes no files.
 - **With [liballocator](https://github.com/adrian-tech-enthusiast/liballocator) 3.0.0 or later,**
   you need no function of your own. Install the counter of the program before its first block, and
   give it to the groups:
@@ -493,10 +504,11 @@ It prints:
   if (install_status != 0) {
     return EXIT_FAILURE;
   }
-  return unit_test_run_groups(groups, 2, allocator_counter_blocks_of_context, counter);
+  return unit_test_run_counted_groups(groups, 2, allocator_counter_blocks_of_context, counter);
   ```
 
-- **Without a block count,** give `NULL` twice. The checks and the open files still decide.
+- **Without a block count,** call `unit_test_run_groups(groups, 2)`. The checks, the open files and
+  the folder still decide.
 
 ### Example: give a reader every damaged copy of a text
 
@@ -796,7 +808,7 @@ Each function is described in its header:
 | [`test.h`](include/test.h) | the line of a check, the comparisons of a `double`, an array and a text, and the groups of a test program |
 | [`test_float.h`](include/test_float.h), [`test_long_double.h`](include/test_long_double.h) | the comparisons for a `float` and a `long double` |
 | [`test_files.h`](include/test_files.h) | streams and files with a text, disks that are full, and the open files |
-| [`test_surroundings.h`](include/test_surroundings.h) | a folder, another language, a limit for files, and the standard error |
+| [`test_surroundings.h`](include/test_surroundings.h) | another language, a limit for files, and the standard error |
 | [`test_arrays.h`](include/test_arrays.h) | what a call wrote into an array, and arrays that share memory |
 | [`test_damaged_texts.h`](include/test_damaged_texts.h) | every damaged copy of a text |
 | [`test_numbers.h`](include/test_numbers.h) | numbers in the place of random ones, and the slopes for a gradient |
@@ -817,7 +829,8 @@ Each function is described in its header:
 | `unit_test_are_same_numbers()` | tells the same of two arrays of `double` |
 | `unit_test_is_close()`, `unit_test_is_closel()` | tell whether a `double` or a `long double` is close to the one that is expected, and print nothing |
 | `unit_test_long_double_epsilon()` | gives the distance from 1 to the next `long double`, as the program really calculates |
-| `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails, leaves a block, or leaves a file open |
+| `unit_test_run_groups()` | runs the groups of a test program, each in a folder of its own when it asks for one, and finds the one that fails, loses a failure, leaves a file open, or leaves something in its folder |
+| `unit_test_run_counted_groups()` | does the same, and finds the group that leaves a block of memory |
 | `unit_test_open_text()`, `unit_test_open_bytes()` | open a file with a text, or with bytes among which a zero byte may stand |
 | `unit_test_open_pipe()`, `unit_test_open_pipe_bytes()` | open a pipe that gives a text, or bytes among which a zero byte may stand |
 | `unit_test_open_unfinished_pipe()` | opens a pipe whose read fails after its text |
@@ -828,7 +841,6 @@ Each function is described in its header:
 | `unit_test_write_text()`, `unit_test_write_bytes()` | write a file for the test |
 | `unit_test_file_exists()` | tells whether something has a path: 1 or 0, and -1 when the system can't look |
 | `unit_test_count_open_files()`, `unit_test_count_inherited_files()` | count how many files the process has open, and how many of them a program would get that it starts |
-| `unit_test_enter_folder()`, `unit_test_leave_folder()` | make a folder for one run of the tests and go there, and go back when nothing is left in it |
 | `unit_test_in_language()` | runs checks in a language in which numbers look different |
 | `unit_test_with_file_limit()` | makes a call while no file may grow above a size, as on a full disk |
 | `unit_test_error_text()` | compares what a call writes to the standard error with a text |
@@ -847,11 +859,11 @@ five groups around that line:
 
 | Part | Files |
 |---|---|
-| **The line of a check** | `check.c` prints that a check passed, writes each line out at once, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
+| **The line of a check** | `check.c` prints that a check passed, writes each line out at once, counts the lines of failures, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
 | **The comparisons** | `compare_results.c`, `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it. `errors.c` does so with what a call writes to the standard error. `tolerance.c` says how far a number may be from the expected one |
-| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `folder.c` a folder for one run, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the path of the folder |
+| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the path of the folder |
 | **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |
-| **The groups of a test program** | `group.c` runs them, and `open_files.c` counts the open files before and after each one. It also counts those that another program would get |
+| **The groups of a test program** | `group.c` runs them, `folder.c` makes the folder of a group, and `open_files.c` counts the open files before and after each one. It also counts those that another program would get |
 
 A comparison goes the same way in each file. `unit_test_text()`, for example:
 

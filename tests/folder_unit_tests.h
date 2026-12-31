@@ -15,19 +15,21 @@
 
 /**
  * @file folder_unit_tests.h
- * @brief The tests of the folder for the files of one run.
+ * @brief The tests of the folder that a group gets for its files.
  */
 
 #ifndef FOLDER_UNIT_TESTS_H
 #define FOLDER_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
- * Run the tests of the folder. They need a program that has entered none yet, and the
+ * Run the tests of the folder of a group. They need a program that is in no such folder, and the
  * folder "build".
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_folder_unit_tests(void);
+size_t run_folder_unit_tests(void);
 
 #endif // FOLDER_UNIT_TESTS_H

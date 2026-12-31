@@ -20,8 +20,6 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include "../include/test.h"
 #include "../include/test_damaged_texts.h"
@@ -508,7 +506,7 @@ static size_t check_planted_mistake(void) {
 }
 
 /** {@inheritdoc} */
-int run_damaged_unit_tests(void) {
+size_t run_damaged_unit_tests(void) {
   size_t failure_count = check_call_counts();
   failure_count += check_exact_blocks();
   failure_count += check_each_damage();
@@ -517,9 +515,5 @@ int run_damaged_unit_tests(void) {
   failure_count += check_missing_memory_after_failures();
   failure_count += check_null_arguments();
   failure_count += check_planted_mistake();
-  if (failure_count > 0) {
-    printf("%zu checks failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

@@ -20,7 +20,6 @@
 
 #include <math.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
 #include "../include/test_arrays.h"
@@ -339,15 +338,11 @@ static size_t check_refusals(void) {
 }
 
 /** {@inheritdoc} */
-int run_slopes_unit_tests(void) {
+size_t run_slopes_unit_tests(void) {
   size_t failure_count = check_known_slopes();
   failure_count += check_error_of_step();
   failure_count += check_infinite_losses();
   failure_count += check_small_steps();
   failure_count += check_refusals();
-  if (failure_count > 0) {
-    printf("%zu checks of the slopes failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }
