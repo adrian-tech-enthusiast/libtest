@@ -22,8 +22,8 @@
  *
  * A stream that a function opens holds memory of the C library until the caller closes it.
  *
- * It is plain C11, but for unit_test_open_pipe(), unit_test_open_unfinished_pipe(),
- * unit_test_file_exists() and unit_test_count_open_files(), which need POSIX.
+ * It is plain C11, but for the three functions that open a pipe, unit_test_file_exists(),
+ * unit_test_count_open_files() and unit_test_count_inherited_files(), which need POSIX.
  * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk() needs Linux with
  * glibc.
  */
@@ -76,6 +76,20 @@ FILE* unit_test_open_bytes(const char *bytes, size_t length);
  *   pipe can't be made.
  */
 FILE* unit_test_open_pipe(const char *text);
+
+/**
+ * Open a stream that gives some bytes and can't go back, as unit_test_open_pipe() does.
+ *
+ * @param const char *bytes
+ *   The bytes. There may be zero bytes among them.
+ * @param size_t length
+ *   How many there are, at most PIPE_BUF of <limits.h>.
+ *
+ * @return FILE*
+ *   The end to read from, which the caller closes; NULL when the pointer is NULL, there are too
+ *   many bytes, or the pipe can't be made.
+ */
+FILE* unit_test_open_pipe_bytes(const char *bytes, size_t length);
 
 /**
  * Open a stream that gives a text and then fails, to test a function that has to tell a read error

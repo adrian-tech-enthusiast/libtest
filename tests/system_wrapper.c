@@ -369,7 +369,12 @@ static atomic_size_t thread_count = 0;
 static atomic_size_t *planned_number = NULL;
 
 /**
- * When it grows, in milliseconds from the start.
+ * The flag that is set at a time of the planned clock; NULL when there is none.
+ */
+static atomic_bool *planned_flag = NULL;
+
+/**
+ * When the number grows or the flag is set, in milliseconds from the start.
  */
 static int planned_arrival = 0;
 
@@ -454,6 +459,13 @@ size_t system_wrapper_thread_count(void) {
 /** {@inheritdoc} */
 void system_wrapper_plan_clock(atomic_size_t *number, int arrival) {
   planned_number = number;
+  planned_arrival = arrival;
+  next_time = 0;
+}
+
+/** {@inheritdoc} */
+void system_wrapper_plan_flag(atomic_bool *flag, int arrival) {
+  planned_flag = flag;
   planned_arrival = arrival;
   next_time = 0;
 }
@@ -712,13 +724,16 @@ int __wrap_thrd_join(thrd_t thread, int *result) {
 
 /** {@inheritdoc} */
 int __wrap_clock_gettime(clockid_t clock, struct timespec *now) {
-  if (planned_number == NULL || clock != CLOCK_MONOTONIC) {
+  if ((planned_number == NULL && planned_flag == NULL) || clock != CLOCK_MONOTONIC) {
     return __real_clock_gettime(clock, now);
   }
   int time = next_time;
   next_time += CLOCK_STEP;
-  if (time == planned_arrival) {
+  if (time == planned_arrival && planned_number != NULL) {
     atomic_fetch_add(planned_number, 1);
+  }
+  if (time == planned_arrival && planned_flag != NULL) {
+    atomic_store(planned_flag, true);
   }
   if (failing_call == SYSTEM_CALL_CLOCK_GETTIME) {
     return -1;

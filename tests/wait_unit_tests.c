@@ -131,18 +131,29 @@ static size_t check_failing_clock(void) {
 }
 
 /**
- * Set a flag.
+ * Wait for a flag that another thread seems to set at a planned time, and check the answer and the
+ * time.
  *
- * @param void *argument
- *   The flag, an atomic_bool.
+ * @param int arrival
+ *   When it is set, in milliseconds.
+ * @param bool expected_answer
+ *   What the wait has to give.
+ * @param int expected_time
+ *   How long it has to last, in milliseconds.
+ * @param const char *name
+ *   What the case shows.
  *
  * @return size_t
- *   Always 0.
+ *   How many checks failed.
  */
-static size_t set_flag(void *argument) {
-  atomic_bool *flag = argument;
-  atomic_store(flag, true);
-  return 0;
+static size_t check_flag(int arrival, bool expected_answer, int expected_time, const char *name) {
+  atomic_bool flag = false;
+  system_wrapper_plan_flag(&flag, arrival);
+  bool answer = unit_test_is_set(&flag);
+  int time = system_wrapper_clock_time();
+  system_wrapper_plan_flag(NULL, 0);
+  size_t failure_count = unit_test_report(FLAG, answer == expected_answer, name);
+  return failure_count + unit_test_value(name, time, expected_time, 0);
 }
 
 /**
@@ -152,26 +163,16 @@ static size_t set_flag(void *argument) {
  *   How many checks failed.
  */
 static size_t check_flags(void) {
-  atomic_bool flag = true;
+  const atomic_bool flag = true;
   bool is_there = unit_test_is_set(&flag);
   size_t failure_count = unit_test_report(FLAG, is_there, "a flag that is set already");
-  atomic_store(&flag, false);
-  void *contexts[1] = {&flag};
-  failure_count += unit_test_run_threads(set_flag, contexts, 1);
-  bool has_come = unit_test_is_set(&flag);
-  failure_count += unit_test_report(FLAG, has_come, "a flag that another thread sets");
   bool missing_answer = unit_test_is_set(NULL);
   failure_count += unit_test_report(FLAG, !missing_answer, "no flag");
-
-  // A clock that fails ends the wait at once.
-  atomic_store(&flag, false);
-  atomic_size_t number = 0;
-  system_wrapper_plan_clock(&number, MUCH_TOO_LATE);
+  failure_count += check_flag(59750, true, 59750, "a flag that another thread sets in the last second");
   system_wrapper_fail(SYSTEM_CALL_CLOCK_GETTIME);
-  bool is_set = unit_test_is_set(&flag);
+  failure_count += check_flag(MUCH_TOO_LATE, false, 250, "a flag, and a clock that fails");
   system_wrapper_fail(SYSTEM_CALL_NONE);
-  system_wrapper_plan_clock(NULL, 0);
-  return failure_count + unit_test_report(FLAG, !is_set, "a flag that is never set");
+  return failure_count;
 }
 
 /** {@inheritdoc} */
@@ -187,6 +188,7 @@ int run_wait_unit_tests(void) {
   // From here on a wait lasts a second at most.
   failure_count += check_wait(MUCH_TOO_LATE, false, 60000, "the number never comes");
   failure_count += check_wait(MUCH_TOO_LATE, false, 1000, "the next wait lasts a second");
+  failure_count += check_flag(MUCH_TOO_LATE, false, 1000, "a flag that is never set");
   failure_count += check_wait(750, true, 750, "the number comes within that second");
   failure_count += check_other_thread();
   failure_count += check_reached_number("a number that is there already, after a wait that failed");

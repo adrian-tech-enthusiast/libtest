@@ -42,20 +42,20 @@ passes by accident.
   place of hanging.
 - **Another language:** a test sees whether a number is still written and read right where 0.5 is
   `0,5`. A machine without the language is a failure, and not a test that is left out.
-- **No dependencies:** plain C11 and its standard library, but for the 17 functions under
+- **No dependencies:** plain C11 and its standard library, but for the 18 functions under
   [Requirements](#requirements). It needs no framework, and only two checks take memory, which they
   free before they return: the damaged copies, and the arrays that share memory.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. Seventeen functions need more than C11, or a part
+You need a C compiler, such as `gcc` or `clang`. Eighteen functions need more than C11, or a part
 of it that a compiler may leave out:
 
-- `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()`, `unit_test_keep_errors()`,
-  `unit_test_take_errors()`, `unit_test_enter_folder()`, `unit_test_leave_folder()`,
-  `unit_test_file_exists()`, `unit_test_limit_file_size()`, `unit_test_lift_file_limit()`,
-  `unit_test_count_open_files()`, `unit_test_count_inherited_files()` and `unit_test_run_groups()`
-  need POSIX.
+- `unit_test_open_pipe()`, `unit_test_open_pipe_bytes()`, `unit_test_open_unfinished_pipe()`,
+  `unit_test_keep_errors()`, `unit_test_take_errors()`, `unit_test_enter_folder()`,
+  `unit_test_leave_folder()`, `unit_test_file_exists()`, `unit_test_limit_file_size()`,
+  `unit_test_lift_file_limit()`, `unit_test_count_open_files()`, `unit_test_count_inherited_files()`
+  and `unit_test_run_groups()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
 - `unit_test_run_threads()` needs the threads of C11, `<threads.h>`.
@@ -676,8 +676,8 @@ time. `unit_test_run_threads()` lets none begin before the last one has started:
 static atomic_int counter = 0;
 
 /** What each thread runs. It gives the number of its failures. */
-static size_t count_up(void *argument) {
-  (void)argument;
+static size_t count_up(void *context) {
+  (void)context;
   for (int i = 0; i < ROUND_COUNT; i++) {
     atomic_fetch_add(&counter, 1);
   }
@@ -685,8 +685,8 @@ static size_t count_up(void *argument) {
 }
 
 int main(void) {
-  void *const arguments[THREAD_COUNT] = {NULL};
-  size_t failed_count = unit_test_run_threads(count_up, arguments, THREAD_COUNT);
+  void *const contexts[THREAD_COUNT] = {NULL};
+  size_t failed_count = unit_test_run_threads(count_up, contexts, THREAD_COUNT);
   size_t failures = unit_test_report("count_up()", failed_count == 0, "each thread went well");
   int count = atomic_load(&counter);
   failures += unit_test_value("count_up(): no step is lost", count, THREAD_COUNT * ROUND_COUNT, 0);
@@ -718,16 +718,16 @@ hangs when the thread never comes there, and nobody sees which check it was.
 static atomic_size_t inside_count = 0;
 
 /** Count itself, and wait until both are inside at the same time. It gives 0 when they were. */
-static size_t meet_the_other(void *argument) {
-  (void)argument;
+static size_t meet_the_other(void *context) {
+  (void)context;
   atomic_fetch_add(&inside_count, 1);
   bool are_both_inside = unit_test_has_reached(&inside_count, 2);
   return are_both_inside ? 0 : 1;
 }
 
 int main(void) {
-  void *const arguments[2] = {NULL};
-  size_t failed_count = unit_test_run_threads(meet_the_other, arguments, 2);
+  void *const contexts[2] = {NULL};
+  size_t failed_count = unit_test_run_threads(meet_the_other, contexts, 2);
   size_t failures = unit_test_report("two threads", failed_count == 0, "both are inside at once");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -809,7 +809,8 @@ Each function is described in its header:
 | `unit_test_long_double_epsilon()` | gives the distance from 1 to the next `long double`, as the program really calculates |
 | `unit_test_run_groups()` | runs the groups of a test program, and finds the one that fails, leaves a block, or leaves a file open |
 | `unit_test_open_text()`, `unit_test_open_bytes()` | open a file with a text, or with bytes among which a zero byte may stand |
-| `unit_test_open_pipe()`, `unit_test_open_unfinished_pipe()` | open a pipe that gives a text, and one whose read fails after its text |
+| `unit_test_open_pipe()`, `unit_test_open_pipe_bytes()` | open a pipe that gives a text, or bytes among which a zero byte may stand |
+| `unit_test_open_unfinished_pipe()` | opens a pipe whose read fails after its text |
 | `unit_test_open_full_disk()`, `unit_test_open_nearly_full_disk()` | open a disk that is full, and one that takes some bytes and is full then |
 | `unit_test_stream_text()`, `unit_test_stream_bytes()` | compare what a stream holds with a text, or with bytes |
 | `unit_test_streams()` | compares what two streams hold |

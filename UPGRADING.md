@@ -21,7 +21,8 @@ The compiler reports each of these calls:
 | Version 3 | Version 4 |
 |---|---|
 | `unit_test_open_text(text, length)`, `unit_test_stream_text(name, stream, text, length)` | without the length. With a zero byte inside: `unit_test_open_bytes()`, `unit_test_stream_bytes()` |
-| `unit_test_open_pipe(text, length)`, `unit_test_open_unfinished_pipe(text, length, &end)` | without the length |
+| `unit_test_open_pipe(text, length)` | without the length. With a zero byte inside: `unit_test_open_pipe_bytes()` |
+| `unit_test_open_unfinished_pipe(text, length, &end)` | without the length |
 | `unit_test_write_file(path, bytes, length)` | `unit_test_write_text(path, text)`, or `unit_test_write_bytes(path, bytes, length)`. A failure prints a line now, and counts as one |
 | `unit_test_stream_holds()`, `unit_test_file_holds()` | `unit_test_has_stream_bytes()`, `unit_test_has_file_bytes()` |
 | `count = unit_test_count_open_files()`, which gave -1 when nobody could count | `failure_count += unit_test_count_open_files(&count)`. The same for `unit_test_count_inherited_files()` |

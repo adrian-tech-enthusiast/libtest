@@ -211,11 +211,7 @@ static size_t check_text(const struct holds_case *line) {
   failure_count += unit_test_report("the same file again", stream != NULL && has_bytes == line->has_bytes, line->name);
   close_stream(stream);
 
-  // A pipe takes a text, so nothing behind a zero byte.
-  if (strlen(line->text) != line->text_length) {
-    return failure_count;
-  }
-  stream = unit_test_open_pipe(line->text);
+  stream = unit_test_open_pipe_bytes(line->text, line->text_length);
   has_bytes = unit_test_has_stream_bytes(stream, line->expected, line->expected_length);
   failure_count += unit_test_report("a pipe with a text", stream != NULL && has_bytes == line->has_bytes, line->name);
   close_stream(stream);
@@ -286,6 +282,8 @@ static size_t check_pipe(void) {
   size_t failure_count = unit_test_report(PIPE, nothing == NULL, "one byte more than a pipe takes");
   nothing = unit_test_open_pipe(NULL);
   failure_count += unit_test_report(PIPE, nothing == NULL, "no text");
+  nothing = unit_test_open_pipe_bytes(NULL, 0);
+  failure_count += unit_test_report("unit_test_open_pipe_bytes()", nothing == NULL, "no bytes");
   fill_text(text, PIPE_BUF);
   text[PIPE_BUF - 1] = 'z';
   FILE *stream = unit_test_open_pipe(text);

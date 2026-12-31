@@ -189,6 +189,17 @@ size_t system_wrapper_thread_count(void);
 void system_wrapper_plan_clock(atomic_size_t *number, int arrival);
 
 /**
+ * Give clock_gettime() a planned clock, as system_wrapper_plan_clock() does. At the planned time a
+ * flag is set, as if another thread did it.
+ *
+ * @param atomic_bool *flag
+ *   The flag; NULL for the real clock again.
+ * @param int arrival
+ *   When it is set, in milliseconds from the start: a multiple of 250.
+ */
+void system_wrapper_plan_flag(atomic_bool *flag, int arrival);
+
+/**
  * Tell what the planned clock has said last.
  *
  * @return int
