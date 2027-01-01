@@ -346,11 +346,19 @@ static int run_groups(const struct unit_test_group *groups, size_t count, const 
     return EXIT_FAILURE;
   }
   int status = EXIT_SUCCESS;
+  size_t printed_before = unit_test_internal_count_failures();
   for (size_t i = 0; i < count; i++) {
     // The others run too, so that one run shows every group with a mistake.
     if (run_group(&groups[i], run) != 0) {
       status = EXIT_FAILURE;
     }
+  }
+
+  // A group around this run learns only the exit code, so the run counts as one failure for it.
+  size_t printed_count = unit_test_internal_count_failures() - printed_before;
+  unit_test_internal_take_back_failures(printed_count);
+  if (status != EXIT_SUCCESS) {
+    (void)unit_test_internal_fail(); // As above.
   }
   return status;
 }

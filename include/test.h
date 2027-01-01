@@ -487,6 +487,9 @@ struct unit_test_group {
  * one leaves open don't count for those after it. When the open files can't be counted, or the
  * folder can't be made, the group fails too, because nothing is proven then.
  *
+ * A group may run groups itself. For the group around it, the whole run is one check: it gives
+ * back 1 when the exit code isn't EXIT_SUCCESS, and all lines of the run count as that one failure.
+ *
  * A program that asks for memory uses unit_test_run_counted_groups(), or the function of its
  * library for memory that calls it.
  *

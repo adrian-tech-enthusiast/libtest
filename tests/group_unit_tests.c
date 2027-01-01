@@ -116,8 +116,9 @@ static size_t count_printed_failures(const struct unit_test_group *groups, size_
 }
 
 /**
- * Check what a group counts for the group around it: nothing when it passes, and its own line
- * when it fails, beside the lines of its checks. So a test that forgets the exit code is found too.
+ * Check what a run of groups counts for the group around it: nothing when every group passes, and
+ * one failure when one fails, however many lines the run printed. The group around it learns only
+ * the exit code, and a test that forgets the exit code is found too.
  *
  * @return size_t
  *   How many checks failed.
@@ -135,8 +136,11 @@ static size_t check_counted_groups(void) {
   failure_count += unit_test_size(GROUPS ": the line of a group that fails is counted", printed_count, 1);
   failure_count += unit_test_text("the line of a silent group", text, "[Failed] a silent group: failed checks: 1.\n");
   printed_count = count_printed_failures(&forgetful_group, 1, text);
-  failure_count += unit_test_size(GROUPS ": the line of a check and the one of its group are counted", printed_count, 2);
+  failure_count += unit_test_size(GROUPS ": the line of a check and the one of its group are one failure", printed_count, 1);
   failure_count += unit_test_text("the lines of a forgetful group", text, "[Failed] a check that fails: it is 1, and 2 is expected.\n[Failed] a forgetful group: failed checks: 1; failures that it didn't give back: 1.\n");
+  const struct unit_test_group three_groups[] = {silent_group, good_group, forgetful_group};
+  printed_count = count_printed_failures(three_groups, 3, text);
+  failure_count += unit_test_size(GROUPS ": a run with two groups that fail is one failure", printed_count, 1);
   printed_count = count_printed_failures(NULL, 1, text);
   failure_count += unit_test_size(GROUPS ": the line without a group is counted", printed_count, 1);
   printed_count = count_printed_failures(&lost_group, 1, text);
@@ -146,8 +150,30 @@ static size_t check_counted_groups(void) {
   return failure_count + unit_test_text("the line of a group with only zeros", text, "[Failed] unit_test_run_groups(): a group has no name or no function.\n");
 }
 
+/**
+ * Check that a run of groups leaves the failures that were counted before it.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_earlier_failures(void) {
+  const struct unit_test_group silent_group = {"a silent group", run_silent_group, NULL};
+  size_t count_before = unit_test_internal_count_failures();
+  struct kept_output output;
+  kept_output_start(&output);
+  (void)unit_test_int("a check before the run", 1, 2); // The failure that has to stay.
+
+  // The count says whether the run failed.
+  (void)unit_test_run_groups(&silent_group, 1);
+  size_t counted = unit_test_internal_count_failures() - count_before;
+  char text[TEXT_SIZE];
+  kept_output_end(&output, text, sizeof(text));
+  return unit_test_size(GROUPS ": a failure from before a run stays counted", counted, 2);
+}
+
 /** {@inheritdoc} */
 size_t run_group_unit_tests(void) {
   size_t failure_count = check_counted_checks();
-  return failure_count + check_counted_groups();
+  failure_count += check_counted_groups();
+  return failure_count + check_earlier_failures();
 }
