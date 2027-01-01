@@ -125,9 +125,9 @@ size_t unit_test_internal_find_shown_start(size_t longest_length, size_t index);
  * @param const struct text_difference *difference
  *   Where they differ, and what is shown of them.
  *
- * @return int
+ * @return size_t
  *   Always 1, the result of such a check.
  */
-int unit_test_internal_fail_texts(const char *name, const struct text_difference *difference);
+size_t unit_test_internal_fail_texts(const char *name, const struct text_difference *difference);
 
 #endif // COMPARE_TEXTS_H

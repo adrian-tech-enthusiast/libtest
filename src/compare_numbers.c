@@ -15,16 +15,20 @@
 
 /**
  * @file compare_numbers.c
- * @brief Compare two numbers, with a tolerance or with their signs, and find the right tolerance.
- *   compare_arrays.c takes the same comparisons for each number of an array.
+ * @brief Compare two numbers, with a tolerance or with their signs. compare_arrays.c takes the same
+ *   comparisons for each number of an array.
  */
 
 #include <float.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/test.h"
+#include "../include/test_float.h"
+#include "../include/test_long_double.h"
 #include "check.h"
+#include "tolerance.h"
 
 /**
  * A comparison of two numbers, as a failure shows it.
@@ -48,9 +52,9 @@ struct comparison {
   /**
    * The largest difference that passes.
    *
-   * @var double tolerance.
+   * @var struct unit_test_tolerance tolerance.
    */
-  double tolerance;
+  struct unit_test_tolerance tolerance;
 
   /**
    * The digits that tell any two numbers of their type apart.
@@ -68,118 +72,114 @@ struct comparison {
  * @param const struct comparison *comparison
  *   The two numbers, and the tolerance.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed; otherwise 1.
  */
-static int check_comparison(const char *name, const struct comparison *comparison) {
-  if (unit_test_is_close(comparison->actual, comparison->expected, comparison->tolerance)) {
+static size_t check_comparison(const char *name, const struct comparison *comparison) {
+  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, &comparison->tolerance) != 0) {
+    return 1;
+  }
+  if (unit_test_is_close(comparison->tolerance, comparison->actual, comparison->expected)) {
     return unit_test_internal_pass(name);
   }
   int precision = comparison->precision;
-  printf("[Failed] %s: it is %.*g, and %.*g is expected, within %.*g.\n", name, precision, comparison->actual, precision, comparison->expected, precision, comparison->tolerance);
+  char shown_tolerance[UNIT_TEST_TOLERANCE_SIZE];
+  unit_test_internal_show_tolerance(shown_tolerance, &comparison->tolerance, (long double)comparison->expected, precision);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: it is %.*g, and %.*g is expected%s.\n", start->case_name, start->case_end, name, precision, comparison->actual, precision, comparison->expected, shown_tolerance);
   return unit_test_internal_fail();
 }
 
 /** {@inheritdoc} */
-int unit_test_value(const char *name, double actual, double expected, double tolerance) {
-  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
-    return 1;
-  }
+size_t unit_test_value(const char *name, double actual, double expected) {
+  struct unit_test_tolerance no_difference = unit_test_within(0);
+  return unit_test_close_value(name, no_difference, actual, expected);
+}
+
+/** {@inheritdoc} */
+size_t unit_test_close_value(const char *name, struct unit_test_tolerance tolerance, double actual, double expected) {
   const struct comparison comparison = {.actual = actual, .expected = expected, .tolerance = tolerance, .precision = DBL_DECIMAL_DIG};
   return check_comparison(name, &comparison);
 }
 
 /** {@inheritdoc} */
-int unit_test_valuef(const char *name, float actual, float expected, float tolerance) {
-  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
-    return 1;
-  }
+size_t unit_test_valuef(const char *name, float actual, float expected) {
+  struct unit_test_tolerance no_difference = unit_test_within(0);
+  return unit_test_close_valuef(name, no_difference, actual, expected);
+}
 
+/** {@inheritdoc} */
+size_t unit_test_close_valuef(const char *name, struct unit_test_tolerance tolerance, float actual, float expected) {
   // A double holds every float, and rounds their difference less.
-  const struct comparison comparison = {.actual = (double)actual, .expected = (double)expected, .tolerance = (double)tolerance, .precision = FLT_DECIMAL_DIG};
+  const struct comparison comparison = {.actual = (double)actual, .expected = (double)expected, .tolerance = tolerance, .precision = FLT_DECIMAL_DIG};
   return check_comparison(name, &comparison);
 }
 
 /** {@inheritdoc} */
-int unit_test_valuel(const char *name, long double actual, long double expected, long double tolerance) {
-  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, tolerance) != 0) {
+size_t unit_test_valuel(const char *name, long double actual, long double expected) {
+  struct unit_test_tolerance no_difference = unit_test_within(0);
+  return unit_test_close_valuel(name, no_difference, actual, expected);
+}
+
+/** {@inheritdoc} */
+size_t unit_test_close_valuel(const char *name, struct unit_test_tolerance tolerance, long double actual, long double expected) {
+  if (unit_test_internal_refuse_name(name) != 0 || unit_test_internal_refuse_tolerance(name, &tolerance) != 0) {
     return 1;
   }
-  if (unit_test_is_closel(actual, expected, tolerance)) {
+  if (unit_test_is_closel(tolerance, actual, expected)) {
     return unit_test_internal_pass(name);
   }
-  printf("[Failed] %s: it is %.*Lg, and %.*Lg is expected, within %.*Lg.\n", name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, LDBL_DECIMAL_DIG, tolerance);
+  char shown_tolerance[UNIT_TEST_TOLERANCE_SIZE];
+  unit_test_internal_show_tolerance(shown_tolerance, &tolerance, expected, LDBL_DECIMAL_DIG);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: it is %.*Lg, and %.*Lg is expected%s.\n", start->case_name, start->case_end, name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, shown_tolerance);
   return unit_test_internal_fail();
 }
 
 /** {@inheritdoc} */
-int unit_test_is_same_number(double first, double second) {
+bool unit_test_is_same_number(double first, double second) {
   if (isnan(first) || isnan(second)) {
     return isnan(first) && isnan(second);
   }
 
-  // signbit() gives any number but 0 for a minus.
-  int is_first_negative = signbit(first) ? 1 : 0;
-  int is_second_negative = signbit(second) ? 1 : 0;
+  bool is_first_negative = signbit(first);
+  bool is_second_negative = signbit(second);
   return first == second && is_first_negative == is_second_negative;
 }
 
 /** {@inheritdoc} */
-int unit_test_is_same_numberf(float first, float second) {
+bool unit_test_is_same_numberf(float first, float second) {
   // A double holds every float, with its sign.
   return unit_test_is_same_number((double)first, (double)second);
 }
 
 /** {@inheritdoc} */
-int unit_test_is_same_numberl(long double first, long double second) {
+bool unit_test_is_same_numberl(long double first, long double second) {
   if (isnan(first) || isnan(second)) {
     return isnan(first) && isnan(second);
   }
-  int is_first_negative = signbit(first) ? 1 : 0;
-  int is_second_negative = signbit(second) ? 1 : 0;
+  bool is_first_negative = signbit(first);
+  bool is_second_negative = signbit(second);
   return first == second && is_first_negative == is_second_negative;
 }
 
 /** {@inheritdoc} */
-int unit_test_is_close(double actual, double expected, double tolerance) {
-  if (!unit_test_internal_is_tolerance(tolerance)) {
-    return 0;
-  }
+bool unit_test_is_close(struct unit_test_tolerance tolerance, double actual, double expected) {
+  // When only the first one is not a number, their difference isn't one either.
+  bool are_both_nan = isnan(actual) && isnan(expected);
 
-  // When only the first one is not a number, each comparison below says no.
-  if (isnan(expected)) {
-    return isnan(actual) ? 1 : 0;
-  }
-
-  // The difference of two infinities is not a number, so they are compared first.
-  if (actual == expected) {
-    return 1;
-  }
-  double difference = fabs(actual - expected);
-  return difference <= tolerance;
+  // The difference of two infinities is not a number.
+  bool is_same = are_both_nan || actual == expected;
+  double difference = is_same ? 0 : fabs(actual - expected);
+  return unit_test_internal_is_allowed(&tolerance, (long double)difference, (long double)expected);
 }
 
 /** {@inheritdoc} */
-int unit_test_is_closel(long double actual, long double expected, long double tolerance) {
-  if (!unit_test_internal_is_tolerance(tolerance)) {
-    return 0;
-  }
-  if (isnan(expected)) {
-    return isnan(actual) ? 1 : 0;
-  }
-  if (actual == expected) {
-    return 1;
-  }
-  long double difference = fabsl(actual - expected);
-  return difference <= tolerance;
-}
-
-/** {@inheritdoc} */
-long double unit_test_tolerance(long double expected, double part) {
-  // An infinity minus itself is not a number. isfinite() takes one for a number under Valgrind,
-  // where the largest long double is an infinity too.
-  long double nothing = expected - expected;
-  return (nothing == 0.0L) ? fabsl(expected) * (long double)part : 0.0L;
+bool unit_test_is_closel(struct unit_test_tolerance tolerance, long double actual, long double expected) {
+  bool are_both_nan = isnan(actual) && isnan(expected);
+  bool is_same = are_both_nan || actual == expected;
+  long double difference = is_same ? 0 : fabsl(actual - expected);
+  return unit_test_internal_is_allowed(&tolerance, difference, expected);
 }
 
 /** {@inheritdoc} */

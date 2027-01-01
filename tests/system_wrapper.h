@@ -22,6 +22,7 @@
 #define SYSTEM_WRAPPER_H
 
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <sys/resource.h>
@@ -43,6 +44,11 @@ enum system_call {
    * None: all of them work.
    */
   SYSTEM_CALL_NONE,
+
+  /**
+   * setlocale() can't set a language, and still says which one is set.
+   */
+  SYSTEM_CALL_SETLOCALE,
 
   /**
    * tmpfile() gives NULL.
@@ -125,9 +131,9 @@ enum system_call {
   SYSTEM_CALL_THRD_JOIN,
 
   /**
-   * clock_gettime() can't read the planned clock, which goes on.
+   * thrd_sleep() says that a signal has ended it, for the planned sleeps.
    */
-  SYSTEM_CALL_CLOCK_GETTIME,
+  SYSTEM_CALL_THRD_SLEEP,
 };
 
 /**
@@ -160,10 +166,10 @@ void system_wrapper_fail_nth_thread(size_t thread_number);
  * Let thrd_create() wait a moment behind each thread that it has started, so that the thread can
  * begin before the next one starts. The count of system_wrapper_thread_count() starts again.
  *
- * @param int is_slow
+ * @param bool is_slow
  *   1 to wait; 0 to go on at once.
  */
-void system_wrapper_slow_threads(int is_slow);
+void system_wrapper_slow_threads(bool is_slow);
 
 /**
  * Tell how many threads have started since the last call of system_wrapper_slow_threads(). A
@@ -175,25 +181,34 @@ void system_wrapper_slow_threads(int is_slow);
 size_t system_wrapper_thread_count(void);
 
 /**
- * Give clock_gettime() a planned clock in the place of the one that nobody can set. It starts
- * between two whole seconds, and is a quarter of a second later each time that somebody asks for
- * it. At a planned time a number grows by 1, as if another thread had come. A wait that asks for
- * another clock never sees it grow.
+ * Let thrd_sleep() return at once, and add up how long it was asked to sleep. At a planned time a
+ * number grows by 1, as if another thread had come.
  *
- * @param atomic_int *number
- *   The number; NULL for the real clock again.
+ * @param atomic_size_t *number
+ *   The number; NULL for real sleeps again.
  * @param int arrival
- *   When it grows, in milliseconds from the start: a multiple of 250.
+ *   When it grows, in milliseconds of sleep.
  */
-void system_wrapper_plan_clock(atomic_int *number, int arrival);
+void system_wrapper_plan_sleep(atomic_size_t *number, int arrival);
 
 /**
- * Tell what the planned clock has said last.
+ * Let thrd_sleep() return at once, as system_wrapper_plan_sleep() does. At the planned time a flag
+ * is set, as if another thread did it.
+ *
+ * @param atomic_bool *flag
+ *   The flag; NULL for real sleeps again.
+ * @param int arrival
+ *   When it is set, in milliseconds of sleep.
+ */
+void system_wrapper_plan_flag(atomic_bool *flag, int arrival);
+
+/**
+ * Tell how long the planned sleeps were in all.
  *
  * @return int
- *   The milliseconds from its start.
+ *   The milliseconds.
  */
-int system_wrapper_clock_time(void);
+int system_wrapper_slept_time(void);
 
 /**
  * Give the size of the block that the last malloc() was asked for.
@@ -233,10 +248,10 @@ void system_wrapper_restore_open_max(void);
  *
  * @param int descriptor
  *   The file number. No file should have it.
- * @param int answer_count
+ * @param size_t answer_count
  *   How many questions get such an answer.
  */
-void system_wrapper_flicker(int descriptor, int answer_count);
+void system_wrapper_flicker(int descriptor, size_t answer_count);
 
 /**
  * Tell how many times fcntl() was asked about a file number, with F_GETFD.
@@ -504,6 +519,19 @@ int __wrap_mkstemp(char *path);
 int __wrap_getrlimit(int resource, struct rlimit *limits);
 
 /**
+ * Take the place of setlocale(). The linker sends each call of it here.
+ *
+ * @param int category
+ *   The part of the language.
+ * @param const char *language
+ *   The language, or NULL.
+ *
+ * @return char*
+ *   The language that is set; NULL when it can't be set.
+ */
+char* __wrap_setlocale(int category, const char *language);
+
+/**
  * Take the place of setrlimit(). The linker sends each call of it here.
  *
  * @param int resource
@@ -545,16 +573,16 @@ int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument);
 int __wrap_thrd_join(thrd_t thread, int *result);
 
 /**
- * Take the place of clock_gettime(). The linker sends each call of it here.
+ * Take the place of thrd_sleep(). The linker sends each call of it here.
  *
- * @param clockid_t clock
- *   Which clock it is.
- * @param struct timespec *now
- *   Receives the time.
+ * @param const struct timespec *duration
+ *   How long to sleep.
+ * @param struct timespec *remaining
+ *   Receives what is left when a signal ends the sleep; may be NULL.
  *
  * @return int
- *   0 on success; otherwise -1.
+ *   0 when the time is over, and -1 when a signal has ended it.
  */
-int __wrap_clock_gettime(clockid_t clock, struct timespec *now);
+int __wrap_thrd_sleep(const struct timespec *duration, struct timespec *remaining);
 
 #endif // SYSTEM_WRAPPER_H

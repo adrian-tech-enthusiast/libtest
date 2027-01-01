@@ -24,12 +24,15 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include "../include/test.h"
+#include "../include/test_arrays.h"
+#include "../include/test_damaged_texts.h"
 #include "output_unit_tests.h"
 
 /**
@@ -40,10 +43,10 @@
 /**
  * A function that calls the library, which prints its lines.
  *
- * @return int
+ * @return size_t
  *   What the library gives; not used.
  */
-typedef int (*printing_function)(void);
+typedef size_t (*printing_function)(void);
 
 /**
  * A call that prints, and its last lines.
@@ -83,96 +86,111 @@ static void crash(void) {
 /**
  * Report a check that passed.
  *
- * @return int
+ * @return size_t
  *   What the call gave, as for each function of the table.
  */
-static int report_success(void) {
-  return unit_test_report("mean()", 1, "three prices");
+static size_t report_success(void) {
+  return unit_test_report("mean()", "three prices", true);
 }
 
 /**
  * Report a check that failed.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int report_failure(void) {
-  return unit_test_report("mean()", 0, "three prices");
+static size_t report_failure(void) {
+  return unit_test_report("mean()", "three prices", false);
 }
 
 /**
  * Compare a number with itself.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int pass_value(void) {
-  return unit_test_value("a number", 1, 1, 0);
+static size_t pass_value(void) {
+  return unit_test_value("a number", 1, 1);
 }
 
 /**
  * Compare a number with another one.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int fail_value(void) {
-  return unit_test_value("a number", 1, 2, 0);
+static size_t fail_value(void) {
+  return unit_test_value("a number", 1, 2);
 }
 
 /**
  * Compare two texts that differ.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int fail_text(void) {
+static size_t fail_text(void) {
   return unit_test_text("a text", "a", "b");
 }
 
 /**
  * Run a group that passes.
  *
- * @return int
- *   EXIT_SUCCESS.
+ * @return size_t
+ *   0.
  */
-static int run_good_group(void) {
-  return EXIT_SUCCESS;
+static size_t run_good_group(void) {
+  return 0;
 }
 
 /**
  * Run a group that crashes.
  *
- * @return int
- *   EXIT_SUCCESS, but it doesn't come to that.
+ * @return size_t
+ *   0, but it doesn't come to that.
  */
-static int run_crashing_group(void) {
+static size_t run_crashing_group(void) {
   crash();
-  return EXIT_SUCCESS;
+  return 0;
 }
 
 /**
  * Run a group that passes, and then one that crashes.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int run_groups(void) {
+static size_t run_groups(void) {
   const struct unit_test_group groups[] = {
-    {"the first group", run_good_group},
-    {"the second group", run_crashing_group},
+    {"the first group", run_good_group, NULL},
+    {"the second group", run_crashing_group, NULL},
   };
-  return unit_test_run_groups(groups, 2, NULL, NULL);
+  int status = unit_test_run_groups(groups, 2);
+  return (status == EXIT_SUCCESS) ? 0 : 1;
+}
+
+/**
+ * Begin a run within a case, with a group that crashes.
+ *
+ * @return size_t
+ *   What the call gave.
+ */
+static size_t run_group_within_case(void) {
+  const struct unit_test_group group = {"the only group", run_crashing_group, NULL};
+  unit_test_begin_case("a row");
+  int status = unit_test_run_groups(&group, 1);
+  return (status == EXIT_SUCCESS) ? 0 : 1;
 }
 
 /**
  * Run no group at all.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int run_no_group(void) {
-  return unit_test_run_groups(NULL, 0, NULL, NULL);
+static size_t run_no_group(void) {
+  int status = unit_test_run_groups(NULL, 0);
+  return (status == EXIT_SUCCESS) ? 0 : 1;
 }
 
 /**
@@ -185,25 +203,25 @@ static int run_no_group(void) {
  * @param void *context
  *   Not used.
  *
- * @return int
- *   Always 1.
+ * @return bool
+ *   Always false.
  */
-static int crash_at_third_copy(const char *text, size_t length, void *context) {
+static bool crash_at_third_copy(const char *text, size_t length, void *context) {
   (void)text;
   (void)context;
   if (length == 2) {
     crash();
   }
-  return 1;
+  return false;
 }
 
 /**
  * Give the damaged copies of a text to a reader that crashes.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int read_damaged_texts(void) {
+static size_t read_damaged_texts(void) {
   return unit_test_damaged_texts("a table", "abc", 3, crash_at_third_copy, NULL);
 }
 
@@ -217,24 +235,24 @@ static int read_damaged_texts(void) {
  * @param void *context
  *   Not used.
  *
- * @return int
- *   Always 1.
+ * @return bool
+ *   Always false.
  */
-static int refuse_every_copy(const char *text, size_t length, void *context) {
+static bool refuse_every_copy(const char *text, size_t length, void *context) {
   (void)text;
   (void)length;
   (void)context;
-  return 1;
+  return false;
 }
 
 /**
  * Give the damaged copies of a text to a reader that does wrong with more of them than
  * there are lines for.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int count_damaged_texts(void) {
+static size_t count_damaged_texts(void) {
   return unit_test_damaged_texts("a table", "a", 1, refuse_every_copy, NULL);
 }
 
@@ -246,10 +264,10 @@ static int count_damaged_texts(void) {
  * @param void *context
  *   How often it was called, a size_t.
  *
- * @return int
- *   Always 0.
+ * @return bool
+ *   Always true.
  */
-static int crash_at_second_pair(void *const *arrays, void *context) {
+static bool crash_at_second_pair(void *const *arrays, void *context) {
   (void)arrays;
   size_t *call_count = context;
 
@@ -258,20 +276,20 @@ static int crash_at_second_pair(void *const *arrays, void *context) {
     crash();
   }
   (*call_count)++;
-  return 0;
+  return true;
 }
 
 /**
  * Let the arrays of a function that crashes share memory.
  *
- * @return int
+ * @return size_t
  *   What the call gave.
  */
-static int share_memory(void) {
+static size_t share_memory(void) {
   static const struct unit_test_shared_array arrays[] = {
     {.name = "the input", .count = 2},
     {.name = "the gain", .count = 2},
-    {.name = "the output", .count = 2, .is_written = 1},
+    {.name = "the output", .count = 2, .is_written = true},
   };
   size_t call_count = 0;
   const struct unit_test_shared_call call = {.name = "scale()", .run = crash_at_second_pair, .context = &call_count, .arrays = arrays, .array_count = 3};
@@ -285,9 +303,10 @@ static const struct output_case output_cases[] = {
   {"a check of the test's own that passed", report_success, "[Passed] mean(): three prices.\n"},
   {"a check of the test's own that failed", report_failure, "[Failed] mean(): three prices.\n"},
   {"a comparison that passed", pass_value, "[Passed] a number.\n"},
-  {"a comparison that failed", fail_value, "[Failed] a number: it is 1, and 2 is expected, within 0.\n"},
+  {"a comparison that failed", fail_value, "[Failed] a number: it is 1, and 2 is expected.\n"},
   {"two texts that differ", fail_text, "[Failed] a text: at index 0, it is \"a\", and \"b\" is expected.\n"},
   {"a group before the one that crashes", run_groups, "[Passed] the first group: every check passed.\n"},
+  {"a run within a case, before the group that crashes", run_group_within_case, "[Failed] a row: unit_test_run_groups(): it began within a case.\n"},
   {"no group", run_no_group, "[Failed] unit_test_run_groups(): there is no group to run.\n"},
   {"two copies before the one that crashes", read_damaged_texts, "[Failed] a table: cut to a length of 0.\n[Failed] a table: cut to a length of 1.\n"},
   {"the number of the failures in all", count_damaged_texts, "[Failed] a table: byte 0 left out.\n[Failed] a table: 12 failures in all.\n"},
@@ -347,13 +366,13 @@ static void read_pipe(int reading_end, char *text) {
  * @param const struct output_case *line
  *   The call, and its last lines.
  *
- * @return int
+ * @return size_t
  *   How many checks failed.
  */
-static int check_output(const struct output_case *line) {
+static size_t check_output(const struct output_case *line) {
   int ends[2];
   if (pipe(ends) != 0) {
-    return unit_test_report("a crash", 0, "there is a pipe for the output");
+    return unit_test_report("a crash", "there is a pipe for the output", false);
   }
   pid_t process = start_crashing_process(line->call, ends[1]);
   close(ends[1]);
@@ -361,8 +380,8 @@ static int check_output(const struct output_case *line) {
   read_pipe(ends[0], text);
   int status = 0;
   pid_t ended_process = waitpid(process, &status, 0);
-  int has_crashed = ended_process == process && WIFSIGNALED(status);
-  int failure_count = unit_test_report("a crash", has_crashed, line->name);
+  bool has_crashed = ended_process == process && WIFSIGNALED(status);
+  size_t failure_count = unit_test_report("a crash", line->name, has_crashed);
   size_t length = strlen(text);
   size_t last_length = strlen(line->last_lines);
   size_t start = (length > last_length) ? length - last_length : 0;
@@ -370,14 +389,10 @@ static int check_output(const struct output_case *line) {
 }
 
 /** {@inheritdoc} */
-int run_output_unit_tests(void) {
-  int failure_count = 0;
+size_t run_output_unit_tests(void) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(output_cases) / sizeof(output_cases[0]); i++) {
     failure_count += check_output(&output_cases[i]);
   }
-  if (failure_count > 0) {
-    printf("%d checks of the output failed.\n", failure_count);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failure_count;
 }

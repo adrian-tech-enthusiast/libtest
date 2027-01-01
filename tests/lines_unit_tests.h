@@ -21,12 +21,14 @@
 #ifndef LINES_UNIT_TESTS_H
 #define LINES_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of the lines.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_lines_unit_tests(void);
+size_t run_lines_unit_tests(void);
 
 #endif // LINES_UNIT_TESTS_H

@@ -26,6 +26,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <threads.h>
@@ -263,6 +264,19 @@ void* __real_malloc(size_t size);
 int __real_getrlimit(int resource, struct rlimit *limits);
 
 /**
+ * Call the system's setlocale(), under the name that the linker gives it.
+ *
+ * @param int category
+ *   The part of the language.
+ * @param const char *language
+ *   The language, or NULL.
+ *
+ * @return char*
+ *   The language that is set; NULL when it can't be set.
+ */
+char* __real_setlocale(int category, const char *language);
+
+/**
  * Call the system's setrlimit(), under the name that the linker gives it.
  *
  * @param int resource
@@ -304,17 +318,17 @@ int __real_thrd_create(thrd_t *thread, thrd_start_t function, void *argument);
 int __real_thrd_join(thrd_t thread, int *result);
 
 /**
- * Call the system's clock_gettime(), under the name that the linker gives it.
+ * Call the system's thrd_sleep(), under the name that the linker gives it.
  *
- * @param clockid_t clock
- *   Which clock it is.
- * @param struct timespec *now
- *   Receives the time.
+ * @param const struct timespec *duration
+ *   How long to sleep.
+ * @param struct timespec *remaining
+ *   Receives what is left when a signal ends the sleep; may be NULL.
  *
  * @return int
- *   0 on success; otherwise -1.
+ *   0 when the time is over, and -1 when a signal has ended it.
  */
-int __real_clock_gettime(clockid_t clock, struct timespec *now);
+int __real_thrd_sleep(const struct timespec *duration, struct timespec *remaining);
 
 /**
  * The function that fails.
@@ -343,9 +357,9 @@ static size_t thread_call_count = 0;
 static size_t thread_fail_call = 0;
 
 /**
- * 1 when thrd_create() waits a moment behind each thread; otherwise 0.
+ * true when thrd_create() waits a moment behind each thread; otherwise false.
  */
-static int is_thread_slow = 0;
+static bool is_thread_slow = false;
 
 /**
  * How many threads have started. They may ask for it themselves.
@@ -353,29 +367,25 @@ static int is_thread_slow = 0;
 static atomic_size_t thread_count = 0;
 
 /**
- * How many milliseconds later the planned clock is each time that somebody asks for it.
+ * The number that grows after a planned time of sleep; NULL when there is none.
  */
-#define CLOCK_STEP 250
+static atomic_size_t *planned_number = NULL;
 
 /**
- * The milliseconds at which the planned clock starts: no whole second.
+ * The flag that is set after a planned time of sleep; NULL when there is none. Without the number
+ * and the flag, each sleep is a real one.
  */
-#define CLOCK_START 750
+static atomic_bool *planned_flag = NULL;
 
 /**
- * The number that grows at a time of the planned clock; NULL while the clock is the real one.
- */
-static atomic_int *planned_number = NULL;
-
-/**
- * When it grows, in milliseconds from the start.
+ * When the number grows or the flag is set, in milliseconds of sleep.
  */
 static int planned_arrival = 0;
 
 /**
- * What the planned clock says next, in milliseconds from the start.
+ * How long the planned sleeps were in all, in milliseconds.
  */
-static int next_time = 0;
+static int slept_time = 0;
 
 /**
  * How many bytes the last malloc() asked for.
@@ -393,9 +403,9 @@ static FILE *given_stream = NULL;
 static long open_max_value = 0;
 
 /**
- * 1 while sysconf() has to give open_max_value for _SC_OPEN_MAX; otherwise 0.
+ * true while sysconf() has to give open_max_value for _SC_OPEN_MAX; otherwise false.
  */
-static int open_max_is_set = 0;
+static bool open_max_is_set = false;
 
 /**
  * How many times fcntl() was asked about a file number.
@@ -415,12 +425,12 @@ static int flicker_descriptor = -1;
 /**
  * How many more questions about it get such an answer.
  */
-static int flicker_count = 0;
+static size_t flicker_count = 0;
 
 /**
- * 1 when the next answer is that a file is open; otherwise 0.
+ * true when the next answer is that a file is open.
  */
-static int flicker_is_open = 0;
+static bool flicker_is_open = false;
 
 /** {@inheritdoc} */
 void system_wrapper_fail(enum system_call call) {
@@ -440,7 +450,7 @@ void system_wrapper_fail_nth_thread(size_t thread_number) {
 }
 
 /** {@inheritdoc} */
-void system_wrapper_slow_threads(int is_slow) {
+void system_wrapper_slow_threads(bool is_slow) {
   is_thread_slow = is_slow;
   atomic_store(&thread_count, 0);
 }
@@ -451,15 +461,22 @@ size_t system_wrapper_thread_count(void) {
 }
 
 /** {@inheritdoc} */
-void system_wrapper_plan_clock(atomic_int *number, int arrival) {
+void system_wrapper_plan_sleep(atomic_size_t *number, int arrival) {
   planned_number = number;
   planned_arrival = arrival;
-  next_time = 0;
+  slept_time = 0;
 }
 
 /** {@inheritdoc} */
-int system_wrapper_clock_time(void) {
-  return next_time - CLOCK_STEP;
+void system_wrapper_plan_flag(atomic_bool *flag, int arrival) {
+  planned_flag = flag;
+  planned_arrival = arrival;
+  slept_time = 0;
+}
+
+/** {@inheritdoc} */
+int system_wrapper_slept_time(void) {
+  return slept_time;
 }
 
 /** {@inheritdoc} */
@@ -475,19 +492,19 @@ void system_wrapper_give(FILE *stream) {
 /** {@inheritdoc} */
 void system_wrapper_open_max(long value) {
   open_max_value = value;
-  open_max_is_set = 1;
+  open_max_is_set = true;
 }
 
 /** {@inheritdoc} */
 void system_wrapper_restore_open_max(void) {
-  open_max_is_set = 0;
+  open_max_is_set = false;
 }
 
 /** {@inheritdoc} */
-void system_wrapper_flicker(int descriptor, int answer_count) {
+void system_wrapper_flicker(int descriptor, size_t answer_count) {
   flicker_descriptor = descriptor;
   flicker_count = answer_count;
-  flicker_is_open = 1;
+  flicker_is_open = true;
 }
 
 /** {@inheritdoc} */
@@ -592,8 +609,8 @@ int __wrap_dup2(int descriptor, int second_descriptor) {
  *   0, the flags of an open file, or -1 when it is closed: the other answer than the time before.
  */
 static int flicker(void) {
-  int answer = (flicker_is_open != 0) ? 0 : -1;
-  flicker_is_open = 1 - flicker_is_open;
+  int answer = flicker_is_open ? 0 : -1;
+  flicker_is_open = !flicker_is_open;
   flicker_count--;
   return answer;
 }
@@ -651,7 +668,7 @@ int __wrap_mkstemp(char *path) {
 
 /** {@inheritdoc} */
 long __wrap_sysconf(int name) {
-  if (open_max_is_set != 0 && name == _SC_OPEN_MAX) {
+  if (open_max_is_set && name == _SC_OPEN_MAX) {
     return open_max_value;
   }
   return __real_sysconf(name);
@@ -672,9 +689,19 @@ void* __wrap_malloc(size_t size) {
 /** {@inheritdoc} */
 int __wrap_getrlimit(int resource, struct rlimit *limits) {
   if (failing_call == SYSTEM_CALL_GETRLIMIT) {
+    // Whoever doesn't look at the answer finds a limit that works, and the test notices it.
+    (void)__real_getrlimit(resource, limits);
     return -1;
   }
   return __real_getrlimit(resource, limits);
+}
+
+/** {@inheritdoc} */
+char* __wrap_setlocale(int category, const char *language) {
+  if (failing_call == SYSTEM_CALL_SETLOCALE && language != NULL) {
+    return NULL;
+  }
+  return __real_setlocale(category, language);
 }
 
 /** {@inheritdoc} */
@@ -696,7 +723,7 @@ int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument) {
   // It counts before the thread can begin: the last one may look at once.
   atomic_fetch_add(&thread_count, 1);
   int status = __real_thrd_create(thread, function, argument);
-  if (is_thread_slow != 0) {
+  if (is_thread_slow) {
     const struct timespec moment = {.tv_nsec = 2000000};
     (void)thrd_sleep(&moment, NULL); // A signal may end it early: then the test only sees less.
   }
@@ -710,19 +737,16 @@ int __wrap_thrd_join(thrd_t thread, int *result) {
 }
 
 /** {@inheritdoc} */
-int __wrap_clock_gettime(clockid_t clock, struct timespec *now) {
-  if (planned_number == NULL || clock != CLOCK_MONOTONIC) {
-    return __real_clock_gettime(clock, now);
+int __wrap_thrd_sleep(const struct timespec *duration, struct timespec *remaining) {
+  if (planned_number == NULL && planned_flag == NULL) {
+    return __real_thrd_sleep(duration, remaining);
   }
-  int time = next_time;
-  next_time += CLOCK_STEP;
-  if (time == planned_arrival) {
+  slept_time += (int)((duration->tv_sec * 1000) + (duration->tv_nsec / 1000000));
+  if (slept_time == planned_arrival && planned_number != NULL) {
     atomic_fetch_add(planned_number, 1);
   }
-  if (failing_call == SYSTEM_CALL_CLOCK_GETTIME) {
-    return -1;
+  if (slept_time == planned_arrival && planned_flag != NULL) {
+    atomic_store(planned_flag, true);
   }
-  int milliseconds = CLOCK_START + time;
-  *now = (struct timespec){.tv_sec = milliseconds / 1000, .tv_nsec = (milliseconds % 1000) * 1000000L};
-  return 0;
+  return (failing_call == SYSTEM_CALL_THRD_SLEEP) ? -1 : 0;
 }

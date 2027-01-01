@@ -21,12 +21,14 @@
 #ifndef LANGUAGE_UNIT_TESTS_H
 #define LANGUAGE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of the language. The calls that fail are in failures_main.c.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_language_unit_tests(void);
+size_t run_language_unit_tests(void);
 
 #endif // LANGUAGE_UNIT_TESTS_H

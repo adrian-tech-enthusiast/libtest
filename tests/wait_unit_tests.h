@@ -21,13 +21,15 @@
 #ifndef WAIT_UNIT_TESTS_H
 #define WAIT_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of the wait. One of them lets a wait end without its number, and after that every
  * wait in the program lasts a second at most. So the tests that wait for a thread run before these.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_wait_unit_tests(void);
+size_t run_wait_unit_tests(void);
 
 #endif // WAIT_UNIT_TESTS_H

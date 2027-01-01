@@ -27,8 +27,9 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
-#include "../include/test.h"
+#include "../include/test_files.h"
 
 /**
  * A device of Linux that takes no byte: every write fails as on a full disk.
@@ -59,12 +60,21 @@ static FILE* fill_pipe(const int ends[2], const char *text, size_t length) {
   return fdopen(ends[0], "rb");
 }
 
-/** {@inheritdoc} */
-FILE* unit_test_open_unfinished_pipe(const char *text, size_t length, int *writing_end) {
-  if (text == NULL || writing_end == NULL) {
-    return NULL;
-  }
-
+/**
+ * Open a pipe that has some bytes, and leave its other end open.
+ *
+ * @param const char *bytes
+ *   The bytes.
+ * @param size_t length
+ *   How many there are.
+ * @param int *writing_end_out
+ *   Receives the end to write to.
+ *
+ * @return FILE*
+ *   The end to read from; NULL when there are too many bytes, or a step fails. Nothing is open
+ *   then.
+ */
+static FILE* open_filled_pipe(const char *bytes, size_t length, int *writing_end_out) {
   // An empty pipe takes PIPE_BUF bytes at once. With more, write() could wait for a
   // reader forever.
   if (length > PIPE_BUF) {
@@ -74,22 +84,40 @@ FILE* unit_test_open_unfinished_pipe(const char *text, size_t length, int *writi
   if (pipe(ends) != 0) {
     return NULL;
   }
-  FILE *stream = fill_pipe(ends, text, length);
+  FILE *stream = fill_pipe(ends, bytes, length);
   if (stream == NULL) {
     close(ends[0]);
     close(ends[1]);
     return NULL;
   }
-  *writing_end = ends[1];
+  *writing_end_out = ends[1];
   return stream;
 }
 
 /** {@inheritdoc} */
-FILE* unit_test_open_pipe(const char *text, size_t length) {
+FILE* unit_test_open_unfinished_pipe(const char *text, int *writing_end_out) {
+  if (text == NULL || writing_end_out == NULL) {
+    return NULL;
+  }
+  size_t length = strlen(text);
+  return open_filled_pipe(text, length, writing_end_out);
+}
+
+/** {@inheritdoc} */
+FILE* unit_test_open_pipe(const char *text) {
+  size_t length = (text != NULL) ? strlen(text) : 0;
+  return unit_test_open_pipe_bytes(text, length);
+}
+
+/** {@inheritdoc} */
+FILE* unit_test_open_pipe_bytes(const char *bytes, size_t length) {
+  if (bytes == NULL) {
+    return NULL;
+  }
   int writing_end = -1;
-  FILE *stream = unit_test_open_unfinished_pipe(text, length, &writing_end);
+  FILE *stream = open_filled_pipe(bytes, length, &writing_end);
   if (stream != NULL) {
-    // Nobody can write any more, so the text has an end.
+    // Nobody can write any more, so the bytes have an end.
     close(writing_end);
   }
   return stream;

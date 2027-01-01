@@ -21,12 +21,14 @@
 #ifndef THREADS_UNIT_TESTS_H
 #define THREADS_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of the threads.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   How many checks failed.
  */
-int run_threads_unit_tests(void);
+size_t run_threads_unit_tests(void);
 
 #endif // THREADS_UNIT_TESTS_H

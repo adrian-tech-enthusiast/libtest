@@ -15,7 +15,7 @@
 
 /**
  * @file folder.c
- * @brief A folder for the files of one run of the tests, so that two runs don't disturb each other.
+ * @brief A folder for the files of one group of tests, so that two runs don't disturb each other.
  */
 
 /**
@@ -27,8 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include "../include/test.h"
-#include "check.h"
+#include "folder.h"
 #include "path.h"
 
 /**
@@ -39,12 +38,12 @@
 
 /**
  * The folder that the program was in before, as a path from the root; an empty text
- * while no folder is entered. A program is in one folder, so there is one way back.
+ * while no group has a folder. A program is in one folder, so there is one way back.
  */
 static char outer_path[UNIT_TEST_PATH_SIZE];
 
 /**
- * The folder that is entered, as seen from the one before.
+ * The folder of the group, as seen from the one before.
  */
 static char folder_path[UNIT_TEST_PATH_SIZE];
 
@@ -76,39 +75,34 @@ static int enter_new_folder(const char *parent) {
 }
 
 /** {@inheritdoc} */
-int unit_test_enter_folder(const char *parent) {
-  if (parent == NULL) {
-    printf("[Failed] unit_test_enter_folder(): the parent folder is missing.\n");
-    return unit_test_internal_fail();
-  }
+size_t unit_test_internal_enter_folder(const char *parent, char *reason) {
   if (outer_path[0] != '\0') {
-    printf("[Failed] unit_test_enter_folder(): the program is in a folder of its own already.\n");
-    return unit_test_internal_fail();
+    (void)snprintf(reason, UNIT_TEST_FOLDER_TEXT_SIZE, "the program is in the folder of a group already"); // It fits.
+    return 1;
   }
   if (enter_new_folder(parent) != 0) {
     outer_path[0] = '\0';
-    printf("[Failed] unit_test_enter_folder(): the program can't get a folder in \"%s\".\n", parent);
-    return unit_test_internal_fail();
+    (void)snprintf(reason, UNIT_TEST_FOLDER_TEXT_SIZE, "the program can't get a folder in \"%s\"", parent); // A longer parent is cut.
+    return 1;
   }
   return 0;
 }
 
 /** {@inheritdoc} */
-int unit_test_leave_folder(void) {
-  if (outer_path[0] == '\0') {
-    printf("[Failed] unit_test_leave_folder(): the program is in no folder of its own.\n");
-    return unit_test_internal_fail();
-  }
+size_t unit_test_internal_leave_folder(char *part) {
   if (chdir(outer_path) != 0) {
-    printf("[Failed] unit_test_leave_folder(): there is no way back to \"%s\".\n", outer_path);
-    return unit_test_internal_fail();
+    (void)snprintf(part, UNIT_TEST_FOLDER_TEXT_SIZE, "; there is no way back to \"%s\"", outer_path); // It fits.
+
+    // The next group gets its folder from where the program is now.
+    outer_path[0] = '\0';
+    return 1;
   }
   outer_path[0] = '\0';
 
   // rmdir() only takes an empty folder.
   if (rmdir(folder_path) != 0) {
-    printf("[Failed] the folder of the tests: \"%s\" isn't empty, or it can't be removed.\n", folder_path);
-    return unit_test_internal_fail();
+    (void)snprintf(part, UNIT_TEST_FOLDER_TEXT_SIZE, "; \"%s\" isn't empty, or it can't be removed", folder_path); // It fits.
+    return 1;
   }
-  return unit_test_internal_pass("the folder of the tests: no test has left anything there");
+  return 0;
 }

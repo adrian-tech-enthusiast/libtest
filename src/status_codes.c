@@ -14,19 +14,22 @@
 */
 
 /**
- * @file slopes_unit_tests.h
- * @brief The tests of the slopes for a gradient.
+ * @file status_codes.c
+ * @brief The sentence for each answer of a search for a file.
  */
 
-#ifndef SLOPES_UNIT_TESTS_H
-#define SLOPES_UNIT_TESTS_H
+#include "../include/test_status_codes.h"
 
-/**
- * Run the tests of the slopes.
- *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
- */
-int run_slopes_unit_tests(void);
-
-#endif // SLOPES_UNIT_TESTS_H
+/** {@inheritdoc} */
+const char* unit_test_find_status_text(enum unit_test_find_status status) {
+  switch (status) {
+    case UNIT_TEST_NOT_FOUND:
+      return "Nothing has the path.";
+    case UNIT_TEST_FOUND:
+      return "Something has the path.";
+    case UNIT_TEST_SEARCH_FAILED:
+      return "Nobody knows, because the system can't look.";
+    default:
+      return "This number is no answer of a search.";
+  }
+}

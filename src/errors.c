@@ -15,67 +15,81 @@
 
 /**
  * @file errors.c
- * @brief Keep what one call writes to the standard error, for a test that reads its message.
+ * @brief Check what one call writes to the standard error.
  */
 
 /**
- * C11 has no second name for an open file, and so no way back to the standard error.
- * This file asks for POSIX. A system without it can leave this file out: nothing else
- * in the library needs it.
+ * C11 has no second name for an open file, and so no way back to the standard error. This file asks
+ * for POSIX.
  */
 #define _POSIX_C_SOURCE 200809L
 
 #include <fcntl.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include "../include/test.h"
-#include "path.h"
+#include "../include/test_files.h"
+#include "../include/test_surroundings.h"
+#include "check.h"
 
 /**
- * The name of the file for the errors. mkstemp() replaces each X, and never takes a
- * name that is there already.
+ * The name of the file for the errors. mkstemp() replaces each X, and never takes a name that is
+ * there already.
  */
 #define ERROR_FILE_NAME "errors-XXXXXX"
 
 /**
- * What stands for "nothing is kept".
+ * The errors of a call, while they are kept.
  */
-#define NO_WAY_BACK (-1)
+struct kept_errors {
+
+  /**
+   * The number that leads back to the standard error of before.
+   *
+   * @var int way_back.
+   */
+  int way_back;
+
+  /**
+   * The name of the file that has the errors, with its zero byte.
+   *
+   * @var char path[sizeof(ERROR_FILE_NAME)].
+   */
+  char path[sizeof(ERROR_FILE_NAME)];
+};
 
 /**
- * The number that leads back to the standard error of before while the errors are
- * kept. A program has one standard error, so there can be one such number only.
+ * true while the errors of a call are kept. A program has one standard error, so there can be one
+ * such call only.
  */
-static int way_back = NO_WAY_BACK;
+static bool are_errors_kept = false;
 
 /**
- * The file that has the errors while they are kept.
+ * true when the call has tried to keep errors itself.
  */
-static char error_path[UNIT_TEST_PATH_SIZE];
+static bool is_second_call = false;
 
 /**
- * The number of the standard error, as the last dup2() gave it; -1 after a failure.
- * It stands here because gcc's analyzer takes it for one more open file, which a
- * variable of a function would lose.
+ * The number of the standard error, as the last dup2() gave it; -1 after a failure. It stands here
+ * because gcc's analyzer takes it for one more open file, which a variable of a function would
+ * lose.
  */
 static int replaced_number = -1;
 
 /**
  * Put a new file in the place of the standard error.
  *
- * @param const char *folder
- *   The folder in which the file is made. Its path goes to error_path.
+ * @param char *path
+ *   ERROR_FILE_NAME, which becomes the name of the file.
  *
- * @return int
+ * @return size_t
  *   0 on success. 1 when the file can't be made, or the system refuses it: the standard
  *   error stays as it is then, and there is no new file.
  */
-static int replace_errors(const char *folder) {
-  if (unit_test_internal_build_path(error_path, folder, ERROR_FILE_NAME) != 0) {
-    return 1;
-  }
-  int file_number = mkstemp(error_path);
+static size_t replace_errors(char *path) {
+  int file_number = mkstemp(path);
   if (file_number == -1) {
     return 1;
   }
@@ -86,140 +100,147 @@ static int replace_errors(const char *folder) {
   close(file_number);
   if (replaced_number == -1) {
     // It is empty, and one that stays anyway does no harm: the next one has another name.
-    (void)remove(error_path);
+    (void)remove(path);
     return 1;
   }
   return 0;
 }
 
-/** {@inheritdoc} */
-int unit_test_keep_errors(const char *folder) {
-  if (folder == NULL || way_back != NO_WAY_BACK) {
-    return 1;
-  }
-
+/**
+ * Keep what the program writes to the standard error from here on.
+ *
+ * @param struct kept_errors *kept
+ *   Receives the way back, and the name of the file.
+ *
+ * @return size_t
+ *   0 on success. 1 when the standard error is closed, what waits in its buffer can't be
+ *   written, or the file can't take its place. The standard error stays as it is then.
+ */
+static size_t keep_errors(struct kept_errors *kept) {
   // What still waits in the buffer belongs to the tests before.
   if (fflush(stderr) != 0) {
     return 1;
   }
 
-  // The way back comes before the file. When the standard error is closed, the file
-  // would get its number, and be taken for the standard error. The way back lies above the
-  // three standard streams: a program that has closed its input would read from it
-  // otherwise. A program that the test starts doesn't get the way back: it could write
-  // around the file.
+  // The way back comes before the file. When the standard error is closed, the file would get its
+  // number, and be taken for the standard error. The way back lies above the three standard
+  // streams: a program that has closed its input would read from it otherwise. A program that the
+  // test starts doesn't get the way back: it could write around the file.
   int error_number = fileno(stderr);
-  int kept_number = fcntl(error_number, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
-  if (kept_number == -1) {
+  int way_back = fcntl(error_number, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
+  if (way_back == -1) {
     return 1;
   }
-  if (replace_errors(folder) != 0) {
-    close(kept_number);
+  *kept = (struct kept_errors){.way_back = way_back, .path = ERROR_FILE_NAME};
+  if (replace_errors(kept->path) != 0) {
+    close(way_back);
     return 1;
   }
 
   // A write that failed earlier says nothing about this file.
   clearerr(stderr);
-  way_back = kept_number;
   return 0;
 }
 
 /**
  * Bring the standard error of before back.
  *
- * @return int
- *   0 on success; 1 when the system refuses it, and the errors are still kept.
+ * @param const char *name
+ *   The name of the check.
+ * @param const struct kept_errors *kept
+ *   The errors.
+ *
+ * @return size_t
+ *   0 when the file has all of them. 1 when the standard error can't come back, or a part of them
+ *   is lost.
  */
-static int restore_errors(void) {
+static size_t restore_errors(const char *name, const struct kept_errors *kept) {
+  // The standard error comes back first, whatever else goes wrong.
+  int flush_status = fflush(stderr);
   int error_number = fileno(stderr);
-  replaced_number = dup2(way_back, error_number);
+  replaced_number = dup2(kept->way_back, error_number);
+  close(kept->way_back);
+
+  // The standard error has no buffer as a rule, so a full disk shows in ferror().
+  bool has_lost_bytes = flush_status != 0 || ferror(stderr) != 0;
+  clearerr(stderr);
   if (replaced_number == -1) {
-    return 1;
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the standard error can't come back, and \"%s\" keeps what the program writes to it from now on.\n", start->case_name, start->case_end, name, kept->path);
+    return unit_test_internal_fail();
   }
-  close(way_back);
-  way_back = NO_WAY_BACK;
+  if (has_lost_bytes) {
+    return unit_test_internal_fail_named(name, "the errors can't be written to their file");
+  }
   return 0;
 }
 
 /**
- * Read a stream to its end, and keep as much of it as there is room for.
+ * Bring the standard error of before back, and compare what the call wrote with what is expected.
  *
- * @param FILE *stream
- *   The stream.
- * @param char *text
- *   Receives what fits, with a zero byte after it.
- * @param size_t size
- *   Its room, at least 1.
+ * @param const char *name
+ *   The name of the check.
+ * @param const struct kept_errors *kept
+ *   The errors.
+ * @param const char *expected
+ *   What the call has to write.
  *
  * @return size_t
- *   How many bytes the stream had.
+ *   0 when it wrote this and nothing else; otherwise 1.
  */
-static size_t read_stream(FILE *stream, char *text, size_t size) {
-  size_t length = 0;
-  for (int byte = fgetc(stream); byte != EOF; byte = fgetc(stream)) {
-    if (length < size - 1) {
-      text[length] = (char)byte;
-    }
-    length++;
+static size_t compare_errors(const char *name, const struct kept_errors *kept, const char *expected) {
+  if (restore_errors(name, kept) != 0) {
+    return 1;
   }
-  size_t kept_length = (length < size) ? length : size - 1;
-  text[kept_length] = '\0';
-  return length;
+  if (is_second_call) {
+    return unit_test_internal_fail_named(name, "the call keeps errors itself");
+  }
+  return unit_test_file_text(name, kept->path, expected);
 }
 
 /**
- * Read the file with the errors, and keep as much of it as there is room for.
+ * Print a failure when the errors of a call can't be checked.
  *
- * @param char *text
- *   Receives what fits, with a zero byte after it; it is empty after a -1.
- * @param size_t size
- *   Its room, at least 1.
+ * @param const char *name
+ *   The name of the check.
+ * @param const char *expected
+ *   What the call has to write, or NULL.
+ * @param unit_test_call_function call
+ *   The call, or NULL.
  *
- * @return long
- *   How many bytes the file has; -1 when it can't be read.
+ * @return size_t
+ *   0 when they can be checked; 1 when a pointer is NULL, or the errors of another call are kept.
  */
-static long read_errors(char *text, size_t size) {
-  FILE *file = fopen(error_path, "rb");
-  if (file == NULL) {
-    return -1;
+static size_t refuse_call(const char *name, const char *expected, unit_test_call_function call) {
+  if (expected == NULL || call == NULL) {
+    return unit_test_internal_fail_named(name, (expected == NULL) ? "the expected text is missing" : "the call is missing");
   }
-  size_t length = read_stream(file, text, size);
-  int has_error = ferror(file);
-
-  // The error is already taken above, so whether the close writes anything is not used.
-  (void)fclose(file);
-  if (has_error != 0) {
-    text[0] = '\0';
-    return -1;
+  if (are_errors_kept) {
+    is_second_call = true;
+    return unit_test_internal_fail_named(name, "the errors of another call are kept already");
   }
-  return (long)length;
+  return 0;
 }
 
 /** {@inheritdoc} */
-long unit_test_take_errors(char *text, size_t size) {
-  int has_room = text != NULL && size > 0;
-  if (has_room != 0) {
-    text[0] = '\0';
+size_t unit_test_error_text(const char *name, const char *expected, unit_test_call_function call, void *context) {
+  if (unit_test_internal_refuse_name(name) != 0 || refuse_call(name, expected, call) != 0) {
+    return 1;
   }
-  if (way_back == NO_WAY_BACK) {
-    return -1;
+  struct kept_errors kept;
+  if (keep_errors(&kept) != 0) {
+    return unit_test_internal_fail_named(name, "the errors can't be kept");
   }
+  are_errors_kept = true;
+  is_second_call = false;
+  call(context);
+  are_errors_kept = false;
+  size_t failure_count = compare_errors(name, &kept, expected);
 
-  // The standard error comes back first, whatever else goes wrong.
-  int flush_status = fflush(stderr);
-  if (restore_errors() != 0) {
-    return -1;
+  // Without a way back, the later errors of the program go to the file, so it stays.
+  if (replaced_number != -1) {
+    // The answer is there already, whether the file is still there or not.
+    (void)remove(kept.path);
   }
-
-  // The standard error has no buffer as a rule, so a full disk shows in ferror().
-  int has_lost_bytes = flush_status != 0 || ferror(stderr) != 0;
-  clearerr(stderr);
-  long length = -1;
-  if (has_room != 0 && has_lost_bytes == 0) {
-    length = read_errors(text, size);
-  }
-
-  // The length is what the call gives, whether the file is still there or not.
-  (void)remove(error_path);
-  return length;
+  return failure_count;
 }
