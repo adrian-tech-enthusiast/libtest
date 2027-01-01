@@ -1677,6 +1677,23 @@ static void show_open_cases(void) {
 }
 
 /**
+ * Run groups within a case: the run fails with a line of its own and ends the case, and the
+ * group in it passes. A run without groups says both things that are wrong with it.
+ */
+static void show_runs_within_cases(void) {
+  const struct unit_test_group group = {"a group that ends its last case", run_case_ending_group, NULL};
+  printf("\na run that begins within a case\n");
+  unit_test_begin_case("a row with a run");
+  int exit_code = unit_test_run_groups(&group, 1);
+  show_exit_code(exit_code);
+  show_reports();
+  unit_test_begin_numbered_case("a row with a run", 2);
+  exit_code = unit_test_run_counted_groups(NULL, 0, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
+  show_reports();
+}
+
+/**
  * Call every function that prints, also with what has to fail. The output is
  * compared with expected/failures.txt.
  *
@@ -1696,5 +1713,6 @@ int main(void) {
   show_calls();
   show_cases();
   show_open_cases();
+  show_runs_within_cases();
   return EXIT_SUCCESS;
 }

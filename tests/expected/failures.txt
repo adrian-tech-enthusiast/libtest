@@ -1486,3 +1486,31 @@ unit_test_report()
 [Passed] the second row: the length.
 [Passed] a group that ends its last case: every check passed.
   0
+
+a run that begins within a case
+[Failed] a row with a run: unit_test_run_groups(): it began within a case.
+[Passed] the first row: the length.
+[Passed] the second row: the length.
+[Passed] a group that ends its last case: every check passed.
+  1
+unit_test_report()
+[Passed] example_add(): two numbers.
+  0
+[Failed] example_add(): a sum that is too large.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] a row with a run 2: unit_test_run_counted_groups(): it began within a case.
+[Failed] unit_test_run_counted_groups(): there is no group to run.
+  1
+unit_test_report()
+[Passed] example_add(): two numbers.
+  0
+[Failed] example_add(): a sum that is too large.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1

@@ -116,24 +116,26 @@ void unit_test_begin_numbered_case(const char *name, size_t number) {
 }
 
 /** {@inheritdoc} */
-bool unit_test_internal_end_open_case(void) {
-  bool was_open = is_case_open;
-  is_case_open = false;
-  line_start.case_name = "";
-  case_end[0] = '\0';
-  return was_open;
+bool unit_test_internal_is_case_open(void) {
+  return is_case_open;
 }
 
 /** {@inheritdoc} */
 void unit_test_end_case(void) {
-  // Without a case there is nothing to end, and that is no mistake.
-  (void)unit_test_internal_end_open_case();
+  is_case_open = false;
+  line_start.case_name = "";
+  case_end[0] = '\0';
+}
+
+/** {@inheritdoc} */
+void unit_test_internal_add_failure(void) {
+  atomic_fetch_add(&printed_failure_count, 1);
+  unit_test_internal_write_out();
 }
 
 /** {@inheritdoc} */
 size_t unit_test_internal_fail(void) {
-  atomic_fetch_add(&printed_failure_count, 1);
-  unit_test_internal_write_out();
+  unit_test_internal_add_failure();
   return 1;
 }
 

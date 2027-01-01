@@ -487,8 +487,16 @@ struct unit_test_group {
  * one leaves open don't count for those after it. When the open files can't be counted, or the
  * folder can't be made, the group fails too, because nothing is proven then.
  *
- * A group may run groups itself. For the group around it, the whole run is one check: it gives
- * back 1 when the exit code isn't EXIT_SUCCESS, and all lines of the run count as that one failure.
+ * A group may run groups itself. All lines of such a run count as one failure for the group around
+ * it, which gives that failure back from the exit code:
+ *
+ *   int status = unit_test_run_groups(groups, 2);
+ *   failure_count += (status == EXIT_SUCCESS) ? 0 : 1;
+ *
+ * A check of the exit code, such as unit_test_int(), would count the run a second time: it prints a
+ * failure of its own, and the line of the group says then that a failure wasn't given back. A run
+ * that begins within a case fails too, and ends the case, so that no group has the name of a row
+ * before its checks.
  *
  * A program that asks for memory uses unit_test_run_counted_groups(), or the function of its
  * library for memory that calls it.

@@ -33,7 +33,8 @@ writes its files where the program is. What a test program prints changes in thr
 - **A group that fails** says how many: `failed checks: 3` stands where `a check failed` stood.
 - **A group that loses a failure** fails now. Its checks printed more failures than it gave back,
   and its line says how many are missing. A group that runs groups itself gives back 1 when their
-  exit code isn't `EXIT_SUCCESS`: the whole run counts as one failure.
+  exit code isn't `EXIT_SUCCESS`, with `failure_count += (status == EXIT_SUCCESS) ? 0 : 1;`. The
+  whole run counts as one failure, so a check of the exit code would count it a second time.
 - **The line `[Passed] the folder of the tests: no test has left anything there.`** is gone. The
   line of a group says when it left something in its folder.
 

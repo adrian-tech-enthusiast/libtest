@@ -90,12 +90,12 @@ size_t unit_test_internal_fail_named(const char *name, const char *text);
 size_t unit_test_internal_refuse_case(const char *name);
 
 /**
- * End the open case, for the end of a group.
+ * Tell whether a case is open.
  *
  * @return bool
- *   true when a case was open.
+ *   true when one is; otherwise false.
  */
-bool unit_test_internal_end_open_case(void);
+bool unit_test_internal_is_case_open(void);
 
 /**
  * Write out the lines that are printed. When the output goes through a pipe, they would
@@ -113,6 +113,12 @@ void unit_test_internal_write_out(void);
  *   Always 0, the result of such a check.
  */
 size_t unit_test_internal_pass(const char *name);
+
+/**
+ * Count the line of a failure, and write it out. The caller has printed it, and gives no number
+ * of failures back.
+ */
+void unit_test_internal_add_failure(void);
 
 /**
  * Count the line of a check that failed, and write it out. The caller has printed it.

@@ -569,8 +569,18 @@ It prints:
 
 - **Without a block count,** call `unit_test_run_groups(groups, 2)`. The checks, the open files and
   the folder still decide.
-- **A group may run groups itself.** For the group around it, the whole run is one check: it gives
-  back 1 when the exit code isn't `EXIT_SUCCESS`.
+- **A group may run groups itself.** All lines of such a run count as one failure for the group
+  around it, which gives that failure back from the exit code:
+
+  ```c
+  int status = unit_test_run_groups(groups, 2);
+  failure_count += (status == EXIT_SUCCESS) ? 0 : 1;
+  ```
+
+  A check of the exit code, such as `unit_test_int()`, would count the run a second time. It prints
+  a failure of its own, and the line of the group says then that a failure wasn't given back.
+- **A run of groups begins outside a case.** One that begins within a case fails with a line, and
+  ends the case.
 
 ### Example: give a reader every damaged copy of a text
 
@@ -922,7 +932,7 @@ five groups around that line:
 
 | Part | Files |
 |---|---|
-| **The line of a check** | `check.c` prints that a check passed, writes each line out at once, counts the lines of failures, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
+| **The line of a check** | `check.c` prints that a check passed, writes each line out at once, counts the lines of failures, keeps the name of the open case, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
 | **The comparisons** | `compare_results.c`, `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it. `errors.c` does so with what a call writes to the standard error. `tolerance.c` says how far a number may be from the expected one |
 | **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the path of the folder |
 | **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |
