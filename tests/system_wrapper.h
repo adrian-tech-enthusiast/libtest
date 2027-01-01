@@ -167,7 +167,7 @@ void system_wrapper_fail_nth_thread(size_t thread_number);
  * begin before the next one starts. The count of system_wrapper_thread_count() starts again.
  *
  * @param bool is_slow
- *   1 to wait; 0 to go on at once.
+ *   True to wait; false to go on at once.
  */
 void system_wrapper_slow_threads(bool is_slow);
 
