@@ -57,6 +57,7 @@ The compiler reports each of these calls:
 | `unit_test_write_file(path, bytes, length)` | `unit_test_write_text(path, text)`, or `unit_test_write_bytes(path, bytes, length)`. A failure prints a line now, and counts as one |
 | `unit_test_stream_holds()`, `unit_test_file_holds()` | `unit_test_has_stream_bytes()`, `unit_test_has_file_bytes()` |
 | `count = unit_test_count_open_files()`, which gave -1 when nobody could count | `failure_count += unit_test_count_open_files(&count)`. The same for `unit_test_count_inherited_files()` |
+| `unit_test_file_exists(path)`, which gave 1, 0 or -1 | `unit_test_find_file(path)`, which gives `UNIT_TEST_FOUND`, `UNIT_TEST_NOT_FOUND` or `UNIT_TEST_SEARCH_FAILED`. Compare it with the name that you want. `unit_test_find_status_text()` gives a sentence for each |
 | `unit_test_wait_for(&number, 2)` with an `atomic_int` | `unit_test_has_reached(&number, 2)` with an `atomic_size_t`, or `unit_test_is_set(&flag)` with an `atomic_bool` |
 | `unit_test_identicalf()` | compare each two numbers with `unit_test_is_same_numberf()` |
 | `unit_test_value(name, actual, expected, 0)` | `unit_test_value(name, actual, expected)`. The same for `unit_test_valuef()`, `unit_test_valuel()` and `unit_test_array()` |

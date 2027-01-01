@@ -41,7 +41,7 @@
 /**
  * What the lines of the two functions start with.
  */
-#define EXISTS "unit_test_file_exists()"
+#define FIND "unit_test_find_file()"
 #define LIMIT "unit_test_with_file_limit()"
 
 /**
@@ -111,31 +111,55 @@ static bool are_same_rules(const struct file_rule *first, const struct file_rule
 }
 
 /**
+ * Check an answer of the search. A failure shows both answers as their sentences.
+ *
+ * @param const char *name
+ *   What the path is.
+ * @param enum unit_test_find_status status
+ *   The answer.
+ * @param enum unit_test_find_status expected
+ *   The answer that is expected.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_answer(const char *name, enum unit_test_find_status status, enum unit_test_find_status expected) {
+  const char *sentence = unit_test_find_status_text(status);
+  const char *expected_sentence = unit_test_find_status_text(expected);
+  return unit_test_text(name, sentence, expected_sentence);
+}
+
+/**
  * Check paths of a file, a folder and links, and one that nothing has.
  *
  * @return size_t
  *   How many checks failed.
  */
 static size_t check_existing_paths(void) {
-  int before = unit_test_file_exists(PATH);
+  unit_test_begin_case(FIND);
+  enum unit_test_find_status before = unit_test_find_file(PATH);
   size_t failure_count = unit_test_write_text(PATH, "");
-  int after = unit_test_file_exists(PATH);
-  failure_count += unit_test_report(EXISTS, "a file, before and after it is made", before == 0 && after == 1);
-  int below_file = unit_test_file_exists(PATH "/below");
-  failure_count += unit_test_int(EXISTS ": a path that goes through a file", below_file, 0);
+  enum unit_test_find_status after = unit_test_find_file(PATH);
+  failure_count += check_answer("a file before it is made", before, UNIT_TEST_NOT_FOUND);
+  failure_count += check_answer("a file after it is made", after, UNIT_TEST_FOUND);
+  enum unit_test_find_status below_file = unit_test_find_file(PATH "/below");
+  failure_count += check_answer("a path that goes through a file", below_file, UNIT_TEST_NOT_FOUND);
   remove(PATH);
-  int removed = unit_test_file_exists(PATH);
-  failure_count += unit_test_int(EXISTS ": a file that is removed", removed, 0);
-  int folder = unit_test_file_exists("/");
-  failure_count += unit_test_int(EXISTS ": a folder", folder, 1);
-  int below_nothing = unit_test_file_exists("no-such-folder/file");
-  failure_count += unit_test_int(EXISTS ": a folder that isn't there", below_nothing, 0);
-  int empty = unit_test_file_exists("");
-  failure_count += unit_test_int(EXISTS ": an empty path", empty, 0);
+  enum unit_test_find_status removed = unit_test_find_file(PATH);
+  failure_count += check_answer("a file that is removed", removed, UNIT_TEST_NOT_FOUND);
+  enum unit_test_find_status folder = unit_test_find_file("/");
+  failure_count += check_answer("a folder", folder, UNIT_TEST_FOUND);
+  enum unit_test_find_status below_nothing = unit_test_find_file("no-such-folder/file");
+  failure_count += check_answer("a folder that isn't there", below_nothing, UNIT_TEST_NOT_FOUND);
+  enum unit_test_find_status empty = unit_test_find_file("");
+  failure_count += check_answer("an empty path", empty, UNIT_TEST_NOT_FOUND);
   int link_status = symlink("no-such-target", LINK);
-  int dangling = unit_test_file_exists(LINK);
+  enum unit_test_find_status dangling = unit_test_find_file(LINK);
   remove(LINK);
-  return failure_count + unit_test_report(EXISTS, "a link that leads nowhere", link_status == 0 && dangling == 1);
+  failure_count += unit_test_int("there is a link that leads nowhere", link_status, 0);
+  failure_count += check_answer("a link that leads nowhere", dangling, UNIT_TEST_FOUND);
+  unit_test_end_case();
+  return failure_count;
 }
 
 /**
@@ -145,28 +169,52 @@ static size_t check_existing_paths(void) {
  *   How many checks failed.
  */
 static size_t check_hidden_paths(void) {
-  int missing = unit_test_file_exists(NULL);
-  size_t failure_count = unit_test_int(EXISTS ": no path", missing, -1);
+  unit_test_begin_case(FIND);
+  enum unit_test_find_status missing = unit_test_find_file(NULL);
+  size_t failure_count = check_answer("no path", missing, UNIT_TEST_SEARCH_FAILED);
   char long_name[LONG_NAME_SIZE + 1];
   memset(long_name, 'a', LONG_NAME_SIZE);
   long_name[LONG_NAME_SIZE] = '\0';
-  int too_long = unit_test_file_exists(long_name);
-  failure_count += unit_test_int(EXISTS ": a name that is too long for the system", too_long, -1);
+  enum unit_test_find_status too_long = unit_test_find_file(long_name);
+  failure_count += check_answer("a name that is too long for the system", too_long, UNIT_TEST_SEARCH_FAILED);
   int link_status = symlink(LINK, LINK);
-  int in_circle = unit_test_file_exists(LINK "/file");
+  enum unit_test_find_status in_circle = unit_test_find_file(LINK "/file");
   remove(LINK);
-  failure_count += unit_test_report(EXISTS, "a path through a link that leads to itself", link_status == 0 && in_circle == -1);
+  failure_count += unit_test_int("there is a link that leads to itself", link_status, 0);
+  failure_count += check_answer("a path through a link that leads to itself", in_circle, UNIT_TEST_SEARCH_FAILED);
   int folder_status = mkdir(FOLDER, 0);
-  int locked = unit_test_file_exists(FOLDER "/file");
+  enum unit_test_find_status locked = unit_test_find_file(FOLDER "/file");
 
   // The administrator may enter each folder, and sees that the file isn't there.
   FILE *entered_folder = fopen(FOLDER "/.", "rb");
-  int expected = (entered_folder != NULL) ? 0 : -1;
+  enum unit_test_find_status expected = (entered_folder != NULL) ? UNIT_TEST_NOT_FOUND : UNIT_TEST_SEARCH_FAILED;
   if (entered_folder != NULL) {
     fclose(entered_folder);
   }
   rmdir(FOLDER);
-  return failure_count + unit_test_report(EXISTS, "a folder that the program may not enter", folder_status == 0 && locked == expected);
+  failure_count += unit_test_int("there is a folder that the program may not enter", folder_status, 0);
+  failure_count += check_answer("a folder that the program may not enter", locked, expected);
+  unit_test_end_case();
+  return failure_count;
+}
+
+/**
+ * Check the sentence of each answer, and of a number that is none.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_sentences(void) {
+  const char *sentence = unit_test_find_status_text(UNIT_TEST_NOT_FOUND);
+  size_t failure_count = unit_test_text("the sentence of a path that nothing has", sentence, "Nothing has the path.");
+  sentence = unit_test_find_status_text(UNIT_TEST_FOUND);
+  failure_count += unit_test_text("the sentence of a path that something has", sentence, "Something has the path.");
+  sentence = unit_test_find_status_text(UNIT_TEST_SEARCH_FAILED);
+  failure_count += unit_test_text("the sentence of a search that failed", sentence, "Nobody knows, because the system can't look.");
+  sentence = unit_test_find_status_text((enum unit_test_find_status)3);
+  failure_count += unit_test_text("the sentence of the number behind the last answer", sentence, "This number is no answer of a search.");
+  sentence = unit_test_find_status_text((enum unit_test_find_status)-1);
+  return failure_count + unit_test_text("the sentence of a number below the first answer", sentence, "This number is no answer of a search.");
 }
 
 /**
@@ -349,6 +397,7 @@ static size_t check_refusing_system(void) {
 size_t run_system_file_unit_tests(void) {
   size_t failure_count = check_existing_paths();
   failure_count += check_hidden_paths();
+  failure_count += check_sentences();
   failure_count += check_limit();
   failure_count += check_second_limit();
   failure_count += check_refusing_system();
