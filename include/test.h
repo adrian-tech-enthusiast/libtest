@@ -44,7 +44,7 @@
  * - test_damaged_texts.h: a reader that gets every damaged copy of a text
  * - test_files.h: streams and files with a text, and disks that are full
  * - test_float.h and test_long_double.h: the comparisons for these two types
- * - test_numbers.h: numbers in the place of random ones, and the gradient of a loss
+ * - test_numbers.h: numbers in the place of random ones
  * - test_surroundings.h: another language, a limit for files, and the standard error
  * - test_threads.h: several threads at the same time
  *

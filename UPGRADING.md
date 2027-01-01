@@ -60,6 +60,7 @@ The compiler reports each of these calls:
 | `unit_test_file_exists(path)`, which gave 1, 0 or -1 | `unit_test_find_file(path)`, which gives `UNIT_TEST_FOUND`, `UNIT_TEST_NOT_FOUND` or `UNIT_TEST_SEARCH_FAILED`. Compare it with the name that you want. `unit_test_find_status_text()` gives a sentence for each |
 | `unit_test_mark_values(values, count, sizeof(double))` | `unit_test_mark_doubles(values, count)`. For any other type: `unit_test_mark_bytes(&result, sizeof(result))`, with the size of the whole memory |
 | `unit_test_count_changes(values, count, sizeof(double))` | `unit_test_count_changed_doubles(values, count)`, or `unit_test_count_changed_bytes(&result, sizeof(result))`, which counts bytes. With nothing to look at, both give `SIZE_MAX`, and no longer 1. So check each array by itself: in a sum, `SIZE_MAX` and one change are 0 |
+| `unit_test_measure_slopes()`, and the comparison of its slopes with a gradient | [libgradientcheck](https://github.com/adrian-tech-enthusiast/libgradientcheck), the library for it: `gradient_check_block()` for one array, or `gradient_check_list()` for all weights of a model. `GRADIENT_CHECK_FOUR_LOSSES` is the formula from here. Its limit is a part of the largest slope, and no fixed distance |
 | `unit_test_wait_for(&number, 2)` with an `atomic_int` | `unit_test_has_reached(&number, 2)` with an `atomic_size_t`, or `unit_test_is_set(&flag)` with an `atomic_bool` |
 | `unit_test_identicalf()` | compare each two numbers with `unit_test_is_same_numberf()` |
 | `unit_test_value(name, actual, expected, 0)` | `unit_test_value(name, actual, expected)`. The same for `unit_test_valuef()`, `unit_test_valuel()` and `unit_test_array()` |
@@ -81,7 +82,7 @@ the others:
 | `test_surroundings.h` | the language, the limit for files, and the errors of a call |
 | `test_arrays.h` | the marks, and the arrays that share memory |
 | `test_damaged_texts.h` | the damaged copies of a text |
-| `test_numbers.h` | the planned numbers, and the slopes |
+| `test_numbers.h` | the planned numbers |
 | `test_threads.h` | the threads, and the wait for one of them |
 
 ## From version 2 to version 3
