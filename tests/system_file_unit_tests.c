@@ -199,6 +199,19 @@ static size_t check_hidden_paths(void) {
 }
 
 /**
+ * Check the number of each answer. A program that was built earlier holds the numbers, and not
+ * the names.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_numbers(void) {
+  size_t failure_count = unit_test_int("the number of UNIT_TEST_NOT_FOUND", (int)UNIT_TEST_NOT_FOUND, 0);
+  failure_count += unit_test_int("the number of UNIT_TEST_FOUND", (int)UNIT_TEST_FOUND, 1);
+  return failure_count + unit_test_int("the number of UNIT_TEST_SEARCH_FAILED", (int)UNIT_TEST_SEARCH_FAILED, 2);
+}
+
+/**
  * Check the sentence of each answer, and of a number that is none.
  *
  * @return size_t
@@ -397,6 +410,7 @@ static size_t check_refusing_system(void) {
 size_t run_system_file_unit_tests(void) {
   size_t failure_count = check_existing_paths();
   failure_count += check_hidden_paths();
+  failure_count += check_numbers();
   failure_count += check_sentences();
   failure_count += check_limit();
   failure_count += check_second_limit();
