@@ -68,13 +68,16 @@ typedef size_t (*unit_test_thread_function)(void *context);
 size_t unit_test_run_threads(unit_test_thread_function function, void *const *contexts, size_t count);
 
 /**
- * Tell whether a number that other threads count up becomes large enough, and wait for it, for 60
- * seconds at most.
+ * Tell whether a number that other threads count up becomes large enough, and wait for it, for
+ * about a minute at most.
  *
  * With a mistake in the tested code, the other threads may never come. A loop of the test's own
  * would hang then, and nobody would see which check it was. This wait ends, and the test reports
- * the false as a failed check. After that every other wait in the program lasts a second at most,
- * so such a mistake costs little more than a minute in all.
+ * the false as a failed check. After that every other wait in the program lasts about a second at
+ * most, so such a mistake costs little more than a minute in all.
+ *
+ * The thread sleeps for a millisecond each time before it looks again. So it takes no time from the
+ * others.
  *
  * @param const atomic_size_t *number
  *   The number.
@@ -82,8 +85,8 @@ size_t unit_test_run_threads(unit_test_thread_function function, void *const *co
  *   What it has to reach.
  *
  * @return bool
- *   true when the number is that large or larger. false when it wasn't in time, the clock can't be
- *   read, or the pointer is NULL.
+ *   true when the number is that large or larger. false when it wasn't in time, or the pointer is
+ *   NULL.
  */
 bool unit_test_has_reached(const atomic_size_t *number, size_t expected);
 
@@ -94,8 +97,7 @@ bool unit_test_has_reached(const atomic_size_t *number, size_t expected);
  *   The flag.
  *
  * @return bool
- *   true when it is set. false when it wasn't in time, the clock can't be read, or the pointer is
- *   NULL.
+ *   true when it is set. false when it wasn't in time, or the pointer is NULL.
  */
 bool unit_test_is_set(const atomic_bool *flag);
 
