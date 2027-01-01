@@ -34,7 +34,7 @@ static atomic_size_t printed_failure_count = 0;
  * The size of what follows the name of a case: a space, the digits of the largest number, ": "
  * and the end of the text.
  */
-#define CASE_END_SIZE 32
+#define CASE_END_SIZE 24
 
 /**
  * What stands in the place of a name that is NULL.
