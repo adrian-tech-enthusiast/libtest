@@ -165,9 +165,7 @@ static const char* describe_change(const struct shared_room *room, size_t place,
 static size_t check_apart(struct shared_room *room) {
   unit_test_internal_place_apart(room);
   if (is_call_refused(room)) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: with all arrays apart, it is refused, and has to be taken.\n", start->case_name, start->case_end, room->call->name);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(room->call->name, "with all arrays apart, it is refused, and has to be taken");
   }
   unit_test_internal_want_any_results(room);
   size_t wrong_place = unit_test_internal_find_wrong_number(room);
@@ -381,9 +379,7 @@ size_t unit_test_shared_memory(const struct unit_test_shared_call *call) {
   }
   struct shared_room room = unit_test_internal_start_room(call);
   if (room.numbers == NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: no memory for its arrays.\n", start->case_name, start->case_end, call->name);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(call->name, "no memory for its arrays");
   }
   size_t failure_count = check_apart(&room);
   if (failure_count == 0) {

@@ -296,10 +296,8 @@ static size_t check_copy(struct damaged_run *run, const struct damage *damage) {
   size_t length = find_copy_length(run, damage);
   char *copy = malloc(length);
   if (copy == NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: no memory for a damaged copy.\n", start->case_name, start->case_end, run->name);
     run->failure_count++;
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(run->name, "no memory for a damaged copy");
   }
   write_copy(copy, run, damage);
   bool is_right = run->reader(copy, length, run->context);

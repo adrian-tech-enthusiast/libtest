@@ -78,8 +78,7 @@ size_t unit_test_internal_refuse_case(const char *name) {
   if (!is_case_open || has_case_name) {
     return 0;
   }
-  printf("[Failed] %s%s%s: the case has no name.\n", line_start.case_name, line_start.case_end, name);
-  return unit_test_internal_fail();
+  return unit_test_internal_fail_named(name, "the case has no name");
 }
 
 /** {@inheritdoc} */
@@ -141,6 +140,12 @@ size_t unit_test_internal_fail(void) {
 /** {@inheritdoc} */
 size_t unit_test_internal_fail_with(const char *text) {
   printf("[Failed] %s%s%s.\n", line_start.case_name, line_start.case_end, text);
+  return unit_test_internal_fail();
+}
+
+/** {@inheritdoc} */
+size_t unit_test_internal_fail_named(const char *name, const char *text) {
+  printf("[Failed] %s%s%s: %s.\n", line_start.case_name, line_start.case_end, name, text);
   return unit_test_internal_fail();
 }
 

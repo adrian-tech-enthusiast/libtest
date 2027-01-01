@@ -73,21 +73,15 @@ struct different_pair {
  */
 static size_t refuse_arrays(const char *name, const void *first, const void *second, size_t count) {
   if (first == NULL || second == NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: an array is missing.\n", start->case_name, start->case_end, name);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(name, "an array is missing");
   }
   if (count == 0) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: there is nothing to compare.\n", start->case_name, start->case_end, name);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(name, "there is nothing to compare");
   }
 
   // Every array is the same as itself, so the check would pass whatever stands in it.
   if (first == second) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: both are the same array, so there is nothing to compare.\n", start->case_name, start->case_end, name);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(name, "both are the same array, so there is nothing to compare");
   }
   return 0;
 }

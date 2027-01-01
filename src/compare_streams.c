@@ -156,9 +156,7 @@ static size_t restart_stream(const char *name, FILE *stream, const char *subject
  */
 static size_t refuse_stream_text(const char *name, const FILE *stream, const char *expected) {
   if (stream == NULL || expected == NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: the %s is missing.\n", start->case_name, start->case_end, name, (stream == NULL) ? "stream" : "expected text");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(name, (stream == NULL) ? "the stream is missing" : "the expected text is missing");
   }
   return 0;
 }
@@ -243,16 +241,12 @@ size_t unit_test_stream_bytes(const char *name, FILE *stream, const char *expect
  */
 static size_t refuse_streams(const char *name, const FILE *first, const FILE *second) {
   if (first == NULL || second == NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: the %s stream is missing.\n", start->case_name, start->case_end, name, (first == NULL) ? "first" : "second");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(name, (first == NULL) ? "the first stream is missing" : "the second stream is missing");
   }
 
   // It would give its bytes in turns, and "aabb" would pass.
   if (first == second) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: both are the same stream, so there is nothing to compare.\n", start->case_name, start->case_end, name);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(name, "both are the same stream, so there is nothing to compare");
   }
   return 0;
 }
@@ -357,9 +351,7 @@ size_t unit_test_streams(const char *name, FILE *first, FILE *second) {
     return fail_streams(name, &difference);
   }
   if (difference.index == 0) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: there is nothing to compare.\n", start->case_name, start->case_end, name);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(name, "there is nothing to compare");
   }
   return unit_test_internal_pass(name);
 }

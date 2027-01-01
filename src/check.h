@@ -66,6 +66,19 @@ const struct unit_test_line_start* unit_test_internal_start_line(void);
 size_t unit_test_internal_fail_with(const char *text);
 
 /**
+ * Print the line of a failed check whose text has nothing to fill in, and count it.
+ *
+ * @param const char *name
+ *   The name of the check.
+ * @param const char *text
+ *   What is wrong, without the full stop, such as "the path is missing".
+ *
+ * @return size_t
+ *   1, for the caller to give back.
+ */
+size_t unit_test_internal_fail_named(const char *name, const char *text);
+
+/**
  * Print a failure in the place of a passed check, when the open case has no name.
  *
  * @param const char *name

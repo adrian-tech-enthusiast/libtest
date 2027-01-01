@@ -71,9 +71,7 @@ size_t unit_test_null(const char *name, const void *pointer) {
     return 1;
   }
   if (pointer != NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: the pointer isn't NULL.\n", start->case_name, start->case_end, name);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(name, "the pointer isn't NULL");
   }
   return unit_test_internal_pass(name);
 }

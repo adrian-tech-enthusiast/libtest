@@ -50,14 +50,10 @@
 static size_t refuse_language(const char *language, const char *half, unit_test_checks_function run_checks) {
   // Without a language, setlocale() only says which one is set.
   if (language == NULL || half == NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%sunit_test_in_language(): the %s is missing.\n", start->case_name, start->case_end, (language == NULL) ? "language" : "text of 0.5");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named("unit_test_in_language()", (language == NULL) ? "the language is missing" : "the text of 0.5 is missing");
   }
   if (run_checks == NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: the function with the checks is missing.\n", start->case_name, start->case_end, language);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(language, "the function with the checks is missing");
   }
   return 0;
 }
@@ -107,9 +103,7 @@ size_t unit_test_in_language(const char *language, const char *half, unit_test_c
   size_t size = strlen(set_language) + 1;
   char *earlier_language = malloc(size);
   if (earlier_language == NULL) {
-    const struct unit_test_line_start *start = unit_test_internal_start_line();
-    printf("[Failed] %s%s%s: there is no memory for the name of the earlier language.\n", start->case_name, start->case_end, language);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(language, "there is no memory for the name of the earlier language");
   }
   memcpy(earlier_language, set_language, size);
   size_t failure_count = check_in_language(language, half, earlier_language, run_checks, context);
