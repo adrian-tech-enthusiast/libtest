@@ -289,10 +289,10 @@ static void describe_next_byte(char next[NEXT_BYTE_SIZE], int byte) {
     return;
   }
   char shown[UNIT_TEST_SHOWN_BYTE_SIZE];
-  (void)unit_test_internal_show_byte(shown, (unsigned char)byte); // Its zero byte says how long it is.
+  size_t length = unit_test_internal_show_byte(shown, (unsigned char)byte);
 
   // NEXT_BYTE_SIZE has room for all of it.
-  (void)snprintf(next, NEXT_BYTE_SIZE, "has \"%s\"", shown);
+  (void)snprintf(next, NEXT_BYTE_SIZE, "has \"%.*s\"", (int)length, shown);
 }
 
 /**

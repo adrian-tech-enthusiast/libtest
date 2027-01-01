@@ -397,14 +397,13 @@ static size_t leave_file_within_case(void) {
 static size_t check_file_left_within_case(void) {
   char text[TEXT_SIZE];
   const struct unit_test_group group = {"a group that does two things wrong", leave_file_within_case, parent_path};
-
-  // The line says that the group failed.
-  (void)run_quietly(&group, text);
+  int exit_code = run_quietly(&group, text);
+  size_t failure_count = (exit_code == EXIT_FAILURE) ? 0 : 1;
   size_t start_length = strlen(start_path);
   char expected[TEXT_SIZE];
   snprintf(expected, sizeof(expected), "[Failed] a group that does two things wrong: every check passed; \"%s\" isn't empty, or it can't be removed; it ended within a case.\n", &visited_path[start_length + 1]);
   unit_test_begin_case("a group that does two things wrong");
-  size_t failure_count = unit_test_text("its line", text, expected);
+  failure_count += unit_test_text("its line", text, expected);
   failure_count += check_kept_file();
   unit_test_end_case();
   return failure_count;

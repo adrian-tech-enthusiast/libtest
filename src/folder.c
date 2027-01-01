@@ -89,20 +89,18 @@ size_t unit_test_internal_enter_folder(const char *parent, char *reason) {
 }
 
 /** {@inheritdoc} */
-size_t unit_test_internal_leave_folder(char *part) {
+void unit_test_internal_leave_folder(char *part) {
   if (chdir(outer_path) != 0) {
     (void)snprintf(part, UNIT_TEST_FOLDER_TEXT_SIZE, "; there is no way back to \"%s\"", outer_path); // It fits.
 
     // The next group gets its folder from where the program is now.
     outer_path[0] = '\0';
-    return 1;
+    return;
   }
   outer_path[0] = '\0';
 
   // rmdir() only takes an empty folder.
   if (rmdir(folder_path) != 0) {
     (void)snprintf(part, UNIT_TEST_FOLDER_TEXT_SIZE, "; \"%s\" isn't empty, or it can't be removed", folder_path); // It fits.
-    return 1;
   }
-  return 0;
 }
