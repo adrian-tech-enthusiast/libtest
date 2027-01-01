@@ -70,13 +70,14 @@ Seventeen functions need more:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libtest/releases). These commands install
-version 3.4.0:
+version 4.0.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v3.4.0
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libtest/releases/download/$VERSION/libtest.so -o /usr/local/lib/libtest.so
+   VERSION=v4.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libtest/releases/download/$VERSION/libtest.so.4 -o /usr/local/lib/libtest.so.4
+   sudo ln -sf libtest.so.4 /usr/local/lib/libtest.so
    for header in test test_arrays test_damaged_texts test_files test_float test_long_double test_numbers test_surroundings test_threads; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libtest/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
