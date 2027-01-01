@@ -29,33 +29,59 @@
 /**
  * Mark an array before a call, to see afterwards what the call has changed in it.
  *
- * Each byte gets the same value, 0xA5. As a double, a float or an int, that is a number that no
- * test expects.
+ * Each byte gets the same value, 0xA5. As a double, that is a number that no test expects.
  *
- * @param void *values
- *   The array. It may have values of any type. NULL does nothing.
+ * @param double *values
+ *   The array. NULL does nothing.
  * @param size_t count
- *   How many values it has.
- * @param size_t value_size
- *   How many bytes a value has, such as sizeof(double).
+ *   How many numbers it has.
  */
-void unit_test_mark_values(void *values, size_t count, size_t value_size);
+void unit_test_mark_doubles(double *values, size_t count);
 
 /**
- * Count the values that have lost the mark of unit_test_mark_values(). It prints nothing.
+ * Count the numbers that have lost the mark of unit_test_mark_doubles(). This count isn't one of
+ * failures, and it prints nothing:
  *
- * @param const void *values
+ *   size_t changed_count = unit_test_count_changed_doubles(sums, COUNT);
+ *   failure_count += unit_test_size("a refused call writes nothing", changed_count, 0);
+ *
+ * @param const double *values
  *   The array.
  * @param size_t count
- *   How many values it has.
- * @param size_t value_size
- *   How many bytes a value has, as for unit_test_mark_values().
+ *   How many numbers it has.
  *
  * @return size_t
- *   How many values have another byte than their mark. 1 when the array is NULL, or there is
- *   nothing to look at: a check that wants 0 fails then.
+ *   How many numbers have another byte than their mark. SIZE_MAX of <stdint.h> when the array is
+ *   NULL, or there is nothing to look at. So each array gets a check of its own: in a sum of two
+ *   counts, this number could become a small one.
  */
-size_t unit_test_count_changes(const void *values, size_t count, size_t value_size);
+size_t unit_test_count_changed_doubles(const double *values, size_t count);
+
+/**
+ * Mark memory of any other type, such as a struct or an array of characters, as
+ * unit_test_mark_doubles() does.
+ *
+ * @param void *memory
+ *   The memory. NULL does nothing.
+ * @param size_t size
+ *   Its size in bytes, such as sizeof(result).
+ */
+void unit_test_mark_bytes(void *memory, size_t size);
+
+/**
+ * Count the bytes that have lost the mark of unit_test_mark_bytes(), as
+ * unit_test_count_changed_doubles() counts numbers.
+ *
+ * @param const void *memory
+ *   The memory.
+ * @param size_t size
+ *   Its size in bytes.
+ *
+ * @return size_t
+ *   How many bytes have changed. SIZE_MAX of <stdint.h> when the memory is NULL, or there is
+ *   nothing to look at, as for unit_test_count_changed_doubles().
+ */
+size_t unit_test_count_changed_bytes(const void *memory, size_t size);
 
 /**
  * The types of numbers that unit_test_shared_memory() knows.
