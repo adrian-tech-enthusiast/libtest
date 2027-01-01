@@ -316,7 +316,7 @@ static bool take_every_call(void *const *arrays, void *context) {
  *   Not used.
  *
  * @return bool
- *   0.
+ *   Always true.
  */
 static bool write_input(void *const *arrays, void *context) {
   (void)context;
