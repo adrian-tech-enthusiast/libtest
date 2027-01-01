@@ -22,7 +22,7 @@
  *
  * A stream that a function opens holds memory of the C library until the caller closes it.
  *
- * It is plain C11, but for the three functions that open a pipe, unit_test_file_exists(),
+ * It is plain C11, but for the three functions that open a pipe, unit_test_find_file(),
  * unit_test_count_open_files() and unit_test_count_inherited_files(), which need POSIX.
  * unit_test_open_full_disk() needs Linux, and unit_test_open_nearly_full_disk() needs Linux with
  * glibc.
@@ -34,6 +34,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
+#include "test_status_codes.h"
 
 /**
  * Open a temporary file that holds a text, to test a function that reads. It can be read, written
@@ -318,19 +319,22 @@ size_t unit_test_file_bytes(const char *name, const char *path, const char *expe
 bool unit_test_has_file_bytes(const char *path, const char *expected, size_t length);
 
 /**
- * Tell whether something has this path: a file, a folder, or a link, also one that leads
- * nowhere. It prints nothing, and needs POSIX.
+ * Look whether something has this path: a file, a folder, or a link, also one that leads nowhere.
+ *
+ * A file that has to be gone isn't gone because nobody could look. So a test compares the answer
+ * with the name that it wants:
+ *
+ *   bool is_gone = (unit_test_find_file(path) == UNIT_TEST_NOT_FOUND);
  *
  * @param const char *path
  *   The path.
  *
- * @return int
- *   1 when something has it, and 0 when nothing does. A path below a file is 0 too. -1 when
- *   the system can't look, as in a folder that the program may not enter, or the path is NULL.
- *   So a test compares the result with 1 or with 0: a file that has to be gone isn't gone
- *   because nobody could look.
+ * @return enum unit_test_find_status
+ *   UNIT_TEST_FOUND or UNIT_TEST_NOT_FOUND. A path below a file isn't found.
+ *   UNIT_TEST_SEARCH_FAILED when the system can't look, as in a folder that the program may not
+ *   enter, or the path is NULL.
  */
-int unit_test_file_exists(const char *path);
+enum unit_test_find_status unit_test_find_file(const char *path);
 
 /**
  * Count how many files the process has open, with the three standard streams. Only a failure prints

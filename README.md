@@ -58,7 +58,7 @@ Seventeen functions need more:
 
 - `unit_test_open_pipe()`, `unit_test_open_pipe_bytes()`, `unit_test_open_unfinished_pipe()`,
   `unit_test_error_text()`,
-  `unit_test_file_exists()`, `unit_test_with_file_limit()`, `unit_test_count_open_files()`,
+  `unit_test_find_file()`, `unit_test_with_file_limit()`, `unit_test_count_open_files()`,
   `unit_test_count_inherited_files()`, `unit_test_run_groups()` and
   `unit_test_run_counted_groups()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
@@ -78,7 +78,7 @@ version 4.0.0:
    VERSION=v4.0.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libtest/releases/download/$VERSION/libtest.so.4 -o /usr/local/lib/libtest.so.4
    sudo ln -sf libtest.so.4 /usr/local/lib/libtest.so
-   for header in test test_arrays test_damaged_texts test_files test_float test_long_double test_numbers test_surroundings test_threads; do
+   for header in test test_arrays test_damaged_texts test_files test_float test_long_double test_numbers test_status_codes test_surroundings test_threads; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libtest/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
@@ -881,6 +881,7 @@ Each function is described in its header:
 | [`test.h`](include/test.h) | the line of a check, the comparisons of a `double`, an array and a text, and the groups of a test program |
 | [`test_float.h`](include/test_float.h), [`test_long_double.h`](include/test_long_double.h) | the comparisons for a `float` and a `long double` |
 | [`test_files.h`](include/test_files.h) | streams and files with a text, disks that are full, and the open files |
+| [`test_status_codes.h`](include/test_status_codes.h) | the three answers of a search for a file, and a sentence for each |
 | [`test_surroundings.h`](include/test_surroundings.h) | another language, a limit for files, and the standard error |
 | [`test_arrays.h`](include/test_arrays.h) | what a call wrote into an array, and arrays that share memory |
 | [`test_damaged_texts.h`](include/test_damaged_texts.h) | every damaged copy of a text |
@@ -913,7 +914,8 @@ Each function is described in its header:
 | `unit_test_streams()` | compares what two streams hold |
 | `unit_test_has_stream_bytes()`, `unit_test_has_file_bytes()` | tell whether a stream or a file holds some bytes and nothing else, and print nothing |
 | `unit_test_write_text()`, `unit_test_write_bytes()` | write a file for the test |
-| `unit_test_file_exists()` | tells whether something has a path: 1 or 0, and -1 when the system can't look |
+| `unit_test_find_file()` | tells whether something has a path: found, not found, or the system can't look |
+| `unit_test_find_status_text()` | gives the sentence for such an answer |
 | `unit_test_count_open_files()`, `unit_test_count_inherited_files()` | count how many files the process has open, and how many of them a program would get that it starts |
 | `unit_test_in_language()` | runs checks in a language in which numbers look different |
 | `unit_test_with_file_limit()` | makes a call while no file may grow above a size, as on a full disk |
@@ -935,7 +937,7 @@ five groups around that line:
 |---|---|
 | **The line of a check** | `check.c` prints that a check passed, writes each line out at once, counts the lines of failures, keeps the name of the open case, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
 | **The comparisons** | `compare_results.c`, `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it. `errors.c` does so with what a call writes to the standard error. `tolerance.c` says how far a number may be from the expected one |
-| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the path of the folder |
+| **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `status_codes.c` has the sentence for each answer about a path, `system_stream.c` has pipes and full disks, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the path of the folder |
 | **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |
 | **The groups of a test program** | `group.c` runs them, `folder.c` makes the folder of a group, and `open_files.c` counts the open files before and after each one. It also counts those that another program would get |
 

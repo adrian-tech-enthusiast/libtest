@@ -65,17 +65,17 @@ static bool is_limit_set = false;
 static bool is_second_limit = false;
 
 /** {@inheritdoc} */
-int unit_test_file_exists(const char *path) {
+enum unit_test_find_status unit_test_find_file(const char *path) {
   if (path == NULL) {
-    return -1;
+    return UNIT_TEST_SEARCH_FAILED;
   }
   struct stat information;
   if (lstat(path, &information) == 0) {
-    return 1;
+    return UNIT_TEST_FOUND;
   }
 
   // Nothing has the name, or what stands before a slash is no folder.
-  return (errno == ENOENT || errno == ENOTDIR) ? 0 : -1;
+  return (errno == ENOENT || errno == ENOTDIR) ? UNIT_TEST_NOT_FOUND : UNIT_TEST_SEARCH_FAILED;
 }
 
 /**
