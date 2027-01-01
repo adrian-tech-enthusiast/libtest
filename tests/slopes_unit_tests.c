@@ -322,7 +322,7 @@ static size_t check_refusals(void) {
   const double same_values[VALUE_COUNT] = {0.7, -1.3, 0.4};
   struct loss_context loss = {.values = values};
   double slopes[VALUE_COUNT];
-  unit_test_mark_values(slopes, VALUE_COUNT, sizeof(slopes[0]));
+  unit_test_mark_doubles(slopes, VALUE_COUNT);
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const struct refused_case *line = &cases[i];
@@ -332,7 +332,7 @@ static size_t check_refusals(void) {
     int status = unit_test_measure_slopes(given_values, line->count, line->step, function, &loss, given_slopes);
     failure_count += unit_test_report(SLOPES, line->name, status == 1 && loss.call_count == 0);
   }
-  size_t change_count = unit_test_count_changes(slopes, VALUE_COUNT, sizeof(slopes[0]));
+  size_t change_count = unit_test_count_changed_doubles(slopes, VALUE_COUNT);
   failure_count += unit_test_size(SLOPES ": a refused call writes no slope", change_count, 0);
   return failure_count + unit_test_identical("unit_test_measure_slopes(): a refused call leaves the values", values, same_values, VALUE_COUNT);
 }

@@ -457,48 +457,79 @@ static size_t check_missing_memory(void) {
  * @return size_t
  *   How many checks failed.
  */
-static size_t check_marks(void) {
+static size_t check_marked_doubles(void) {
   double numbers[4] = {1.0, 1.0, 1.0, 1.0};
-  unit_test_mark_values(numbers, 3, sizeof(double));
-  size_t failure_count = unit_test_value("unit_test_mark_values(): it writes nothing behind the array", numbers[3], 1.0);
-  size_t change_count = unit_test_count_changes(numbers, 3, sizeof(double));
-  failure_count += unit_test_size("unit_test_count_changes(): a marked array has no change", change_count, 0);
-  change_count = unit_test_count_changes(numbers, 4, sizeof(double));
-  failure_count += unit_test_size("unit_test_count_changes(): a number without a mark is a change", change_count, 1);
+  unit_test_mark_doubles(numbers, 3);
+  size_t failure_count = unit_test_value("unit_test_mark_doubles(): it writes nothing behind the array", numbers[3], 1.0);
+  size_t changed_count = unit_test_count_changed_doubles(numbers, 3);
+  unit_test_begin_case("unit_test_count_changed_doubles()");
+  failure_count += unit_test_size("a marked array has no change", changed_count, 0);
+  changed_count = unit_test_count_changed_doubles(numbers, 4);
+  failure_count += unit_test_size("a number without a mark is a change", changed_count, 1);
   size_t missed_count = 0;
   unsigned char *bytes = (unsigned char *)numbers;
   for (size_t i = 0; i < 3 * sizeof(double); i++) {
     unsigned char mark = bytes[i];
     bytes[i] = (unsigned char)(mark ^ 1U);
-    change_count = unit_test_count_changes(numbers, 3, sizeof(double));
-    missed_count += (change_count == 1) ? 0 : 1;
+    changed_count = unit_test_count_changed_doubles(numbers, 3);
+    missed_count += (changed_count == 1) ? 0 : 1;
     bytes[i] = mark;
   }
-  failure_count += unit_test_size("unit_test_count_changes(): a change of any byte is one change", missed_count, 0);
+  failure_count += unit_test_size("a change of any byte is one change", missed_count, 0);
   numbers[0] = 0.0;
   numbers[2] = 0.0;
-  change_count = unit_test_count_changes(numbers, 3, sizeof(double));
-  return failure_count + unit_test_size("unit_test_count_changes(): two numbers are two changes", change_count, 2);
+  changed_count = unit_test_count_changed_doubles(numbers, 3);
+  failure_count += unit_test_size("two numbers are two changes", changed_count, 2);
+  unit_test_end_case();
+  return failure_count;
 }
 
 /**
- * Check the marks with nothing to look at: a test that wants no change has to fail.
+ * Check the marks of some bytes, where each byte counts by itself.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_marked_bytes(void) {
+  char text[] = "abcdef";
+  unit_test_mark_bytes(text, 5);
+  size_t failure_count = unit_test_text("unit_test_mark_bytes(): it writes nothing behind the bytes", &text[5], "f");
+  size_t changed_count = unit_test_count_changed_bytes(text, 5);
+  unit_test_begin_case("unit_test_count_changed_bytes()");
+  failure_count += unit_test_size("marked bytes have no change", changed_count, 0);
+  changed_count = unit_test_count_changed_bytes(text, 6);
+  failure_count += unit_test_size("a byte without a mark is a change", changed_count, 1);
+  text[0] = 'x';
+  text[4] = 'x';
+  changed_count = unit_test_count_changed_bytes(text, 5);
+  failure_count += unit_test_size("the first byte and the last one are two changes", changed_count, 2);
+  unit_test_end_case();
+  return failure_count;
+}
+
+/**
+ * Check the marks with nothing to look at: a test that wants no change has to fail, and a test
+ * that wants one change too.
  *
  * @return size_t
  *   How many checks failed.
  */
 static size_t check_missing_values(void) {
   double number = 1.0;
-  unit_test_mark_values(NULL, 1, sizeof(double));
-  unit_test_mark_values(&number, 0, sizeof(double));
-  size_t failure_count = unit_test_value("unit_test_mark_values(): no values get no mark", number, 1.0);
-  unit_test_mark_values(&number, 1, sizeof(double));
-  size_t change_count = unit_test_count_changes(NULL, 1, sizeof(double));
-  failure_count += unit_test_size("unit_test_count_changes(): NULL is a change", change_count, 1);
-  change_count = unit_test_count_changes(&number, 0, sizeof(double));
-  failure_count += unit_test_size("unit_test_count_changes(): no values are a change", change_count, 1);
-  change_count = unit_test_count_changes(&number, 1, 0);
-  return failure_count + unit_test_size("unit_test_count_changes(): values without a size are a change", change_count, 1);
+  unit_test_mark_doubles(NULL, 1);
+  unit_test_mark_bytes(NULL, 1);
+  unit_test_mark_doubles(&number, 0);
+  unit_test_mark_bytes(&number, 0);
+  size_t failure_count = unit_test_value("nothing to mark gets no mark", number, 1.0);
+  unit_test_mark_doubles(&number, 1);
+  size_t changed_count = unit_test_count_changed_doubles(NULL, 1);
+  failure_count += unit_test_size("unit_test_count_changed_doubles(): NULL is no count", changed_count, SIZE_MAX);
+  changed_count = unit_test_count_changed_doubles(&number, 0);
+  failure_count += unit_test_size("unit_test_count_changed_doubles(): no numbers are no count", changed_count, SIZE_MAX);
+  changed_count = unit_test_count_changed_bytes(NULL, 1);
+  failure_count += unit_test_size("unit_test_count_changed_bytes(): NULL is no count", changed_count, SIZE_MAX);
+  changed_count = unit_test_count_changed_bytes(&number, 0);
+  return failure_count + unit_test_size("unit_test_count_changed_bytes(): no bytes are no count", changed_count, SIZE_MAX);
 }
 
 /** {@inheritdoc} */
@@ -514,7 +545,8 @@ size_t run_shared_memory_unit_tests(void) {
   failure_count += check_last_digits();
   failure_count += check_most_arrays();
   failure_count += check_missing_memory();
-  failure_count += check_marks();
+  failure_count += check_marked_doubles();
+  failure_count += check_marked_bytes();
   failure_count += check_missing_values();
   return failure_count;
 }

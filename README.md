@@ -849,7 +849,7 @@ It prints:
 | Is a text the right one? | `unit_test_text()` |
 | Did a function write the right text to a file? | `unit_test_stream_text()`, or `unit_test_file_text()` with its path |
 | Did two runs write the same file? | `unit_test_streams()` |
-| Did a refused call write anything into my array? | `unit_test_mark_values()` before it, and `unit_test_count_changes()` after it |
+| Did a refused call write anything into my array? | `unit_test_mark_doubles()` before it, and `unit_test_count_changed_doubles()` after it. For any other type: `unit_test_mark_bytes()` and `unit_test_count_changed_bytes()` |
 | Is a refused call's pointer `NULL`? | `unit_test_null()` |
 | Anything else | your own comparison, with `unit_test_report()` |
 
@@ -920,7 +920,8 @@ Each function is described in its header:
 | `unit_test_in_language()` | runs checks in a language in which numbers look different |
 | `unit_test_with_file_limit()` | makes a call while no file may grow above a size, as on a full disk |
 | `unit_test_error_text()` | compares what a call writes to the standard error with a text |
-| `unit_test_mark_values()`, `unit_test_count_changes()` | mark an array, and count the values that a call has changed in it |
+| `unit_test_mark_doubles()`, `unit_test_count_changed_doubles()` | mark an array, and count the numbers that a call has changed in it |
+| `unit_test_mark_bytes()`, `unit_test_count_changed_bytes()` | do the same with the bytes of any other type |
 | `unit_test_shared_memory()` | lets each two arrays of a call share memory, and reports those with which the function did wrong |
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
 | `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |

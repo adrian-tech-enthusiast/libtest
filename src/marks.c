@@ -20,6 +20,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "../include/test_arrays.h"
 
 /**
@@ -29,14 +30,19 @@
 #define MARK 0xA5
 
 /** {@inheritdoc} */
-void unit_test_mark_values(void *values, size_t count, size_t value_size) {
-  if (values == NULL) {
+void unit_test_mark_bytes(void *memory, size_t size) {
+  if (memory == NULL) {
     return;
   }
-  unsigned char *bytes = values;
-  for (size_t i = 0; i < count * value_size; i++) {
+  unsigned char *bytes = memory;
+  for (size_t i = 0; i < size; i++) {
     bytes[i] = MARK;
   }
+}
+
+/** {@inheritdoc} */
+void unit_test_mark_doubles(double *values, size_t count) {
+  unit_test_mark_bytes(values, count * sizeof(double));
 }
 
 /**
@@ -59,15 +65,37 @@ static bool is_marked(const unsigned char *bytes, size_t size) {
   return true;
 }
 
-/** {@inheritdoc} */
-size_t unit_test_count_changes(const void *values, size_t count, size_t value_size) {
-  if (values == NULL || count == 0 || value_size == 0) {
-    return 1;
+/**
+ * Count the values that have lost their mark.
+ *
+ * @param const void *values
+ *   The values, or NULL.
+ * @param size_t count
+ *   How many they are.
+ * @param size_t value_size
+ *   How many bytes a value has.
+ *
+ * @return size_t
+ *   How many values have another byte than their mark. SIZE_MAX when there is nothing to look at.
+ */
+static size_t count_changed_values(const void *values, size_t count, size_t value_size) {
+  if (values == NULL || count == 0) {
+    return SIZE_MAX;
   }
   const unsigned char *bytes = values;
-  size_t change_count = 0;
+  size_t changed_count = 0;
   for (size_t i = 0; i < count; i++) {
-    change_count += is_marked(&bytes[i * value_size], value_size) ? 0 : 1;
+    changed_count += is_marked(&bytes[i * value_size], value_size) ? 0 : 1;
   }
-  return change_count;
+  return changed_count;
+}
+
+/** {@inheritdoc} */
+size_t unit_test_count_changed_doubles(const double *values, size_t count) {
+  return count_changed_values(values, count, sizeof(double));
+}
+
+/** {@inheritdoc} */
+size_t unit_test_count_changed_bytes(const void *memory, size_t size) {
+  return count_changed_values(memory, size, 1);
 }
