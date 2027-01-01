@@ -318,17 +318,17 @@ int __real_thrd_create(thrd_t *thread, thrd_start_t function, void *argument);
 int __real_thrd_join(thrd_t thread, int *result);
 
 /**
- * Call the system's clock_gettime(), under the name that the linker gives it.
+ * Call the system's thrd_sleep(), under the name that the linker gives it.
  *
- * @param clockid_t clock
- *   Which clock it is.
- * @param struct timespec *now
- *   Receives the time.
+ * @param const struct timespec *duration
+ *   How long to sleep.
+ * @param struct timespec *remaining
+ *   Receives what is left when a signal ends the sleep; may be NULL.
  *
  * @return int
- *   0 on success; otherwise -1.
+ *   0 when the time is over, and -1 when a signal has ended it.
  */
-int __real_clock_gettime(clockid_t clock, struct timespec *now);
+int __real_thrd_sleep(const struct timespec *duration, struct timespec *remaining);
 
 /**
  * The function that fails.
@@ -367,34 +367,25 @@ static bool is_thread_slow = false;
 static atomic_size_t thread_count = 0;
 
 /**
- * How many milliseconds later the planned clock is each time that somebody asks for it.
- */
-#define CLOCK_STEP 250
-
-/**
- * The milliseconds at which the planned clock starts: no whole second.
- */
-#define CLOCK_START 750
-
-/**
- * The number that grows at a time of the planned clock; NULL while the clock is the real one.
+ * The number that grows after a planned time of sleep; NULL when there is none.
  */
 static atomic_size_t *planned_number = NULL;
 
 /**
- * The flag that is set at a time of the planned clock; NULL when there is none.
+ * The flag that is set after a planned time of sleep; NULL when there is none. Without the number
+ * and the flag, each sleep is a real one.
  */
 static atomic_bool *planned_flag = NULL;
 
 /**
- * When the number grows or the flag is set, in milliseconds from the start.
+ * When the number grows or the flag is set, in milliseconds of sleep.
  */
 static int planned_arrival = 0;
 
 /**
- * What the planned clock says next, in milliseconds from the start.
+ * How long the planned sleeps were in all, in milliseconds.
  */
-static int next_time = 0;
+static int slept_time = 0;
 
 /**
  * How many bytes the last malloc() asked for.
@@ -470,22 +461,22 @@ size_t system_wrapper_thread_count(void) {
 }
 
 /** {@inheritdoc} */
-void system_wrapper_plan_clock(atomic_size_t *number, int arrival) {
+void system_wrapper_plan_sleep(atomic_size_t *number, int arrival) {
   planned_number = number;
   planned_arrival = arrival;
-  next_time = 0;
+  slept_time = 0;
 }
 
 /** {@inheritdoc} */
 void system_wrapper_plan_flag(atomic_bool *flag, int arrival) {
   planned_flag = flag;
   planned_arrival = arrival;
-  next_time = 0;
+  slept_time = 0;
 }
 
 /** {@inheritdoc} */
-int system_wrapper_clock_time(void) {
-  return next_time - CLOCK_STEP;
+int system_wrapper_slept_time(void) {
+  return slept_time;
 }
 
 /** {@inheritdoc} */
@@ -746,22 +737,16 @@ int __wrap_thrd_join(thrd_t thread, int *result) {
 }
 
 /** {@inheritdoc} */
-int __wrap_clock_gettime(clockid_t clock, struct timespec *now) {
-  if ((planned_number == NULL && planned_flag == NULL) || clock != CLOCK_MONOTONIC) {
-    return __real_clock_gettime(clock, now);
+int __wrap_thrd_sleep(const struct timespec *duration, struct timespec *remaining) {
+  if (planned_number == NULL && planned_flag == NULL) {
+    return __real_thrd_sleep(duration, remaining);
   }
-  int time = next_time;
-  next_time += CLOCK_STEP;
-  if (time == planned_arrival && planned_number != NULL) {
+  slept_time += (int)((duration->tv_sec * 1000) + (duration->tv_nsec / 1000000));
+  if (slept_time == planned_arrival && planned_number != NULL) {
     atomic_fetch_add(planned_number, 1);
   }
-  if (time == planned_arrival && planned_flag != NULL) {
+  if (slept_time == planned_arrival && planned_flag != NULL) {
     atomic_store(planned_flag, true);
   }
-  if (failing_call == SYSTEM_CALL_CLOCK_GETTIME) {
-    return -1;
-  }
-  int milliseconds = CLOCK_START + time;
-  *now = (struct timespec){.tv_sec = milliseconds / 1000, .tv_nsec = (milliseconds % 1000) * 1000000L};
-  return 0;
+  return (failing_call == SYSTEM_CALL_THRD_SLEEP) ? -1 : 0;
 }

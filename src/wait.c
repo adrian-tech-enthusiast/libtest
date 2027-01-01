@@ -18,11 +18,6 @@
  * @brief Let a test wait for another thread, and end also when that never comes.
  */
 
-/**
- * C11 has only the clock that somebody can set, so this file asks for POSIX: clock_gettime().
- */
-#define _POSIX_C_SOURCE 200809L
-
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -31,14 +26,20 @@
 #include "../include/test_threads.h"
 
 /**
- * How many milliseconds a wait lasts at most.
+ * How many nanoseconds a thread sleeps before it looks again: a millisecond. Without a sleep, its
+ * loop would take a whole core from the threads that it waits for.
  */
-#define LONGEST_WAIT 60000
+#define PAUSE 1000000
 
 /**
- * How many milliseconds it lasts at most when another one has ended without its number or flag.
+ * How many times it sleeps at most: for 60 seconds. So no clock has to be read.
  */
-#define LONGEST_LATER_WAIT 1000
+#define MOST_PAUSES 60000
+
+/**
+ * How many times it sleeps at most when another wait has ended without its number or flag.
+ */
+#define MOST_LATER_PAUSES 1000
 
 /**
  * What a wait looks at: a flag, or a number.
@@ -73,20 +74,6 @@ struct awaited {
 static atomic_bool has_given_up = false;
 
 /**
- * Read a clock that nobody can set.
- *
- * @return long long
- *   The milliseconds since some moment in the past; -1 when it can't be read.
- */
-static long long read_clock(void) {
-  struct timespec now = {.tv_sec = 0};
-  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
-    return -1;
-  }
-  return ((long long)now.tv_sec * 1000) + (now.tv_nsec / 1000000);
-}
-
-/**
  * Tell whether another thread has done now what is waited for.
  *
  * @param const struct awaited *awaited
@@ -109,23 +96,19 @@ static bool has_come(const struct awaited *awaited) {
  *   The flag or the number.
  *
  * @return bool
- *   true when it does. false when it didn't in time, or the clock can't be read.
+ *   true when it does; false when it didn't in time.
  */
 static bool has_come_in_time(const struct awaited *awaited) {
-  long long start = read_clock();
+  const struct timespec pause = {.tv_nsec = PAUSE};
+  int pause_count = 0;
   while (!has_come(awaited)) {
-    long long now = read_clock();
-    if (now == -1) {
-      return false;
-    }
-
-    // A start that couldn't be read is -1. The wait seems to be a long one then, and ends too.
-    long long longest_wait = atomic_load(&has_given_up) ? LONGEST_LATER_WAIT : LONGEST_WAIT;
-    if (now - start >= longest_wait) {
+    int most_pauses = atomic_load(&has_given_up) ? MOST_LATER_PAUSES : MOST_PAUSES;
+    if (pause_count >= most_pauses) {
       atomic_store(&has_given_up, true);
       return false;
     }
-    thrd_yield();
+    (void)thrd_sleep(&pause, NULL); // A signal may end it early. It counts too, so each wait ends.
+    pause_count++;
   }
   return true;
 }

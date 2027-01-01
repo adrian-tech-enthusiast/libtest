@@ -131,9 +131,9 @@ enum system_call {
   SYSTEM_CALL_THRD_JOIN,
 
   /**
-   * clock_gettime() can't read the planned clock, which goes on.
+   * thrd_sleep() says that a signal has ended it, for the planned sleeps.
    */
-  SYSTEM_CALL_CLOCK_GETTIME,
+  SYSTEM_CALL_THRD_SLEEP,
 };
 
 /**
@@ -181,36 +181,34 @@ void system_wrapper_slow_threads(bool is_slow);
 size_t system_wrapper_thread_count(void);
 
 /**
- * Give clock_gettime() a planned clock in the place of the one that nobody can set. It starts
- * between two whole seconds, and is a quarter of a second later each time that somebody asks for
- * it. At a planned time a number grows by 1, as if another thread had come. A wait that asks for
- * another clock never sees it grow.
+ * Let thrd_sleep() return at once, and add up how long it was asked to sleep. At a planned time a
+ * number grows by 1, as if another thread had come.
  *
  * @param atomic_size_t *number
- *   The number; NULL for the real clock again.
+ *   The number; NULL for real sleeps again.
  * @param int arrival
- *   When it grows, in milliseconds from the start: a multiple of 250.
+ *   When it grows, in milliseconds of sleep.
  */
-void system_wrapper_plan_clock(atomic_size_t *number, int arrival);
+void system_wrapper_plan_sleep(atomic_size_t *number, int arrival);
 
 /**
- * Give clock_gettime() a planned clock, as system_wrapper_plan_clock() does. At the planned time a
- * flag is set, as if another thread did it.
+ * Let thrd_sleep() return at once, as system_wrapper_plan_sleep() does. At the planned time a flag
+ * is set, as if another thread did it.
  *
  * @param atomic_bool *flag
- *   The flag; NULL for the real clock again.
+ *   The flag; NULL for real sleeps again.
  * @param int arrival
- *   When it is set, in milliseconds from the start: a multiple of 250.
+ *   When it is set, in milliseconds of sleep.
  */
 void system_wrapper_plan_flag(atomic_bool *flag, int arrival);
 
 /**
- * Tell what the planned clock has said last.
+ * Tell how long the planned sleeps were in all.
  *
  * @return int
- *   The milliseconds from its start.
+ *   The milliseconds.
  */
-int system_wrapper_clock_time(void);
+int system_wrapper_slept_time(void);
 
 /**
  * Give the size of the block that the last malloc() was asked for.
@@ -575,16 +573,16 @@ int __wrap_thrd_create(thrd_t *thread, thrd_start_t function, void *argument);
 int __wrap_thrd_join(thrd_t thread, int *result);
 
 /**
- * Take the place of clock_gettime(). The linker sends each call of it here.
+ * Take the place of thrd_sleep(). The linker sends each call of it here.
  *
- * @param clockid_t clock
- *   Which clock it is.
- * @param struct timespec *now
- *   Receives the time.
+ * @param const struct timespec *duration
+ *   How long to sleep.
+ * @param struct timespec *remaining
+ *   Receives what is left when a signal ends the sleep; may be NULL.
  *
  * @return int
- *   0 on success; otherwise -1.
+ *   0 when the time is over, and -1 when a signal has ended it.
  */
-int __wrap_clock_gettime(clockid_t clock, struct timespec *now);
+int __wrap_thrd_sleep(const struct timespec *duration, struct timespec *remaining);
 
 #endif // SYSTEM_WRAPPER_H

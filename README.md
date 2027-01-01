@@ -61,8 +61,8 @@ Seventeen functions need more:
   `unit_test_run_counted_groups()` need POSIX.
 - `unit_test_open_full_disk()` needs Linux.
 - `unit_test_open_nearly_full_disk()` needs Linux with glibc, its usual C library.
-- `unit_test_run_threads()` needs the threads of C11, `<threads.h>`.
-- `unit_test_has_reached()` and `unit_test_is_set()` need these threads and POSIX.
+- `unit_test_run_threads()`, `unit_test_has_reached()` and `unit_test_is_set()` need the threads of
+  C11, `<threads.h>`.
 
 ## Installation
 
@@ -737,7 +737,7 @@ It prints:
 
 A test sometimes needs a thread to be at some place before it goes on. A loop that waits for it
 hangs when the thread never comes there, and nobody sees which check it was.
-`unit_test_has_reached()` ends after 60 seconds:
+`unit_test_has_reached()` ends after about a minute:
 
 ```c
 #include <stdatomic.h>
@@ -868,7 +868,7 @@ Each function is described in its header:
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
 | `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |
 | `unit_test_run_threads()` | runs a function on several threads at the same time, and adds up their failures |
-| `unit_test_has_reached()`, `unit_test_is_set()` | tell whether another thread makes a number large enough, or sets a flag, within 60 seconds |
+| `unit_test_has_reached()`, `unit_test_is_set()` | tell whether another thread makes a number large enough, or sets a flag, within about a minute |
 
 ## How it is built
 
