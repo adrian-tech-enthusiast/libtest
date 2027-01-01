@@ -89,12 +89,14 @@ size_t unit_test_write_text(const char *path, const char *text) {
 /** {@inheritdoc} */
 size_t unit_test_write_bytes(const char *path, const char *bytes, size_t length) {
   if (path == NULL || bytes == NULL) {
-    printf("[Failed] a file for the test: the %s is missing.\n", (path == NULL) ? "path" : "text");
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%sa file for the test: the %s is missing.\n", start->case_name, start->case_end, (path == NULL) ? "path" : "text");
     return unit_test_internal_fail();
   }
   FILE *file = fopen(path, "wb");
   if (!has_taken_bytes(file, bytes, length)) {
-    printf("[Failed] a file for the test: \"%s\" can't be written.\n", path);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%sa file for the test: \"%s\" can't be written.\n", start->case_name, start->case_end, path);
     return unit_test_internal_fail();
   }
   return 0;
@@ -112,12 +114,14 @@ size_t unit_test_file_bytes(const char *name, const char *path, const char *expe
     return 1;
   }
   if (path == NULL) {
-    printf("[Failed] %s: the path is missing.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the path is missing.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   FILE *file = fopen(path, "rb");
   if (file == NULL) {
-    printf("[Failed] %s: \"%s\" can't be opened.\n", name, path);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: \"%s\" can't be opened.\n", start->case_name, start->case_end, name, path);
     return unit_test_internal_fail();
   }
   size_t failure_count = unit_test_stream_bytes(name, file, expected, length);

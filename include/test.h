@@ -131,6 +131,45 @@ struct unit_test_tolerance unit_test_within_part(double part);
 size_t unit_test_report(const char *subject, const char *name, bool has_passed);
 
 /**
+ * Start a case, such as a row of a table. Each line that follows begins with its name, until the
+ * next case starts or unit_test_end_case() is called:
+ *
+ *   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+ *     unit_test_begin_case(cases[i].name);
+ *     size_t length = st_length(cases[i].text);
+ *     failure_count += unit_test_size("the length", length, cases[i].length);
+ *   }
+ *   unit_test_end_case();
+ *
+ * This gives "[Passed] a quoted cell: the length.". A group that ends with an open case fails, so
+ * no name stands before the checks of another group.
+ *
+ * The name belongs to the whole program: a check of another thread has it too, and no thread begins
+ * or ends a case while others run.
+ *
+ * @param const char *name
+ *   The name, without a full stop. It has to stay where it is until the case ends. When it is
+ *   NULL, each check of the case fails.
+ */
+void unit_test_begin_case(const char *name);
+
+/**
+ * Start a case that has a number, such as "random step 17", as unit_test_begin_case() does.
+ *
+ * @param const char *name
+ *   The name in front of the number, such as "random step". It has to stay where it is until the
+ *   case ends. When it is NULL, each check of the case fails.
+ * @param size_t number
+ *   The number.
+ */
+void unit_test_begin_numbered_case(const char *name, size_t number);
+
+/**
+ * End the case. Without one, it does nothing.
+ */
+void unit_test_end_case(void);
+
+/**
  * Compare a yes or a no with the one that is expected, such as the answer to a question whose
  * right answer stands in a table.
  *
@@ -439,8 +478,8 @@ struct unit_test_group {
  *   }
  *
  * A group fails when a check of it failed, also when it doesn't give that failure back. It fails
- * when it leaves another number of files open than there were before it, or when it leaves
- * something in its folder. The line says what it was:
+ * when it leaves another number of files open than there were before it, when it leaves something
+ * in its folder, or when it ends within a case. The line says what it was:
  *
  *   [Failed] the parser: every check passed; files left open: 1.
  *

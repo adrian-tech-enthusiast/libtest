@@ -130,11 +130,13 @@ static bool can_count(int unwanted_flag, size_t *count_out) {
  */
 static size_t count_for_test(const char *function, int unwanted_flag, size_t *count_out) {
   if (count_out == NULL) {
-    printf("[Failed] %s: the pointer for the count is NULL.\n", function);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the pointer for the count is NULL.\n", start->case_name, start->case_end, function);
     return unit_test_internal_fail();
   }
   if (!can_count(unwanted_flag, count_out)) {
-    printf("[Failed] %s: the number of open files can't be found out.\n", function);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the number of open files can't be found out.\n", start->case_name, start->case_end, function);
     return unit_test_internal_fail();
   }
   return 0;

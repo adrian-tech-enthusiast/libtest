@@ -134,7 +134,8 @@ bool unit_test_has_stream_bytes(FILE *stream, const char *expected, size_t lengt
  */
 static size_t restart_stream(const char *name, FILE *stream, const char *subject) {
   if (go_to_start(stream) != 0) {
-    printf("[Failed] %s: an earlier read or write of %s failed.\n", name, subject);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: an earlier read or write of %s failed.\n", start->case_name, start->case_end, name, subject);
     return unit_test_internal_fail();
   }
   return 0;
@@ -155,7 +156,8 @@ static size_t restart_stream(const char *name, FILE *stream, const char *subject
  */
 static size_t refuse_stream_text(const char *name, const FILE *stream, const char *expected) {
   if (stream == NULL || expected == NULL) {
-    printf("[Failed] %s: the %s is missing.\n", name, (stream == NULL) ? "stream" : "expected text");
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the %s is missing.\n", start->case_name, start->case_end, name, (stream == NULL) ? "stream" : "expected text");
     return unit_test_internal_fail();
   }
   return 0;
@@ -214,7 +216,8 @@ size_t unit_test_stream_bytes(const char *name, FILE *stream, const char *expect
   char rest[REST_SIZE] = "";
   size_t rest_length = fread(rest, 1, REST_SIZE, stream);
   if (ferror(stream) != 0) {
-    printf("[Failed] %s: at index %zu, the stream can't be read.\n", name, index + rest_length);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: at index %zu, the stream can't be read.\n", start->case_name, start->case_end, name, index + rest_length);
     return unit_test_internal_fail();
   }
   if (index == length && rest_length == 0) {
@@ -240,13 +243,15 @@ size_t unit_test_stream_bytes(const char *name, FILE *stream, const char *expect
  */
 static size_t refuse_streams(const char *name, const FILE *first, const FILE *second) {
   if (first == NULL || second == NULL) {
-    printf("[Failed] %s: the %s stream is missing.\n", name, (first == NULL) ? "first" : "second");
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the %s stream is missing.\n", start->case_name, start->case_end, name, (first == NULL) ? "first" : "second");
     return unit_test_internal_fail();
   }
 
   // It would give its bytes in turns, and "aabb" would pass.
   if (first == second) {
-    printf("[Failed] %s: both are the same stream, so there is nothing to compare.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: both are the same stream, so there is nothing to compare.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   return 0;
@@ -312,7 +317,8 @@ static size_t fail_streams(const char *name, const struct stream_difference *dif
   char second[NEXT_BYTE_SIZE];
   describe_next_byte(first, difference->first_byte);
   describe_next_byte(second, difference->second_byte);
-  printf("[Failed] %s: at index %zu, the first stream %s, and the second %s.\n", name, difference->index, first, second);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: at index %zu, the first stream %s, and the second %s.\n", start->case_name, start->case_end, name, difference->index, first, second);
   return unit_test_internal_fail();
 }
 
@@ -343,14 +349,16 @@ size_t unit_test_streams(const char *name, FILE *first, FILE *second) {
   bool has_first_error = is_read_error(first, difference.first_byte);
   bool has_second_error = is_read_error(second, difference.second_byte);
   if (has_first_error || has_second_error) {
-    printf("[Failed] %s: at index %zu, the %s stream can't be read.\n", name, difference.index, has_first_error ? "first" : "second");
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: at index %zu, the %s stream can't be read.\n", start->case_name, start->case_end, name, difference.index, has_first_error ? "first" : "second");
     return unit_test_internal_fail();
   }
   if (difference.first_byte != difference.second_byte) {
     return fail_streams(name, &difference);
   }
   if (difference.index == 0) {
-    printf("[Failed] %s: there is nothing to compare.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: there is nothing to compare.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   return unit_test_internal_pass(name);

@@ -73,17 +73,20 @@ struct different_pair {
  */
 static size_t refuse_arrays(const char *name, const void *first, const void *second, size_t count) {
   if (first == NULL || second == NULL) {
-    printf("[Failed] %s: an array is missing.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: an array is missing.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   if (count == 0) {
-    printf("[Failed] %s: there is nothing to compare.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: there is nothing to compare.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
 
   // Every array is the same as itself, so the check would pass whatever stands in it.
   if (first == second) {
-    printf("[Failed] %s: both are the same array, so there is nothing to compare.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: both are the same array, so there is nothing to compare.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   return 0;
@@ -151,7 +154,8 @@ static size_t find_other_bits(const void *first, const void *second, size_t coun
  *   Always 1, the result of such a check.
  */
 static size_t fail_pair(const char *name, size_t index, const struct different_pair *pair) {
-  printf("[Failed] %s: at index %zu, %.*g has the bits %0*" PRIx64 ", and %.*g has %0*" PRIx64 ".\n", name, index, DBL_DECIMAL_DIG, pair->numbers[0], DOUBLE_DIGITS, pair->bits[0], DBL_DECIMAL_DIG, pair->numbers[1], DOUBLE_DIGITS, pair->bits[1]);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: at index %zu, %.*g has the bits %0*" PRIx64 ", and %.*g has %0*" PRIx64 ".\n", start->case_name, start->case_end, name, index, DBL_DECIMAL_DIG, pair->numbers[0], DOUBLE_DIGITS, pair->bits[0], DBL_DECIMAL_DIG, pair->numbers[1], DOUBLE_DIGITS, pair->bits[1]);
   return unit_test_internal_fail();
 }
 
@@ -175,7 +179,8 @@ size_t unit_test_close_array(const char *name, struct unit_test_tolerance tolera
   }
   char shown_tolerance[UNIT_TEST_TOLERANCE_SIZE];
   unit_test_internal_show_tolerance(shown_tolerance, &tolerance, (long double)expected[index], DBL_DECIMAL_DIG);
-  printf("[Failed] %s: at index %zu, it is %.*g, and %.*g is expected%s.\n", name, index, DBL_DECIMAL_DIG, actual[index], DBL_DECIMAL_DIG, expected[index], shown_tolerance);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: at index %zu, it is %.*g, and %.*g is expected%s.\n", start->case_name, start->case_end, name, index, DBL_DECIMAL_DIG, actual[index], DBL_DECIMAL_DIG, expected[index], shown_tolerance);
   return unit_test_internal_fail();
 }
 

@@ -58,7 +58,8 @@ size_t unit_test_internal_refuse_tolerance(const char *name, const struct unit_t
     return 0;
   }
   double wrong_number = is_distance_usable ? tolerance->part : tolerance->distance;
-  printf("[Failed] %s: the tolerance has to be a finite number from 0 up, not %g.\n", name, wrong_number);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: the tolerance has to be a finite number from 0 up, not %g.\n", start->case_name, start->case_end, name, wrong_number);
   return unit_test_internal_fail();
 }
 

@@ -165,7 +165,8 @@ static const char* describe_change(const struct shared_room *room, size_t place,
 static size_t check_apart(struct shared_room *room) {
   unit_test_internal_place_apart(room);
   if (is_call_refused(room)) {
-    printf("[Failed] %s: with all arrays apart, it is refused, and has to be taken.\n", room->call->name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: with all arrays apart, it is refused, and has to be taken.\n", start->case_name, start->case_end, room->call->name);
     return unit_test_internal_fail();
   }
   unit_test_internal_want_any_results(room);
@@ -173,7 +174,8 @@ static size_t check_apart(struct shared_room *room) {
   if (wrong_place != room->count) {
     const struct place_words number = name_number(room, wrong_place);
     const char *change = describe_change(room, wrong_place, false);
-    printf("[Failed] %s: with all arrays apart, it is taken, and %s%s%s %s.\n", room->call->name, number.start, number.between, number.end, change);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: with all arrays apart, it is taken, and %s%s%s %s.\n", start->case_name, start->case_end, room->call->name, number.start, number.between, number.end, change);
     return unit_test_internal_fail();
   }
   memcpy(room->results, room->numbers, room->apart_count * room->number_size);
@@ -256,7 +258,8 @@ static size_t fail_answer(const struct shared_room *room, const struct placement
   const struct unit_test_shared_array *arrays = room->call->arrays;
   const struct place_words words = name_placement(room, placement);
   const char *answer = is_refused ? "it is refused, and has to be taken" : "it is taken, and has to be refused";
-  printf("[Failed] %s: %s and %s: with %s%s%s, %s.\n", room->call->name, arrays[placement->first].name, arrays[placement->second].name, words.start, words.between, words.end, answer);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: %s and %s: with %s%s%s, %s.\n", start->case_name, start->case_end, room->call->name, arrays[placement->first].name, arrays[placement->second].name, words.start, words.between, words.end, answer);
   return unit_test_internal_fail();
 }
 
@@ -281,7 +284,8 @@ static size_t fail_number(const struct shared_room *room, const struct placement
   const struct place_words number = name_number(room, wrong_place);
   const char *answer = is_refused ? "refused" : "taken";
   const char *change = describe_change(room, wrong_place, is_refused);
-  printf("[Failed] %s: %s and %s: with %s%s%s, it is %s, and %s%s%s %s.\n", room->call->name, arrays[placement->first].name, arrays[placement->second].name, words.start, words.between, words.end, answer, number.start, number.between, number.end, change);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: %s and %s: with %s%s%s, it is %s, and %s%s%s %s.\n", start->case_name, start->case_end, room->call->name, arrays[placement->first].name, arrays[placement->second].name, words.start, words.between, words.end, answer, number.start, number.between, number.end, change);
   return unit_test_internal_fail();
 }
 
@@ -361,7 +365,8 @@ static size_t check_pair(struct shared_room *room, size_t first, size_t second) 
       return 1;
     }
   }
-  printf("[Passed] %s: %s and %s.\n", room->call->name, arrays[first].name, arrays[second].name);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Passed] %s%s%s: %s and %s.\n", start->case_name, start->case_end, room->call->name, arrays[first].name, arrays[second].name);
   unit_test_internal_write_out();
   return 0;
 }
@@ -373,7 +378,8 @@ size_t unit_test_shared_memory(const struct unit_test_shared_call *call) {
   }
   struct shared_room room = unit_test_internal_start_room(call);
   if (room.numbers == NULL) {
-    printf("[Failed] %s: no memory for its arrays.\n", call->name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: no memory for its arrays.\n", start->case_name, start->case_end, call->name);
     return unit_test_internal_fail();
   }
   size_t failure_count = check_apart(&room);

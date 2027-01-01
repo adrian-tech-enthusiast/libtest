@@ -118,13 +118,11 @@ static size_t set_limit(size_t size, struct file_rule *earlier_rule) {
  */
 static size_t lift_limit(const struct file_rule *earlier_rule) {
   if (setrlimit(RLIMIT_FSIZE, &earlier_rule->limit) != 0) {
-    printf("[Failed] unit_test_with_file_limit(): the limit can't be taken back.\n");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_with("unit_test_with_file_limit(): the limit can't be taken back");
   }
   (void)sigaction(SIGXFSZ, &earlier_rule->action, NULL); // As above.
   if (is_second_limit) {
-    printf("[Failed] unit_test_with_file_limit(): the call sets a limit itself.\n");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_with("unit_test_with_file_limit(): the call sets a limit itself");
   }
   return 0;
 }
@@ -132,18 +130,15 @@ static size_t lift_limit(const struct file_rule *earlier_rule) {
 /** {@inheritdoc} */
 size_t unit_test_with_file_limit(size_t size, unit_test_call_function call, void *context) {
   if (call == NULL) {
-    printf("[Failed] unit_test_with_file_limit(): the call is missing.\n");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_with("unit_test_with_file_limit(): the call is missing");
   }
   if (is_limit_set) {
     is_second_limit = true;
-    printf("[Failed] unit_test_with_file_limit(): another call has a limit already.\n");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_with("unit_test_with_file_limit(): another call has a limit already");
   }
   struct file_rule earlier_rule;
   if (set_limit(size, &earlier_rule) != 0) {
-    printf("[Failed] unit_test_with_file_limit(): the limit can't be set.\n");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_with("unit_test_with_file_limit(): the limit can't be set");
   }
   is_limit_set = true;
   is_second_limit = false;

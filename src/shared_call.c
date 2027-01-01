@@ -142,12 +142,12 @@ static const char* find_call_mistake(const struct unit_test_shared_call *call) {
 /** {@inheritdoc} */
 size_t unit_test_internal_refuse_shared_call(const struct unit_test_shared_call *call) {
   if (call == NULL || call->name == NULL) {
-    printf("[Failed] unit_test_shared_memory(): the call is NULL, or has no name.\n");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_with("unit_test_shared_memory(): the call is NULL, or has no name");
   }
   const char *mistake = find_call_mistake(call);
   if (mistake != NULL) {
-    printf("[Failed] %s: %s.\n", call->name, mistake);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: %s.\n", start->case_name, start->case_end, call->name, mistake);
     return unit_test_internal_fail();
   }
   return 0;

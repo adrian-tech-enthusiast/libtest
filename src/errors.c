@@ -165,11 +165,13 @@ static size_t restore_errors(const char *name, const struct kept_errors *kept) {
   bool has_lost_bytes = flush_status != 0 || ferror(stderr) != 0;
   clearerr(stderr);
   if (replaced_number == -1) {
-    printf("[Failed] %s: the standard error can't come back, and \"%s\" keeps what the program writes to it from now on.\n", name, kept->path);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the standard error can't come back, and \"%s\" keeps what the program writes to it from now on.\n", start->case_name, start->case_end, name, kept->path);
     return unit_test_internal_fail();
   }
   if (has_lost_bytes) {
-    printf("[Failed] %s: the errors can't be written to their file.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the errors can't be written to their file.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   return 0;
@@ -193,7 +195,8 @@ static size_t compare_errors(const char *name, const struct kept_errors *kept, c
     return 1;
   }
   if (is_second_call) {
-    printf("[Failed] %s: the call keeps errors itself.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the call keeps errors itself.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   return unit_test_file_text(name, kept->path, expected);
@@ -214,12 +217,14 @@ static size_t compare_errors(const char *name, const struct kept_errors *kept, c
  */
 static size_t refuse_call(const char *name, const char *expected, unit_test_call_function call) {
   if (expected == NULL || call == NULL) {
-    printf("[Failed] %s: the %s is missing.\n", name, (expected == NULL) ? "expected text" : "call");
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the %s is missing.\n", start->case_name, start->case_end, name, (expected == NULL) ? "expected text" : "call");
     return unit_test_internal_fail();
   }
   if (are_errors_kept) {
     is_second_call = true;
-    printf("[Failed] %s: the errors of another call are kept already.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the errors of another call are kept already.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   return 0;
@@ -232,7 +237,8 @@ size_t unit_test_error_text(const char *name, const char *expected, unit_test_ca
   }
   struct kept_errors kept;
   if (keep_errors(&kept) != 0) {
-    printf("[Failed] %s: the errors can't be kept.\n", name);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: the errors can't be kept.\n", start->case_name, start->case_end, name);
     return unit_test_internal_fail();
   }
   are_errors_kept = true;

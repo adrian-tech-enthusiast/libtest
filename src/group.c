@@ -233,6 +233,13 @@ struct group_result {
   size_t printed_count;
 
   /**
+   * Whether the group ended within a case.
+   *
+   * @var bool has_open_case.
+   */
+  bool has_open_case;
+
+  /**
    * What was in use before the group.
    *
    * @var struct resource_use before.
@@ -271,13 +278,14 @@ static size_t print_group(const struct unit_test_group *group, const struct grou
     describe_blocks(blocks, result->before.block_count, result->after.block_count);
   }
   describe_files(files, result->before.file_count, result->after.file_count);
-  bool are_checks_good = result->given_count == 0 && result->printed_count == 0;
+  bool are_checks_good = result->given_count == 0 && result->printed_count == 0 && !result->has_open_case;
   if (are_checks_good && folder[0] == '\0' && is_same_use(&result->before, &result->after)) {
     printf("[Passed] %s: %s%s%s.\n", group->name, checks, blocks, files);
     unit_test_internal_write_out();
     return 0;
   }
-  printf("[Failed] %s: %s%s%s%s.\n", group->name, checks, blocks, files, folder);
+  const char *open_case = result->has_open_case ? "; it ended within a case" : "";
+  printf("[Failed] %s: %s%s%s%s%s.\n", group->name, checks, blocks, files, folder, open_case);
   return unit_test_internal_fail();
 }
 
@@ -307,6 +315,9 @@ static size_t run_group(const struct unit_test_group *group, const struct group_
   size_t printed_before = unit_test_internal_count_failures();
   result.given_count = group->run();
   result.printed_count = unit_test_internal_count_failures() - printed_before;
+
+  // The name of its case may not stand before the line of the group, nor before the next checks.
+  result.has_open_case = unit_test_internal_end_open_case();
   result.after = measure_use(run);
   if (group->folder != NULL) {
     // The part of the line says what went wrong.
