@@ -347,6 +347,7 @@ static int begin_run(const struct unit_test_group *groups, size_t count, const s
   if (unit_test_internal_is_case_open()) {
     const struct unit_test_line_start *start = unit_test_internal_start_line();
     printf("[Failed] %s%s%s(): it began within a case.\n", start->case_name, start->case_end, run->function_name);
+    unit_test_internal_write_out(); // The first group can crash.
     unit_test_end_case();
     status = EXIT_FAILURE;
   }
@@ -354,7 +355,6 @@ static int begin_run(const struct unit_test_group *groups, size_t count, const s
     printf("[Failed] %s(): there is no group to run.\n", run->function_name);
     status = EXIT_FAILURE;
   }
-  unit_test_internal_write_out();
   return status;
 }
 
