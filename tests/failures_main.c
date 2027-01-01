@@ -1555,13 +1555,9 @@ static void show_refused_languages(void) {
 }
 
 /**
- * Call every function that prints, also with what has to fail. The output is
- * compared with expected/failures.txt.
- *
- * @return int
- *   EXIT_SUCCESS.
+ * Show each check that compares something.
  */
-int main(void) {
+static void show_comparisons(void) {
   show_reports();
   show_results();
   show_unit_test_value();
@@ -1578,6 +1574,117 @@ int main(void) {
   show_used_pipes();
   show_unreadable_streams();
   show_refused_streams();
+}
+
+/**
+ * Show each check that calls a function of the test.
+ */
+static void show_calls(void) {
+  show_damaged_texts();
+  show_shared_memory();
+  show_wrong_descriptions();
+  show_refused_languages();
+}
+
+/**
+ * Show every check once more within a case: each line starts with the name of the case. Then
+ * show a case with a number, a case without a name, in which each check fails, and that the
+ * name is gone behind the end of a case.
+ */
+static void show_cases(void) {
+  printf("\nunit_test_begin_case()\n");
+  unit_test_begin_case("a quoted cell");
+  show_comparisons();
+  show_calls();
+  printf("\nunit_test_begin_numbered_case()\n");
+  unit_test_begin_numbered_case("random step", 17);
+  show_reports();
+  unit_test_begin_numbered_case("random step", SIZE_MAX);
+  show_reports();
+  printf("\nunit_test_begin_case(), without a name\n");
+  unit_test_begin_case(NULL);
+  show_reports();
+  show_results();
+  show_shared_memory();
+  unit_test_begin_numbered_case(NULL, 3);
+  show_reports();
+  printf("\nunit_test_begin_case(), behind a case without a name\n");
+  unit_test_begin_case("a plain cell");
+  show_reports();
+  printf("\nunit_test_end_case()\n");
+  unit_test_end_case();
+  show_reports();
+  unit_test_end_case();
+  show_reports();
+}
+
+/**
+ * Run a group that ends within a case.
+ *
+ * @return size_t
+ *   0.
+ */
+static size_t run_case_leaving_group(void) {
+  unit_test_begin_case("a case that never ends");
+  return unit_test_size("the length", 2, 2);
+}
+
+/**
+ * Run a group that ends within a case, and in which a check failed.
+ *
+ * @return size_t
+ *   1.
+ */
+static size_t run_failing_case_group(void) {
+  unit_test_begin_numbered_case("a step that never ends", 4);
+  return unit_test_size("the length", 2, 3);
+}
+
+/**
+ * Run a group that ends its last case.
+ *
+ * @return size_t
+ *   0.
+ */
+static size_t run_case_ending_group(void) {
+  unit_test_begin_case("the first row");
+  size_t failure_count = unit_test_size("the length", 2, 2);
+  unit_test_begin_case("the second row");
+  failure_count += unit_test_size("the length", 3, 3);
+  unit_test_end_case();
+  return failure_count;
+}
+
+/**
+ * Run groups that end within a case. Each fails, and the name of its case stands neither in
+ * its own line nor before the checks of the next group. A group that ends its last case passes.
+ */
+static void show_open_cases(void) {
+  const struct unit_test_group groups[] = {
+    {"a group that ends within a case", run_case_leaving_group, NULL},
+    {"a group with a check of its own", run_forgetful_group, NULL},
+    {"a group that fails within a case", run_failing_case_group, NULL},
+    {"a group that ends its last case", run_case_ending_group, NULL},
+  };
+  printf("\na group that ends within a case\n");
+  int exit_code = unit_test_run_groups(groups, 4);
+  show_exit_code(exit_code);
+  show_reports();
+  exit_code = unit_test_run_counted_groups(groups, 1, count_blocks, &used_blocks);
+  show_exit_code(exit_code);
+  exit_code = unit_test_run_groups(&groups[3], 1);
+  show_exit_code(exit_code);
+}
+
+/**
+ * Call every function that prints, also with what has to fail. The output is
+ * compared with expected/failures.txt.
+ *
+ * @return int
+ *   EXIT_SUCCESS.
+ */
+int main(void) {
+  show_comparisons();
   show_good_groups();
   show_bad_groups();
   show_file_groups();
@@ -1586,9 +1693,8 @@ int main(void) {
   show_lost_failures();
   show_missing_folder();
   show_refused_counts();
-  show_damaged_texts();
-  show_shared_memory();
-  show_wrong_descriptions();
-  show_refused_languages();
+  show_calls();
+  show_cases();
+  show_open_cases();
   return EXIT_SUCCESS;
 }

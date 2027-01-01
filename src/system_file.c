@@ -28,7 +28,6 @@
 #include <signal.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include "../include/test_files.h"

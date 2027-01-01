@@ -365,6 +365,9 @@ static size_t check_pair(struct shared_room *room, size_t first, size_t second) 
       return 1;
     }
   }
+  if (unit_test_internal_refuse_case(room->call->name) != 0) {
+    return 1;
+  }
   const struct unit_test_line_start *start = unit_test_internal_start_line();
   printf("[Passed] %s%s%s: %s and %s.\n", start->case_name, start->case_end, room->call->name, arrays[first].name, arrays[second].name);
   unit_test_internal_write_out();
