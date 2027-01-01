@@ -38,8 +38,6 @@ passes by accident.
 - **Arrays that share memory:** a function has to refuse a call that would write a result over a
   number it still needs. One check tries each two arrays of a call in every way that matters.
 - **Marked arrays:** a test sees whether a refused call has written anything.
-- **The slopes for a gradient:** measured from four losses for each value, so a test can compare
-  them with what a backward pass has calculated.
 - **Threads that begin together:** a function runs on up to 64 threads at once, and the test learns
   how many of them failed.
 - **A wait with an end:** a test waits for another thread, and fails when that never comes, in the
@@ -692,62 +690,6 @@ It prints a line for each two arrays:
   `UNIT_TEST_LONG_DOUBLE`. All arrays of a call have one type. An array of another type, such as
   whole numbers for the labels, goes into the context, and this check doesn't try it.
 
-### Example: check a gradient
-
-A backward pass calculates how the loss changes with each weight. `unit_test_measure_slopes()`
-measures the same: it moves each weight a little, up and down, and looks at the loss.
-
-```c
-#include <stdlib.h>
-#include <test.h>
-#include <test_numbers.h>
-
-#define COUNT 3
-
-/** The loss: the sum of the third powers of the weights. */
-static double calculate_loss(void *context) {
-  const double *weights = context;
-  double loss = 0;
-  for (int i = 0; i < COUNT; i++) {
-    loss += weights[i] * weights[i] * weights[i];
-  }
-  return loss;
-}
-
-/** The function to test: how the loss changes with each weight. */
-static void calculate_gradient(const double *weights, double *gradient) {
-  for (int i = 0; i < COUNT; i++) {
-    gradient[i] = 3 * weights[i] * weights[i];
-  }
-}
-
-int main(void) {
-  double weights[COUNT] = {0.5, -0.25, 1.5};
-  double gradient[COUNT];
-  calculate_gradient(weights, gradient);
-  double slopes[COUNT] = {0};
-  int status = unit_test_measure_slopes(weights, COUNT, 1e-4, calculate_loss, weights, slopes);
-  size_t failures = unit_test_int("the slopes: can be measured", status, 0);
-  struct unit_test_tolerance tolerance = unit_test_within(1e-9);
-  failures += unit_test_close_array("calculate_gradient()", tolerance, gradient, slopes, COUNT);
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
-}
-```
-
-It prints:
-
-```text
-[Passed] the slopes: can be measured.
-[Passed] calculate_gradient().
-```
-
-- **The step 1e-4 fits weights around 1.** The error shrinks with the fourth power of the step,
-  until the digits of a `double` run out: with 1e-6 it is about a hundred times as large.
-- **Each weight has its own bits again** afterwards.
-- **A loss that isn't a finite number gives a 1,** so a test doesn't compare with a slope that was
-  never measured.
-- **Give the loss the same draws in each call,** when it has a dropout.
-
 ### Example: run a function on several threads
 
 A function that several threads may use has to be tested with threads that are inside at the same
@@ -885,7 +827,7 @@ Each function is described in its header:
 | [`test_surroundings.h`](include/test_surroundings.h) | another language, a limit for files, and the standard error |
 | [`test_arrays.h`](include/test_arrays.h) | what a call wrote into an array, and arrays that share memory |
 | [`test_damaged_texts.h`](include/test_damaged_texts.h) | every damaged copy of a text |
-| [`test_numbers.h`](include/test_numbers.h) | numbers in the place of random ones, and the slopes for a gradient |
+| [`test_numbers.h`](include/test_numbers.h) | numbers in the place of random ones |
 | [`test_threads.h`](include/test_threads.h) | several threads at the same time, and a wait for one of them |
 
 | Function | What it does |
@@ -925,7 +867,6 @@ Each function is described in its header:
 | `unit_test_shared_memory()` | lets each two arrays of a call share memory, and reports those with which the function did wrong |
 | `unit_test_damaged_texts()` | gives a function every damaged copy of a text, and reports each one that it did wrong with |
 | `unit_test_next_number()` | gives the next one of some planned numbers, in the place of a random generator |
-| `unit_test_measure_slopes()` | measures how a loss changes with each value, to check a gradient |
 | `unit_test_run_threads()` | runs a function on several threads at the same time, and adds up their failures |
 | `unit_test_has_reached()`, `unit_test_is_set()` | tell whether another thread makes a number large enough, or sets a flag, within 60 seconds |
 
@@ -939,7 +880,7 @@ five groups around that line:
 | **The line of a check** | `check.c` prints that a check passed, writes each line out at once, counts the lines of failures, keeps the name of the open case, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
 | **The comparisons** | `compare_results.c`, `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it. `errors.c` does so with what a call writes to the standard error. `tolerance.c` says how far a number may be from the expected one |
 | **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `status_codes.c` has the sentence for each answer about a path, `system_stream.c` has pipes and full disks, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the path of the folder |
-| **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |
+| **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |
 | **The groups of a test program** | `group.c` runs them, `folder.c` makes the folder of a group, and `open_files.c` counts the open files before and after each one. It also counts those that another program would get |
 
 A comparison goes the same way in each file. `unit_test_text()`, for example:

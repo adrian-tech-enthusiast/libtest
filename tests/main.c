@@ -31,7 +31,6 @@
 #include "open_files_unit_tests.h"
 #include "output_unit_tests.h"
 #include "shared_memory_unit_tests.h"
-#include "slopes_unit_tests.h"
 #include "stream_unit_tests.h"
 #include "system_file_unit_tests.h"
 #include "threads_unit_tests.h"
@@ -58,7 +57,6 @@ int main(void) {
     {"the open files", run_open_files_unit_tests, "build"},
     {"the output", run_output_unit_tests, "build"},
     {"the arrays that share memory", run_shared_memory_unit_tests, "build"},
-    {"the slopes", run_slopes_unit_tests, "build"},
     {"the language", run_language_unit_tests, "build"},
     {"the threads", run_threads_unit_tests, "build"},
     {"the lines of several threads", run_lines_unit_tests, "build"},
