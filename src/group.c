@@ -321,8 +321,7 @@ static size_t run_group(const struct unit_test_group *group, const struct group_
   unit_test_end_case();
   result.after = measure_use(run);
   if (group->folder != NULL) {
-    // The part of the line says what went wrong.
-    (void)unit_test_internal_leave_folder(folder);
+    unit_test_internal_leave_folder(folder);
   }
   return print_group(group, run, &result, folder);
 }
