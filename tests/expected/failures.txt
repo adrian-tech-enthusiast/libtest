@@ -677,3 +677,840 @@ unit_test_in_language()
   the language is "C"
 [Failed] C: the function with the checks is missing.
   1
+
+unit_test_begin_case()
+unit_test_report()
+[Passed] a quoted cell: example_add(): two numbers.
+  0
+[Failed] a quoted cell: example_add(): a sum that is too large.
+  1
+[Failed] a quoted cell: unit_test_report(): the check has no subject or no name.
+  1
+[Failed] a quoted cell: unit_test_report(): the check has no subject or no name.
+  1
+
+unit_test_bool()
+[Passed] a quoted cell: a yes.
+  0
+[Passed] a quoted cell: a no.
+  0
+[Failed] a quoted cell: a yes, where a no is expected: it is true, and false is expected.
+  1
+[Failed] a quoted cell: a no, where a yes is expected: it is false, and true is expected.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+
+unit_test_int()
+[Passed] a quoted cell: the same number.
+  0
+[Failed] a quoted cell: another number: it is -2147483648, and 2147483647 is expected.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+
+unit_test_size()
+[Passed] a quoted cell: the same size.
+  0
+[Failed] a quoted cell: another size: it is 7, and 5 is expected.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+
+unit_test_null()
+[Passed] a quoted cell: no pointer.
+  0
+[Failed] a quoted cell: a pointer: the pointer isn't NULL.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+
+unit_test_value()
+[Passed] a quoted cell: the same number.
+  0
+[Failed] a quoted cell: the next number: it is 1.0000001192092896, and 1 is expected.
+  1
+[Passed] a quoted cell: larger by the tolerance.
+  0
+[Passed] a quoted cell: smaller by the tolerance.
+  0
+[Failed] a quoted cell: larger by more than the tolerance: it is 2.5, and 2 is expected, within 0.49999997019767761.
+  1
+[Failed] a quoted cell: smaller by more than the tolerance: it is 1.5, and 2 is expected, within 0.49999997019767761.
+  1
+[Passed] a quoted cell: 0.0 and -0.0.
+  0
+[Passed] a quoted cell: not a number, expected.
+  0
+[Passed] a quoted cell: not a number, expected with the other sign.
+  0
+[Failed] a quoted cell: not a number, not expected: it is nan, and 1 is expected, within 3.4028234663852886e+38.
+  1
+[Failed] a quoted cell: a number in place of not a number: it is 1, and nan is expected, within 3.4028234663852886e+38.
+  1
+[Passed] a quoted cell: a tolerance of -0.0.
+  0
+[Failed] a quoted cell: a negative tolerance: the tolerance has to be a finite number from 0 up, not -0.5.
+  1
+[Failed] a quoted cell: a tolerance that is not a number: the tolerance has to be a finite number from 0 up, not nan.
+  1
+[Failed] a quoted cell: an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+[Passed] a quoted cell: an infinity, expected.
+  0
+[Failed] a quoted cell: the other infinity: it is inf, and -inf is expected, within 1024.
+  1
+[Failed] a quoted cell: an infinity, not expected: it is inf, and 1 is expected, within 1024.
+  1
+[Failed] a quoted cell: a number in place of an infinity: it is 1, and inf is expected, within 1024.
+  1
+[Failed] a quoted cell: the last digit of a double: it is 1.0000000000000002, and 1 is expected.
+  1
+[Failed] a quoted cell: a difference that is too large for a double: it is 1.7976931348623157e+308, and -1.7976931348623157e+308 is expected, within 1.7976931348623157e+308.
+  1
+[Failed] a quoted cell: a part of the expected number: it is 1250.5, and -1000 is expected, within 250.
+  1
+[Failed] a quoted cell: a part of 0: it is 0.25, and 0 is expected, within 0.
+  1
+[Failed] a quoted cell: a part of an infinity: it is 1.5, and inf is expected, within 0.
+  1
+[Failed] a quoted cell: a part, and not a number is expected: it is 1.5, and nan is expected, within 0.
+  1
+[Failed] a quoted cell: a distance and a part: it is 1250.75, and 1000 is expected, within 250.5.
+  1
+[Failed] a quoted cell: a negative part: the tolerance has to be a finite number from 0 up, not -0.25.
+  1
+[Failed] a quoted cell: a negative distance and a negative part: the tolerance has to be a finite number from 0 up, not -0.5.
+  1
+
+unit_test_valuef()
+[Passed] a quoted cell: the same number.
+  0
+[Failed] a quoted cell: the next number: it is 1.00000012, and 1 is expected.
+  1
+[Passed] a quoted cell: larger by the tolerance.
+  0
+[Passed] a quoted cell: smaller by the tolerance.
+  0
+[Failed] a quoted cell: larger by more than the tolerance: it is 2.5, and 2 is expected, within 0.49999997.
+  1
+[Failed] a quoted cell: smaller by more than the tolerance: it is 1.5, and 2 is expected, within 0.49999997.
+  1
+[Passed] a quoted cell: 0.0 and -0.0.
+  0
+[Passed] a quoted cell: not a number, expected.
+  0
+[Passed] a quoted cell: not a number, expected with the other sign.
+  0
+[Failed] a quoted cell: not a number, not expected: it is nan, and 1 is expected, within 3.40282347e+38.
+  1
+[Failed] a quoted cell: a number in place of not a number: it is 1, and nan is expected, within 3.40282347e+38.
+  1
+[Passed] a quoted cell: a tolerance of -0.0.
+  0
+[Failed] a quoted cell: a negative tolerance: the tolerance has to be a finite number from 0 up, not -0.5.
+  1
+[Failed] a quoted cell: a tolerance that is not a number: the tolerance has to be a finite number from 0 up, not nan.
+  1
+[Failed] a quoted cell: an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+[Passed] a quoted cell: an infinity, expected.
+  0
+[Failed] a quoted cell: the other infinity: it is inf, and -inf is expected, within 1024.
+  1
+[Failed] a quoted cell: an infinity, not expected: it is inf, and 1 is expected, within 1024.
+  1
+[Failed] a quoted cell: a number in place of an infinity: it is 1, and inf is expected, within 1024.
+  1
+[Failed] a quoted cell: the last digit of a float: it is 1.00000012, and 1 is expected.
+  1
+[Failed] a quoted cell: a difference that is too large for a float: it is 3.40282347e+38, and -3.40282347e+38 is expected, within 3.40282347e+38.
+  1
+
+unit_test_valuel()
+[Passed] a quoted cell: the same number.
+  0
+[Failed] a quoted cell: the next number: it is 1.00000011920928955078, and 1 is expected.
+  1
+[Passed] a quoted cell: larger by the tolerance.
+  0
+[Passed] a quoted cell: smaller by the tolerance.
+  0
+[Failed] a quoted cell: larger by more than the tolerance: it is 2.5, and 2 is expected, within 0.499999970197677612305.
+  1
+[Failed] a quoted cell: smaller by more than the tolerance: it is 1.5, and 2 is expected, within 0.499999970197677612305.
+  1
+[Passed] a quoted cell: 0.0 and -0.0.
+  0
+[Passed] a quoted cell: not a number, expected.
+  0
+[Passed] a quoted cell: not a number, expected with the other sign.
+  0
+[Failed] a quoted cell: not a number, not expected: it is nan, and 1 is expected, within 3.40282346638528859812e+38.
+  1
+[Failed] a quoted cell: a number in place of not a number: it is 1, and nan is expected, within 3.40282346638528859812e+38.
+  1
+[Passed] a quoted cell: a tolerance of -0.0.
+  0
+[Failed] a quoted cell: a negative tolerance: the tolerance has to be a finite number from 0 up, not -0.5.
+  1
+[Failed] a quoted cell: a tolerance that is not a number: the tolerance has to be a finite number from 0 up, not nan.
+  1
+[Failed] a quoted cell: an infinite tolerance: the tolerance has to be a finite number from 0 up, not inf.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+[Failed] a quoted cell: the last digit of a double: it is 1.00000000000000022204, and 1 is expected.
+  1
+[Passed] a quoted cell: an infinity, expected.
+  0
+[Failed] a quoted cell: the other infinity: it is inf, and -inf is expected, within 1024.
+  1
+[Failed] a quoted cell: an infinity, not expected: it is inf, and 1 is expected, within 1024.
+  1
+[Failed] a quoted cell: a number in place of an infinity: it is 1, and inf is expected, within 1024.
+  1
+
+unit_test_array()
+[Passed] a quoted cell: the same numbers.
+  0
+[Failed] a quoted cell: the same array twice: both are the same array, so there is nothing to compare.
+  1
+[Failed] a quoted cell: the same array of one number: both are the same array, so there is nothing to compare.
+  1
+[Passed] a quoted cell: two parts of one array.
+  0
+[Passed] a quoted cell: each one within the tolerance.
+  0
+[Failed] a quoted cell: the first of two differences: at index 1, it is 2.75, and 2 is expected, within 0.5.
+  1
+[Passed] a quoted cell: a difference behind the end.
+  0
+[Failed] a quoted cell: a difference in the first number: at index 0, it is 4, and 1 is expected, within 0.5.
+  1
+[Failed] a quoted cell: a difference in the last number: at index 2, it is nan, and 3 is expected, within 0.75.
+  1
+[Failed] a quoted cell: nothing to check: an array is missing.
+  1
+[Failed] a quoted cell: nothing expected: an array is missing.
+  1
+[Failed] a quoted cell: no numbers: there is nothing to compare.
+  1
+[Failed] a quoted cell: a negative tolerance: the tolerance has to be a finite number from 0 up, not -0.5.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+[Passed] a quoted cell: the same numbers, without a tolerance.
+  0
+[Failed] a quoted cell: a difference, without a tolerance: at index 1, it is 2, and 2.75 is expected.
+  1
+[Failed] a quoted cell: a part of each number: at index 1, it is 2.75, and 2 is expected, within 0.5.
+  1
+
+unit_test_identical()
+[Passed] a quoted cell: the same bits.
+  0
+[Failed] a quoted cell: the same array twice: both are the same array, so there is nothing to compare.
+  1
+[Failed] a quoted cell: the same array of one number: both are the same array, so there is nothing to compare.
+  1
+[Failed] a quoted cell: the first of two differences: at index 1, 1 has the bits 3ff0000000000000, and 1.0000000000000002 has 3ff0000000000001.
+  1
+[Passed] a quoted cell: a difference behind the end.
+  0
+[Failed] a quoted cell: 0.0 and -0.0: at index 0, 0 has the bits 0000000000000000, and -0 has 8000000000000000.
+  1
+[Failed] a quoted cell: not a number, with two signs: at index 1, nan has the bits 7ff8000000000000, and -nan has fff8000000000000.
+  1
+[Failed] a quoted cell: no first array: an array is missing.
+  1
+[Failed] a quoted cell: no second array: an array is missing.
+  1
+[Failed] a quoted cell: no numbers: there is nothing to compare.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+
+unit_test_text()
+[Passed] a quoted cell: the same text.
+  0
+[Passed] a quoted cell: two empty texts.
+  0
+[Passed] a quoted cell: no text, as expected.
+  0
+[Failed] a quoted cell: the first byte differs: at index 0, it is "Id", and "id" is expected.
+  1
+[Failed] a quoted cell: the last byte differs: at index 6, it is "id,name", and "id,namf" is expected.
+  1
+[Failed] a quoted cell: the text is longer: at index 2, it is "id,name", and "id" is expected.
+  1
+[Failed] a quoted cell: the text is shorter: at index 2, it is "id", and "id,name" is expected.
+  1
+[Failed] a quoted cell: an empty text: at index 0, it is "", and "id" is expected.
+  1
+[Failed] a quoted cell: nothing was expected: at index 0, it is "id", and "" is expected.
+  1
+[Failed] a quoted cell: no text: it is NULL, and "NULL" is expected.
+  1
+[Failed] a quoted cell: a text where none was expected: it is "NULL", and NULL is expected.
+  1
+[Failed] a quoted cell: bytes that can't be printed: at index 1, it is "a<0d><0a><09><1f><7f><c3><bc> ~", and "a<0a>" is expected.
+  1
+[Failed] a quoted cell: a line of 60 bytes is whole: at index 59, it is "a123456789b123456789c123456789d123456789e123456789f123456789", and "a123456789b123456789c123456789d123456789e123456789f12345678" is expected.
+  1
+[Failed] a quoted cell: one byte more is cut: at index 1, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a" is expected.
+  1
+[Failed] a quoted cell: the first byte of a long text differs: at index 0, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "b" is expected.
+  1
+[Failed] a quoted cell: a difference at index 20: both from their start: at index 20, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a123456789b123456789!123456789d123456789e123456789f123456789"... is expected.
+  1
+[Failed] a quoted cell: a difference at index 21: both from index 1: at index 21, it is ..."123456789b123456789c123456789d123456789e123456789f123456789g"..., and ..."123456789b123456789c!23456789d123456789e123456789f123456789g"... is expected.
+  1
+[Failed] a quoted cell: a long text that ends too early: at index 70, it is ..."f123456789g123456789", and ..."f123456789g123456789h123456789i123456789" is expected.
+  1
+[Failed] a quoted cell: a long text was expected: at index 30, it is ..."b123456789c123456789", and ..."b123456789c123456789d123456789e123456789f123456789g123456789" is expected.
+  1
+[Failed] a quoted cell: a long text where a short one was expected: at index 30, it is ..."b123456789c123456789d123456789e123456789f123456789g123456789", and ..."b123456789c123456789" is expected.
+  1
+[Failed] a quoted cell: the longest line, with dots on both sides: at index 40, it is ..."<0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a>"..., and ..."<0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a>a" is expected.
+  1
+[Failed] a quoted cell: a long text that goes on behind the expected end: at index 50, it is ..."d123456789e123456789f123456789g123456789", and ..."d123456789e123456789" is expected.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+
+unit_test_stream_text()
+[Passed] a quoted cell: the same text.
+  0
+[Passed] a quoted cell: two empty texts.
+  0
+[Failed] a quoted cell: no text, as expected: the stream is missing.
+  1
+[Failed] a quoted cell: the first byte differs: at index 0, it is "Id", and "id" is expected.
+  1
+[Failed] a quoted cell: the last byte differs: at index 6, it is "id,name", and "id,namf" is expected.
+  1
+[Failed] a quoted cell: the text is longer: at index 2, it is "id,name", and "id" is expected.
+  1
+[Failed] a quoted cell: the text is shorter: at index 2, it is "id", and "id,name" is expected.
+  1
+[Failed] a quoted cell: an empty text: at index 0, it is "", and "id" is expected.
+  1
+[Failed] a quoted cell: nothing was expected: at index 0, it is "id", and "" is expected.
+  1
+[Failed] a quoted cell: no text: the stream is missing.
+  1
+[Failed] a quoted cell: a text where none was expected: the expected text is missing.
+  1
+[Failed] a quoted cell: bytes that can't be printed: at index 1, it is "a<0d><0a><09><1f><7f><c3><bc> ~", and "a<0a>" is expected.
+  1
+[Failed] a quoted cell: a line of 60 bytes is whole: at index 59, it is "a123456789b123456789c123456789d123456789e123456789f123456789", and "a123456789b123456789c123456789d123456789e123456789f12345678" is expected.
+  1
+[Failed] a quoted cell: one byte more is cut: at index 1, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a" is expected.
+  1
+[Failed] a quoted cell: the first byte of a long text differs: at index 0, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "b" is expected.
+  1
+[Failed] a quoted cell: a difference at index 20: both from their start: at index 20, it is "a123456789b123456789c123456789d123456789e123456789f123456789"..., and "a123456789b123456789!123456789d123456789e123456789f123456789"... is expected.
+  1
+[Failed] a quoted cell: a difference at index 21: both from index 1: at index 21, it is ..."123456789b123456789c123456789d123456789e123456789f123456789g"..., and ..."123456789b123456789c!23456789d123456789e123456789f123456789g"... is expected.
+  1
+[Failed] a quoted cell: a long text that ends too early: at index 70, it is ..."f123456789g123456789", and ..."f123456789g123456789h123456789i123456789" is expected.
+  1
+[Failed] a quoted cell: a long text was expected: at index 30, it is ..."b123456789c123456789", and ..."b123456789c123456789d123456789e123456789f123456789g123456789" is expected.
+  1
+[Failed] a quoted cell: a long text where a short one was expected: at index 30, it is ..."b123456789c123456789d123456789e123456789f123456789g123456789", and ..."b123456789c123456789" is expected.
+  1
+[Failed] a quoted cell: the longest line, with dots on both sides: at index 40, it is ..."<0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a>"..., and ..."<0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a><0a>a" is expected.
+  1
+[Failed] a quoted cell: a long text that goes on behind the expected end: at index 50, it is ..."d123456789e123456789f123456789g123456789", and ..."d123456789e123456789" is expected.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+[Failed] a quoted cell: a zero byte is a byte like any other: at index 2, it is "a<00>b", and "a<00>c" is expected.
+  1
+[Passed] a quoted cell: the same stream again, from its start.
+  0
+[Failed] a quoted cell: only the zero byte is too much: at index 1, it is "a<00>b", and "a" is expected.
+  1
+[Failed] a quoted cell: a pipe is read from where it is: at index 2, it is "abc", and "abd" is expected.
+  1
+[Failed] a quoted cell: a read error behind the text: at index 3, the stream can't be read.
+  1
+[Failed] a quoted cell: the stream that failed: an earlier read or write of the stream failed.
+  1
+[Failed] a quoted cell: a read error behind the difference: at index 3, the stream can't be read.
+  1
+[Failed] a quoted cell: a folder: at index 0, the stream can't be read.
+  1
+
+unit_test_streams()
+[Passed] a quoted cell: the same bytes.
+  0
+[Passed] a quoted cell: the same single byte.
+  0
+[Passed] a quoted cell: a zero byte and the byte 0xFF inside.
+  0
+[Failed] a quoted cell: the first byte differs: at index 0, the first stream has "a", and the second has "x".
+  1
+[Failed] a quoted cell: the last byte differs: at index 2, the first stream has "c", and the second has "<0a>".
+  1
+[Failed] a quoted cell: a difference after a zero byte: at index 2, the first stream has "b", and the second has "c".
+  1
+[Failed] a quoted cell: a zero byte against an end: at index 1, the first stream has "<00>", and the second ends.
+  1
+[Failed] a quoted cell: the byte 0xFF is not the end: at index 0, the first stream has "<ff>", and the second ends.
+  1
+[Failed] a quoted cell: the first stream ends first: at index 2, the first stream ends, and the second has "c".
+  1
+[Failed] a quoted cell: the second stream ends first: at index 2, the first stream has " ", and the second ends.
+  1
+[Failed] a quoted cell: both are empty: there is nothing to compare.
+  1
+[Failed] a quoted cell: two files, from their start up to c and d: at index 2, the first stream has "c", and the second has "d".
+  1
+[Failed] a quoted cell: the same two files again: at index 2, the first stream has "c", and the second has "d".
+  1
+[Failed] a quoted cell: two pipes, from where they are up to c and d: at index 2, the first stream has "c", and the second has "d".
+  1
+[Failed] a quoted cell: both pipes are at their end now: there is nothing to compare.
+  1
+[Failed] a quoted cell: the first is a folder: at index 0, the first stream can't be read.
+  1
+[Failed] a quoted cell: the first failed before: an earlier read or write of the first stream failed.
+  1
+[Failed] a quoted cell: the second failed before: an earlier read or write of the second stream failed.
+  1
+[Failed] a quoted cell: the second is a folder: at index 0, the second stream can't be read.
+  1
+[Failed] a quoted cell: a folder and an empty file: at index 0, the first stream can't be read.
+  1
+[Failed] a quoted cell: no first stream: the first stream is missing.
+  1
+[Failed] a quoted cell: no second stream: the second stream is missing.
+  1
+[Failed] a quoted cell: the same stream twice: both are the same stream, so there is nothing to compare.
+  1
+[Failed] a quoted cell: a check has no name.
+  1
+
+unit_test_damaged_texts()
+[Passed] a quoted cell: a CSV table.
+  0
+[Failed] a quoted cell: a CSV table: cut to a length of 0.
+  1
+[Failed] a quoted cell: a CSV table: cut to a length of 2.
+  1
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a zero byte.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a line end.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a space.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a double quote.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a comma.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a hyphen.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by the digit 9.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by the byte 255.
+  8
+[Failed] a quoted cell: a CSV table: byte 2 replaced by the byte 255.
+  1
+[Failed] a quoted cell: a CSV table: byte 1 left out.
+  1
+[Failed] a quoted cell: a CSV table: byte 2 twice.
+  1
+[Failed] a quoted cell: a CSV table: the text as it is.
+  1
+[Failed] a quoted cell: a CSV table: cut to a length of 0.
+[Failed] a quoted cell: a CSV table: cut to a length of 1.
+[Failed] a quoted cell: a CSV table: cut to a length of 2.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a zero byte.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a line end.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a space.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a double quote.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a comma.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a hyphen.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by the digit 9.
+  10
+[Failed] a quoted cell: a CSV table: cut to a length of 0.
+[Failed] a quoted cell: a CSV table: cut to a length of 1.
+[Failed] a quoted cell: a CSV table: cut to a length of 2.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a zero byte.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a line end.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a space.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a double quote.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a comma.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by a hyphen.
+[Failed] a quoted cell: a CSV table: byte 0 replaced by the digit 9.
+[Failed] a quoted cell: a CSV table: 11 failures in all.
+  11
+[Failed] a quoted cell: unit_test_damaged_texts(): a pointer is NULL.
+  1
+[Failed] a quoted cell: unit_test_damaged_texts(): a pointer is NULL.
+  1
+[Failed] a quoted cell: unit_test_damaged_texts(): a pointer is NULL.
+  1
+[Failed] a quoted cell: unit_test_damaged_texts(): a pointer is NULL.
+  1
+
+unit_test_shared_memory()
+[Passed] a quoted cell: scale() without a mistake: the input and the gain.
+[Passed] a quoted cell: scale() without a mistake: the input and the output.
+[Passed] a quoted cell: scale() without a mistake: the gain and the output.
+[Passed] a quoted cell: scale() without a mistake: the input and the sum.
+[Passed] a quoted cell: scale() without a mistake: the gain and the sum.
+[Passed] a quoted cell: scale() without a mistake: the output and the sum.
+  0
+[Failed] a quoted cell: scale() that refuses all: with all arrays apart, it is refused, and has to be taken.
+  1
+[Passed] a quoted cell: scale() that looks at the starts: the input and the gain.
+[Failed] a quoted cell: scale() that looks at the starts: the input and the output: with the output at index 1 of the input, it is taken, and has to be refused.
+[Failed] a quoted cell: scale() that looks at the starts: the gain and the output: with the output at index 1 of the gain, it is taken, and has to be refused.
+[Failed] a quoted cell: scale() that looks at the starts: the input and the sum: with the sum at index 1 of the input, it is taken, and has to be refused.
+[Failed] a quoted cell: scale() that looks at the starts: the gain and the sum: with the sum at index 1 of the gain, it is taken, and has to be refused.
+[Failed] a quoted cell: scale() that looks at the starts: the output and the sum: with the sum at index 1 of the output, it is taken, and has to be refused.
+  5
+[Passed] a quoted cell: scale() that forgets a pair: the input and the gain.
+[Passed] a quoted cell: scale() that forgets a pair: the input and the output.
+[Failed] a quoted cell: scale() that forgets a pair: the gain and the output: with both in one place, it is taken, and has to be refused.
+[Passed] a quoted cell: scale() that forgets a pair: the input and the sum.
+[Passed] a quoted cell: scale() that forgets a pair: the gain and the sum.
+[Passed] a quoted cell: scale() that forgets a pair: the output and the sum.
+  1
+[Passed] a quoted cell: scale() that writes first: the input and the gain.
+[Failed] a quoted cell: scale() that writes first: the input and the output: with both in one place, it is taken, and index 0 of the sum isn't the same as with all arrays apart.
+[Failed] a quoted cell: scale() that writes first: the gain and the output: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] a quoted cell: scale() that writes first: the input and the sum: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] a quoted cell: scale() that writes first: the gain and the sum: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] a quoted cell: scale() that writes first: the output and the sum: with both in one place, it is refused, and index 0 of the sum has changed.
+  5
+[Passed] a quoted cell: scale() that refuses neighbors: the input and the gain.
+[Failed] a quoted cell: scale() that refuses neighbors: the input and the output: with the output right behind the input, it is refused, and has to be taken.
+[Failed] a quoted cell: scale() that refuses neighbors: the gain and the output: with the output right behind the gain, it is refused, and has to be taken.
+[Failed] a quoted cell: scale() that refuses neighbors: the input and the sum: with the input right behind the sum, it is refused, and has to be taken.
+[Failed] a quoted cell: scale() that refuses neighbors: the gain and the sum: with the gain right behind the sum, it is refused, and has to be taken.
+[Failed] a quoted cell: scale() that refuses neighbors: the output and the sum: with the output right behind the sum, it is refused, and has to be taken.
+  5
+[Passed] a quoted cell: scale() that refuses one place: the input and the gain.
+[Failed] a quoted cell: scale() that refuses one place: the input and the output: with both in one place, it is refused, and has to be taken.
+[Passed] a quoted cell: scale() that refuses one place: the gain and the output.
+[Passed] a quoted cell: scale() that refuses one place: the input and the sum.
+[Passed] a quoted cell: scale() that refuses one place: the gain and the sum.
+[Passed] a quoted cell: scale() that refuses one place: the output and the sum.
+  1
+[Passed] a quoted cell: scale() that reads twice: the input and the gain.
+[Failed] a quoted cell: scale() that reads twice: the input and the output: with both in one place, it is taken, and index 0 of the sum isn't the same as with all arrays apart.
+[Passed] a quoted cell: scale() that reads twice: the gain and the output.
+[Passed] a quoted cell: scale() that reads twice: the input and the sum.
+[Passed] a quoted cell: scale() that reads twice: the gain and the sum.
+[Passed] a quoted cell: scale() that reads twice: the output and the sum.
+  1
+[Failed] a quoted cell: scale() that refuses shared reading: the input and the gain: with both in one place, it is refused, and has to be taken.
+[Passed] a quoted cell: scale() that refuses shared reading: the input and the output.
+[Passed] a quoted cell: scale() that refuses shared reading: the gain and the output.
+[Passed] a quoted cell: scale() that refuses shared reading: the input and the sum.
+[Passed] a quoted cell: scale() that refuses shared reading: the gain and the sum.
+[Passed] a quoted cell: scale() that refuses shared reading: the output and the sum.
+  1
+[Failed] a quoted cell: scale() that writes behind: with all arrays apart, it is taken, and a number outside of its arrays has changed.
+  1
+[Failed] a quoted cell: scale() that writes the gain: with all arrays apart, it is taken, and index 1 of the gain has changed.
+  1
+[Failed] a quoted cell: scale() that writes the input: with all arrays apart, it is taken, and index 0 of the input has changed.
+  1
+[Failed] a quoted cell: repeat_first(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
+  1
+[Failed] a quoted cell: repeat_first_float(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
+  1
+[Failed] a quoted cell: repeat_first_long(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
+  1
+
+unit_test_shared_memory(), with a wrong description
+[Failed] a quoted cell: unit_test_shared_memory(): the call is NULL, or has no name.
+  1
+[Failed] a quoted cell: unit_test_shared_memory(): the call is NULL, or has no name.
+  1
+[Failed] a quoted cell: scale(): it has no function, or no arrays.
+  1
+[Failed] a quoted cell: scale(): it has no function, or no arrays.
+  1
+[Failed] a quoted cell: scale(): it needs 2 to 16 arrays.
+  1
+[Failed] a quoted cell: scale(): it needs 2 to 16 arrays.
+  1
+[Failed] a quoted cell: scale(): the type of its numbers isn't known.
+  1
+[Failed] a quoted cell: scale(): an array has no name.
+  1
+[Failed] a quoted cell: scale(): an array has no name.
+  1
+[Failed] a quoted cell: scale(): an array has no numbers, or too many.
+  1
+[Failed] a quoted cell: scale(): an array has no numbers, or too many.
+  1
+[Failed] a quoted cell: scale(): two arrays have one name.
+  1
+[Failed] a quoted cell: scale(): an array stands in the place of one that isn't there.
+  1
+[Failed] a quoted cell: scale(): an array stands in the place of one that isn't there.
+  1
+[Failed] a quoted cell: scale(): it writes no array.
+  1
+
+unit_test_in_language()
+[Failed] a quoted cell: xx_XX.utf8: this machine has the language.
+  1
+  the language is "C"
+[Failed] a quoted cell: unit_test_in_language(): the language is missing.
+  1
+  the language is "C"
+[Failed] a quoted cell: C: at index 1, it is "0.5", and "0,5" is expected.
+  1
+  the language is "C"
+[Failed] a quoted cell: es_ES.utf8: at index 1, it is "0,5", and "0.5" is expected.
+  1
+  the language is "C"
+[Failed] a quoted cell: unit_test_in_language(): the text of 0.5 is missing.
+  1
+  the language is "C"
+  the checks run
+  0
+  the language is "C"
+[Failed] a quoted cell: C: the function with the checks is missing.
+  1
+
+unit_test_begin_numbered_case()
+unit_test_report()
+[Passed] random step 17: example_add(): two numbers.
+  0
+[Failed] random step 17: example_add(): a sum that is too large.
+  1
+[Failed] random step 17: unit_test_report(): the check has no subject or no name.
+  1
+[Failed] random step 17: unit_test_report(): the check has no subject or no name.
+  1
+unit_test_report()
+[Passed] random step 18446744073709551615: example_add(): two numbers.
+  0
+[Failed] random step 18446744073709551615: example_add(): a sum that is too large.
+  1
+[Failed] random step 18446744073709551615: unit_test_report(): the check has no subject or no name.
+  1
+[Failed] random step 18446744073709551615: unit_test_report(): the check has no subject or no name.
+  1
+
+unit_test_begin_case(), without a name
+unit_test_report()
+[Failed] a case without a name: two numbers: the case has no name.
+  1
+[Failed] a case without a name: example_add(): a sum that is too large.
+  1
+[Failed] a case without a name: unit_test_report(): the check has no subject or no name.
+  1
+[Failed] a case without a name: unit_test_report(): the check has no subject or no name.
+  1
+
+unit_test_bool()
+[Failed] a case without a name: a yes: the case has no name.
+  1
+[Failed] a case without a name: a no: the case has no name.
+  1
+[Failed] a case without a name: a yes, where a no is expected: it is true, and false is expected.
+  1
+[Failed] a case without a name: a no, where a yes is expected: it is false, and true is expected.
+  1
+[Failed] a case without a name: a check has no name.
+  1
+
+unit_test_int()
+[Failed] a case without a name: the same number: the case has no name.
+  1
+[Failed] a case without a name: another number: it is -2147483648, and 2147483647 is expected.
+  1
+[Failed] a case without a name: a check has no name.
+  1
+
+unit_test_size()
+[Failed] a case without a name: the same size: the case has no name.
+  1
+[Failed] a case without a name: another size: it is 7, and 5 is expected.
+  1
+[Failed] a case without a name: a check has no name.
+  1
+
+unit_test_null()
+[Failed] a case without a name: no pointer: the case has no name.
+  1
+[Failed] a case without a name: a pointer: the pointer isn't NULL.
+  1
+[Failed] a case without a name: a check has no name.
+  1
+
+unit_test_shared_memory()
+[Failed] a case without a name: scale() without a mistake: the case has no name.
+[Failed] a case without a name: scale() without a mistake: the case has no name.
+[Failed] a case without a name: scale() without a mistake: the case has no name.
+[Failed] a case without a name: scale() without a mistake: the case has no name.
+[Failed] a case without a name: scale() without a mistake: the case has no name.
+[Failed] a case without a name: scale() without a mistake: the case has no name.
+  6
+[Failed] a case without a name: scale() that refuses all: with all arrays apart, it is refused, and has to be taken.
+  1
+[Failed] a case without a name: scale() that looks at the starts: the case has no name.
+[Failed] a case without a name: scale() that looks at the starts: the input and the output: with the output at index 1 of the input, it is taken, and has to be refused.
+[Failed] a case without a name: scale() that looks at the starts: the gain and the output: with the output at index 1 of the gain, it is taken, and has to be refused.
+[Failed] a case without a name: scale() that looks at the starts: the input and the sum: with the sum at index 1 of the input, it is taken, and has to be refused.
+[Failed] a case without a name: scale() that looks at the starts: the gain and the sum: with the sum at index 1 of the gain, it is taken, and has to be refused.
+[Failed] a case without a name: scale() that looks at the starts: the output and the sum: with the sum at index 1 of the output, it is taken, and has to be refused.
+  6
+[Failed] a case without a name: scale() that forgets a pair: the case has no name.
+[Failed] a case without a name: scale() that forgets a pair: the case has no name.
+[Failed] a case without a name: scale() that forgets a pair: the gain and the output: with both in one place, it is taken, and has to be refused.
+[Failed] a case without a name: scale() that forgets a pair: the case has no name.
+[Failed] a case without a name: scale() that forgets a pair: the case has no name.
+[Failed] a case without a name: scale() that forgets a pair: the case has no name.
+  6
+[Failed] a case without a name: scale() that writes first: the case has no name.
+[Failed] a case without a name: scale() that writes first: the input and the output: with both in one place, it is taken, and index 0 of the sum isn't the same as with all arrays apart.
+[Failed] a case without a name: scale() that writes first: the gain and the output: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] a case without a name: scale() that writes first: the input and the sum: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] a case without a name: scale() that writes first: the gain and the sum: with both in one place, it is refused, and index 0 of the output has changed.
+[Failed] a case without a name: scale() that writes first: the output and the sum: with both in one place, it is refused, and index 0 of the sum has changed.
+  6
+[Failed] a case without a name: scale() that refuses neighbors: the case has no name.
+[Failed] a case without a name: scale() that refuses neighbors: the input and the output: with the output right behind the input, it is refused, and has to be taken.
+[Failed] a case without a name: scale() that refuses neighbors: the gain and the output: with the output right behind the gain, it is refused, and has to be taken.
+[Failed] a case without a name: scale() that refuses neighbors: the input and the sum: with the input right behind the sum, it is refused, and has to be taken.
+[Failed] a case without a name: scale() that refuses neighbors: the gain and the sum: with the gain right behind the sum, it is refused, and has to be taken.
+[Failed] a case without a name: scale() that refuses neighbors: the output and the sum: with the output right behind the sum, it is refused, and has to be taken.
+  6
+[Failed] a case without a name: scale() that refuses one place: the case has no name.
+[Failed] a case without a name: scale() that refuses one place: the input and the output: with both in one place, it is refused, and has to be taken.
+[Failed] a case without a name: scale() that refuses one place: the case has no name.
+[Failed] a case without a name: scale() that refuses one place: the case has no name.
+[Failed] a case without a name: scale() that refuses one place: the case has no name.
+[Failed] a case without a name: scale() that refuses one place: the case has no name.
+  6
+[Failed] a case without a name: scale() that reads twice: the case has no name.
+[Failed] a case without a name: scale() that reads twice: the input and the output: with both in one place, it is taken, and index 0 of the sum isn't the same as with all arrays apart.
+[Failed] a case without a name: scale() that reads twice: the case has no name.
+[Failed] a case without a name: scale() that reads twice: the case has no name.
+[Failed] a case without a name: scale() that reads twice: the case has no name.
+[Failed] a case without a name: scale() that reads twice: the case has no name.
+  6
+[Failed] a case without a name: scale() that refuses shared reading: the input and the gain: with both in one place, it is refused, and has to be taken.
+[Failed] a case without a name: scale() that refuses shared reading: the case has no name.
+[Failed] a case without a name: scale() that refuses shared reading: the case has no name.
+[Failed] a case without a name: scale() that refuses shared reading: the case has no name.
+[Failed] a case without a name: scale() that refuses shared reading: the case has no name.
+[Failed] a case without a name: scale() that refuses shared reading: the case has no name.
+  6
+[Failed] a case without a name: scale() that writes behind: with all arrays apart, it is taken, and a number outside of its arrays has changed.
+  1
+[Failed] a case without a name: scale() that writes the gain: with all arrays apart, it is taken, and index 1 of the gain has changed.
+  1
+[Failed] a case without a name: scale() that writes the input: with all arrays apart, it is taken, and index 0 of the input has changed.
+  1
+[Failed] a case without a name: repeat_first(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
+  1
+[Failed] a case without a name: repeat_first_float(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
+  1
+[Failed] a case without a name: repeat_first_long(): the output and the input: with both in one place, it is taken, and index 1 of the output isn't the same as with all arrays apart.
+  1
+unit_test_report()
+[Failed] a case without a name 3: two numbers: the case has no name.
+  1
+[Failed] a case without a name 3: example_add(): a sum that is too large.
+  1
+[Failed] a case without a name 3: unit_test_report(): the check has no subject or no name.
+  1
+[Failed] a case without a name 3: unit_test_report(): the check has no subject or no name.
+  1
+
+unit_test_begin_case(), behind a case without a name
+unit_test_report()
+[Passed] a plain cell: example_add(): two numbers.
+  0
+[Failed] a plain cell: example_add(): a sum that is too large.
+  1
+[Failed] a plain cell: unit_test_report(): the check has no subject or no name.
+  1
+[Failed] a plain cell: unit_test_report(): the check has no subject or no name.
+  1
+
+unit_test_end_case()
+unit_test_report()
+[Passed] example_add(): two numbers.
+  0
+[Failed] example_add(): a sum that is too large.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+unit_test_report()
+[Passed] example_add(): two numbers.
+  0
+[Failed] example_add(): a sum that is too large.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+
+a group that ends within a case
+[Passed] a case that never ends: the length.
+[Failed] a group that ends within a case: every check passed; it ended within a case.
+[Failed] the first check of a forgetful group: it is 1, and 2 is expected.
+[Failed] its second check: it is 2, and 3 is expected.
+[Failed] a group with a check of its own: failed checks: 2; failures that it didn't give back: 1.
+[Failed] a step that never ends 4: the length: it is 2, and 3 is expected.
+[Failed] a group that fails within a case: failed checks: 1; it ended within a case.
+[Passed] the first row: the length.
+[Passed] the second row: the length.
+[Passed] a group that ends its last case: every check passed.
+  1
+unit_test_report()
+[Passed] example_add(): two numbers.
+  0
+[Failed] example_add(): a sum that is too large.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Passed] a case that never ends: the length.
+[Failed] a group that ends within a case: every check passed; blocks left: 0; it ended within a case.
+  1
+[Passed] the first row: the length.
+[Passed] the second row: the length.
+[Passed] a group that ends its last case: every check passed.
+  0
+
+a run that begins within a case
+[Failed] a row with a run: unit_test_run_groups(): it began within a case.
+[Passed] the first row: the length.
+[Passed] the second row: the length.
+[Passed] a group that ends its last case: every check passed.
+  1
+unit_test_report()
+[Passed] example_add(): two numbers.
+  0
+[Failed] example_add(): a sum that is too large.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] a row with a run 2: unit_test_run_counted_groups(): it began within a case.
+[Failed] unit_test_run_counted_groups(): there is no group to run.
+  1
+unit_test_report()
+[Passed] example_add(): two numbers.
+  0
+[Failed] example_add(): a sum that is too large.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1
+[Failed] unit_test_report(): the check has no subject or no name.
+  1

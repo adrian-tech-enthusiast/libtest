@@ -32,9 +32,18 @@ writes its files where the program is. What a test program prints changes in thr
 
 - **A group that fails** says how many: `failed checks: 3` stands where `a check failed` stood.
 - **A group that loses a failure** fails now. Its checks printed more failures than it gave back,
-  and its line says how many are missing.
+  and its line says how many are missing. A group that runs groups itself gives back 1 when their
+  exit code isn't `EXIT_SUCCESS`, with `failure_count += (status == EXIT_SUCCESS) ? 0 : 1;`. The
+  whole run counts as one failure, so a check of the exit code would count it a second time.
 - **The line `[Passed] the folder of the tests: no test has left anything there.`** is gone. The
   line of a group says when it left something in its folder.
+
+A table of cases needs no name of its own making any more:
+
+| Version 3 | Version 4 |
+|---|---|
+| `snprintf()` writes the name of a row into an array before each check | `unit_test_begin_case(name)` before the checks of a row, and `unit_test_end_case()` behind the last row. Each line starts with the name |
+| `snprintf()` writes a name with a number, such as `random step 17` | `unit_test_begin_numbered_case("random step", i)` |
 
 The library needs the atomics of C11 now, `<stdatomic.h>`, to count the failures of all threads.
 

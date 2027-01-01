@@ -151,15 +151,16 @@ static int start_test(void) {
 static size_t end_test(int real_errors, const char *expected, const char *name) {
   fflush(stderr);
   replace_errors(real_errors);
-  size_t failure_count = unit_test_file_text(name, OUTER_PATH, expected);
+  unit_test_begin_case(name);
+  size_t failure_count = unit_test_file_text("the standard error", OUTER_PATH, expected);
   remove(OUTER_PATH);
 
   // Only an empty folder can be removed.
   int leave_status = chdir("..");
   int remove_status = rmdir(KEPT_FOLDER);
-  char folder_name[NAME_SIZE];
-  (void)snprintf(folder_name, sizeof(folder_name), "%s: no file is left in the folder", name); // Each name fits.
-  return failure_count + unit_test_report(ERRORS, folder_name, leave_status == 0 && remove_status == 0);
+  failure_count += unit_test_bool("no file is left in the folder", leave_status == 0 && remove_status == 0, true);
+  unit_test_end_case();
+  return failure_count;
 }
 
 /**
@@ -188,10 +189,13 @@ static size_t check_call(const char *name, const char *expected, unit_test_call_
   system_wrapper_fail(SYSTEM_CALL_NONE);
   char printed[LINES_SIZE];
   kept_output_end(&output, printed, sizeof(printed));
-  size_t failure_count = unit_test_text(name, printed, lines);
+  unit_test_begin_case(name);
+  size_t failure_count = unit_test_text("the lines", printed, lines);
   const char *failed_line = strstr(lines, "[Failed]");
   size_t expected_result = (failed_line != NULL) ? 1 : 0;
-  return failure_count + unit_test_report(ERRORS, name, result == expected_result);
+  failure_count += unit_test_size("the number of failures", result, expected_result);
+  unit_test_end_case();
+  return failure_count;
 }
 
 /**

@@ -85,7 +85,8 @@ static size_t check_comparison(const char *name, const struct comparison *compar
   int precision = comparison->precision;
   char shown_tolerance[UNIT_TEST_TOLERANCE_SIZE];
   unit_test_internal_show_tolerance(shown_tolerance, &comparison->tolerance, (long double)comparison->expected, precision);
-  printf("[Failed] %s: it is %.*g, and %.*g is expected%s.\n", name, precision, comparison->actual, precision, comparison->expected, shown_tolerance);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: it is %.*g, and %.*g is expected%s.\n", start->case_name, start->case_end, name, precision, comparison->actual, precision, comparison->expected, shown_tolerance);
   return unit_test_internal_fail();
 }
 
@@ -130,7 +131,8 @@ size_t unit_test_close_valuel(const char *name, struct unit_test_tolerance toler
   }
   char shown_tolerance[UNIT_TEST_TOLERANCE_SIZE];
   unit_test_internal_show_tolerance(shown_tolerance, &tolerance, expected, LDBL_DECIMAL_DIG);
-  printf("[Failed] %s: it is %.*Lg, and %.*Lg is expected%s.\n", name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, shown_tolerance);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: it is %.*Lg, and %.*Lg is expected%s.\n", start->case_name, start->case_end, name, LDBL_DECIMAL_DIG, actual, LDBL_DECIMAL_DIG, expected, shown_tolerance);
   return unit_test_internal_fail();
 }
 

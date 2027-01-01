@@ -12,6 +12,8 @@ passes by accident.
 
 - **One line for each check,** such as `[Passed] mean(): three prices.` A failure also says what
   came out and what is expected. A number has enough digits there to tell any two apart.
+- **The rows of a table:** a case gives its name to the line of each check in it, so a failure says
+  which row it was, and no test builds the name of a row itself.
 - **Numbers with a tolerance:** a distance, or a part of the expected number. A difference as large
   as the tolerance passes. The tolerance has a type of its own, so it can't change places with a
   number.
@@ -29,7 +31,8 @@ passes by accident.
   group that leaves a file behind fails.
 - **Planned numbers** in the place of a random generator.
 - **The groups of a test program:** one call runs them all, and names each one that fails, loses
-  the failure of a check, leaves a block of memory behind, or leaves a file open.
+  the failure of a check, leaves a block of memory behind, leaves a file open, or ends within a
+  case.
 - **Every damaged copy of a text** for a function that reads one: cut short at each place, and with
   each byte changed, left out or doubled.
 - **Arrays that share memory:** a function has to refuse a call that would write a result over a
@@ -152,6 +155,63 @@ When `mean()` forgets the last number, the first line is this one:
 - **A test that expects a `false`** from `unit_test_has_file_bytes()` or
   `unit_test_has_stream_bytes()` asks first whether the file or the stream is there. One that is
   missing gives a `false` too.
+
+### Example: test the rows of a table
+
+A table has one row for each input, and the same checks for every row. `unit_test_begin_case()`
+takes the name of the row, and each line of a check starts with it from then on:
+
+```c
+#include <stdlib.h>
+#include <string.h>
+#include <test.h>
+
+/** A row: a cell of a CSV file, and how long it is. */
+struct cell_case {
+  const char *name;
+  const char *cell;
+  size_t length;
+};
+
+int main(void) {
+  const struct cell_case cases[] = {
+    {"an empty cell", "", 0},
+    {"a quoted cell", "\"a;b\"", 5},
+  };
+  size_t failures = 0;
+  for (size_t i = 0; i < 2; i++) {
+    unit_test_begin_case(cases[i].name);
+    size_t length = strlen(cases[i].cell);
+    failures += unit_test_size("the length", length, cases[i].length);
+    failures += unit_test_bool("it is empty", length == 0, cases[i].length == 0);
+  }
+  unit_test_end_case();
+
+  if (failures > 0) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```text
+[Passed] an empty cell: the length.
+[Passed] an empty cell: it is empty.
+[Passed] a quoted cell: the length.
+[Passed] a quoted cell: it is empty.
+```
+
+- **A case lasts until the next one begins,** or until `unit_test_end_case()`. A group that ends
+  within a case fails, so the name of a row never stands before the checks of another group.
+- **A row with a number** begins with `unit_test_begin_numbered_case("random step", i)`. Its lines
+  start with `random step 17: `.
+- **The name has to stay where it is** until the case ends. The library keeps the pointer, and
+  makes no copy.
+- **A case is for the whole program.** A check of another thread has its name too, and no thread
+  begins or ends a case while others run.
+- **A case without a name fails each check in it,** also one that would pass.
 
 ### Example: test a function that reads and writes
 
@@ -509,6 +569,18 @@ It prints:
 
 - **Without a block count,** call `unit_test_run_groups(groups, 2)`. The checks, the open files and
   the folder still decide.
+- **A group may run groups itself.** All lines of such a run count as one failure for the group
+  around it, which gives that failure back from the exit code:
+
+  ```c
+  int status = unit_test_run_groups(groups, 2);
+  failure_count += (status == EXIT_SUCCESS) ? 0 : 1;
+  ```
+
+  A check of the exit code, such as `unit_test_int()`, would count the run a second time. It prints
+  a failure of its own, and the line of the group says then that a failure wasn't given back.
+- **A run of groups begins outside a case.** One that begins within a case fails with a line, and
+  ends the case.
 
 ### Example: give a reader every damaged copy of a text
 
@@ -817,6 +889,7 @@ Each function is described in its header:
 | Function | What it does |
 |---|---|
 | `unit_test_report()` | prints whether a check passed that no other function can make |
+| `unit_test_begin_case()`, `unit_test_begin_numbered_case()`, `unit_test_end_case()` | give the name of a case, such as the row of a table, to the line of each check between them |
 | `unit_test_bool()`, `unit_test_int()`, `unit_test_size()` | compare a yes or a no, an `int`, or a `size_t` with the one that is expected |
 | `unit_test_null()` | checks that a pointer is `NULL` |
 | `unit_test_value()`, `unit_test_valuef()`, `unit_test_valuel()` | compare a `double`, a `float` or a `long double` with the one that is expected, and allow no difference |
@@ -859,7 +932,7 @@ five groups around that line:
 
 | Part | Files |
 |---|---|
-| **The line of a check** | `check.c` prints that a check passed, writes each line out at once, counts the lines of failures, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
+| **The line of a check** | `check.c` prints that a check passed, writes each line out at once, counts the lines of failures, keeps the name of the open case, and refuses a check without a name. `unit_test_report()` is the check whose result the test has found itself |
 | **The comparisons** | `compare_results.c`, `compare_numbers.c`, `compare_arrays.c`, `compare_texts.c` and `compare_streams.c`: each one finds the first difference, and shows it. `errors.c` does so with what a call writes to the standard error. `tolerance.c` says how far a number may be from the expected one |
 | **What a test needs** | `file.c` has files, `system_file.c` tells whether something has a path and limits the size of a file, `system_stream.c` has pipes and full disks, `language.c` a language in which numbers look different, `planned_numbers.c` numbers in the place of random ones, and `marks.c` a mark that shows whether a call has written into an array. `path.c` joins the path of the folder |
 | **The checks that call a function many times** | `damaged_texts.c` gives it every damaged copy of a text. `slopes.c` moves each value of a loss, `threads.c` runs a function on several threads at once, and `wait.c` lets one of them wait for another. `shared_memory.c` lets its arrays share memory: `shared_call.c` has the description of the call, and `shared_room.c` the room in which the arrays stand |

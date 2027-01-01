@@ -95,7 +95,8 @@ size_t unit_test_internal_fail_texts(const char *name, const struct text_differe
   char expected[QUOTED_SIZE];
   quote_text(actual, &difference->actual, difference->start);
   quote_text(expected, &difference->expected, difference->start);
-  printf("[Failed] %s: at index %zu, it is %s, and %s is expected.\n", name, difference->index, actual, expected);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: at index %zu, it is %s, and %s is expected.\n", start->case_name, start->case_end, name, difference->index, actual, expected);
   return unit_test_internal_fail();
 }
 
@@ -138,7 +139,8 @@ static size_t fail_missing_text(const char *name, const char *actual, const char
   quote_text(quoted_expected, &shown_expected, 0);
 
   // There is no index: a text that is missing has no byte that differs.
-  printf("[Failed] %s: it is %s, and %s is expected.\n", name, quoted_actual, quoted_expected);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%s%s: it is %s, and %s is expected.\n", start->case_name, start->case_end, name, quoted_actual, quoted_expected);
   return unit_test_internal_fail();
 }
 

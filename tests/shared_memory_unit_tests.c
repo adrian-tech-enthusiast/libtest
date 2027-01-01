@@ -23,7 +23,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include "../include/test.h"
 #include "../include/test_arrays.h"
 #include "../include/test_long_double.h"
@@ -51,11 +50,6 @@
  * The room for what a call prints.
  */
 #define TEXT_SIZE 2048
-
-/**
- * The room for the name of a check.
- */
-#define NAME_SIZE 128
 
 /**
  * What the function under test gets, and what it has seen.
@@ -264,16 +258,17 @@ static size_t check_right_function(const struct copy_function *function, size_t 
     {.name = "the target", .count = count, .is_written = true, .in_place_of = "the source"},
   };
   struct copy_job job = {.count = count};
-  char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s with %zu numbers", function->name, count); // Each name fits.
-  const struct unit_test_shared_call call = {.name = name, .run = function->run, .context = &job, .arrays = arrays, .array_count = 2, .number_type = function->type};
+  const struct unit_test_shared_call call = {.name = function->name, .run = function->run, .context = &job, .arrays = arrays, .array_count = 2, .number_type = function->type};
+  unit_test_begin_numbered_case("a length of", count);
   size_t failure_count = unit_test_shared_memory(&call);
-  failure_count += unit_test_report(name, "it gets numbers between 0 and 1", job.wrong_count == 0);
+  failure_count += unit_test_report(function->name, "it gets numbers between 0 and 1", job.wrong_count == 0);
 
   // With one number, three of the distances are 0.
   size_t one_place_count = (count == 1) ? 3 : 1;
   bool is_count_right = job.call_count == CALLS_FOR_A_PAIR && job.one_place_count == one_place_count;
-  return failure_count + unit_test_report(name, "it is called with each distance", is_count_right);
+  failure_count += unit_test_report(function->name, "it is called with each distance", is_count_right);
+  unit_test_end_case();
+  return failure_count;
 }
 
 /**

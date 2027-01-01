@@ -28,7 +28,6 @@
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <unistd.h>
 #include "../include/test_files.h"
 #include "check.h"
@@ -130,12 +129,10 @@ static bool can_count(int unwanted_flag, size_t *count_out) {
  */
 static size_t count_for_test(const char *function, int unwanted_flag, size_t *count_out) {
   if (count_out == NULL) {
-    printf("[Failed] %s: the pointer for the count is NULL.\n", function);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(function, "the pointer for the count is NULL");
   }
   if (!can_count(unwanted_flag, count_out)) {
-    printf("[Failed] %s: the number of open files can't be found out.\n", function);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(function, "the number of open files can't be found out");
   }
   return 0;
 }

@@ -50,12 +50,10 @@
 static size_t refuse_language(const char *language, const char *half, unit_test_checks_function run_checks) {
   // Without a language, setlocale() only says which one is set.
   if (language == NULL || half == NULL) {
-    printf("[Failed] unit_test_in_language(): the %s is missing.\n", (language == NULL) ? "language" : "text of 0.5");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named("unit_test_in_language()", (language == NULL) ? "the language is missing" : "the text of 0.5 is missing");
   }
   if (run_checks == NULL) {
-    printf("[Failed] %s: the function with the checks is missing.\n", language);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(language, "the function with the checks is missing");
   }
   return 0;
 }
@@ -87,7 +85,8 @@ static size_t check_in_language(const char *language, const char *half, const ch
   bool is_right_half = (strcmp(text, half) == 0);
   size_t failure_count = is_right_half ? run_checks(context) : unit_test_text(language, text, half);
   if (setlocale(LC_ALL, earlier_language) == NULL) {
-    printf("[Failed] %s: there is no way back to the language \"%s\".\n", language, earlier_language);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: there is no way back to the language \"%s\".\n", start->case_name, start->case_end, language, earlier_language);
     failure_count += unit_test_internal_fail();
   }
   return failure_count;
@@ -104,8 +103,7 @@ size_t unit_test_in_language(const char *language, const char *half, unit_test_c
   size_t size = strlen(set_language) + 1;
   char *earlier_language = malloc(size);
   if (earlier_language == NULL) {
-    printf("[Failed] %s: there is no memory for the name of the earlier language.\n", language);
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(language, "there is no memory for the name of the earlier language");
   }
   memcpy(earlier_language, set_language, size);
   size_t failure_count = check_in_language(language, half, earlier_language, run_checks, context);

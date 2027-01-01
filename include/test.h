@@ -131,6 +131,45 @@ struct unit_test_tolerance unit_test_within_part(double part);
 size_t unit_test_report(const char *subject, const char *name, bool has_passed);
 
 /**
+ * Start a case, such as a row of a table. Each line that follows begins with its name, until the
+ * next case starts or unit_test_end_case() is called:
+ *
+ *   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+ *     unit_test_begin_case(cases[i].name);
+ *     size_t length = st_length(cases[i].text);
+ *     failure_count += unit_test_size("the length", length, cases[i].length);
+ *   }
+ *   unit_test_end_case();
+ *
+ * This gives "[Passed] a quoted cell: the length.". A group that ends with an open case fails, so
+ * no name stands before the checks of another group.
+ *
+ * The name belongs to the whole program: a check of another thread has it too, and no thread begins
+ * or ends a case while others run.
+ *
+ * @param const char *name
+ *   The name, without a full stop. It has to stay where it is until the case ends. When it is
+ *   NULL, each check of the case fails.
+ */
+void unit_test_begin_case(const char *name);
+
+/**
+ * Start a case that has a number, such as "random step 17", as unit_test_begin_case() does.
+ *
+ * @param const char *name
+ *   The name in front of the number, such as "random step". It has to stay where it is until the
+ *   case ends. When it is NULL, each check of the case fails.
+ * @param size_t number
+ *   The number.
+ */
+void unit_test_begin_numbered_case(const char *name, size_t number);
+
+/**
+ * End the case. Without one, it does nothing.
+ */
+void unit_test_end_case(void);
+
+/**
  * Compare a yes or a no with the one that is expected, such as the answer to a question whose
  * right answer stands in a table.
  *
@@ -439,14 +478,25 @@ struct unit_test_group {
  *   }
  *
  * A group fails when a check of it failed, also when it doesn't give that failure back. It fails
- * when it leaves another number of files open than there were before it, or when it leaves
- * something in its folder. The line says what it was:
+ * when it leaves another number of files open than there were before it, when it leaves something
+ * in its folder, or when it ends within a case. The line says what it was:
  *
  *   [Failed] the parser: every check passed; files left open: 1.
  *
  * The other groups run too, so that one run shows every group that has a mistake. The files that
  * one leaves open don't count for those after it. When the open files can't be counted, or the
  * folder can't be made, the group fails too, because nothing is proven then.
+ *
+ * A group may run groups itself. All lines of such a run count as one failure for the group around
+ * it, which gives that failure back from the exit code:
+ *
+ *   int status = unit_test_run_groups(groups, 2);
+ *   failure_count += (status == EXIT_SUCCESS) ? 0 : 1;
+ *
+ * A check of the exit code, such as unit_test_int(), would count the run a second time: it prints a
+ * failure of its own, and the line of the group says then that a failure wasn't given back. A run
+ * that begins within a case fails too, and ends the case, so that no group has the name of a row
+ * before its checks.
  *
  * A program that asks for memory uses unit_test_run_counted_groups(), or the function of its
  * library for memory that calls it.

@@ -377,6 +377,40 @@ static size_t check_file_left(void) {
 }
 
 /**
+ * Leave a file in the folder of the group, and end within a case.
+ *
+ * @return size_t
+ *   What leave_file() gives.
+ */
+static size_t leave_file_within_case(void) {
+  unit_test_begin_case("a row that never ends");
+  return leave_file();
+}
+
+/**
+ * Check a group that leaves a file in its folder and ends within a case: its line says both, and
+ * the folder first.
+ *
+ * @return size_t
+ *   How many checks failed.
+ */
+static size_t check_file_left_within_case(void) {
+  char text[TEXT_SIZE];
+  const struct unit_test_group group = {"a group that does two things wrong", leave_file_within_case, parent_path};
+
+  // The line says that the group failed.
+  (void)run_quietly(&group, text);
+  size_t start_length = strlen(start_path);
+  char expected[TEXT_SIZE];
+  snprintf(expected, sizeof(expected), "[Failed] a group that does two things wrong: every check passed; \"%s\" isn't empty, or it can't be removed; it ended within a case.\n", &visited_path[start_length + 1]);
+  unit_test_begin_case("a group that does two things wrong");
+  size_t failure_count = unit_test_text("its line", text, expected);
+  failure_count += check_kept_file();
+  unit_test_end_case();
+  return failure_count;
+}
+
+/**
  * Check a group after which there is no way back: it fails with a line, and the next group gets
  * its folder from where the program is then.
  *
@@ -412,6 +446,7 @@ size_t run_folder_unit_tests(void) {
   failure_count += check_clean_folder();
   failure_count += check_second_folder();
   failure_count += check_file_left();
+  failure_count += check_file_left_within_case();
   failure_count += check_way_back();
   int status = rmdir(parent_path);
   return failure_count + unit_test_int(GROUPS ": no folder is left behind", status, 0);

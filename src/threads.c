@@ -106,7 +106,8 @@ static int run_task(void *context) {
  *   Always 1, the result of such a check.
  */
 static size_t fail_thread(size_t index, const char *mistake) {
-  printf("[Failed] unit_test_run_threads(): the thread with the index %zu %s.\n", index, mistake);
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
+  printf("[Failed] %s%sunit_test_run_threads(): the thread with the index %zu %s.\n", start->case_name, start->case_end, index, mistake);
   return unit_test_internal_fail();
 }
 
@@ -138,11 +139,11 @@ static size_t start_threads(struct thread_task *tasks, size_t count, atomic_bool
 /** {@inheritdoc} */
 size_t unit_test_run_threads(unit_test_thread_function function, void *const *contexts, size_t count) {
   if (function == NULL || contexts == NULL) {
-    printf("[Failed] unit_test_run_threads(): the function or the list of contexts is NULL.\n");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_with("unit_test_run_threads(): the function or the list of contexts is NULL");
   }
   if (count == 0 || count > UNIT_TEST_MOST_THREADS) {
-    printf("[Failed] unit_test_run_threads(): it runs 1 to %d threads, not %zu.\n", UNIT_TEST_MOST_THREADS, count);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%sunit_test_run_threads(): it runs 1 to %d threads, not %zu.\n", start->case_name, start->case_end, UNIT_TEST_MOST_THREADS, count);
     return unit_test_internal_fail();
   }
   struct thread_task tasks[UNIT_TEST_MOST_THREADS];

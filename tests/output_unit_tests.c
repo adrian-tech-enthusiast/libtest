@@ -170,6 +170,19 @@ static size_t run_groups(void) {
 }
 
 /**
+ * Begin a run within a case, with a group that crashes.
+ *
+ * @return size_t
+ *   What the call gave.
+ */
+static size_t run_group_within_case(void) {
+  const struct unit_test_group group = {"the only group", run_crashing_group, NULL};
+  unit_test_begin_case("a row");
+  int status = unit_test_run_groups(&group, 1);
+  return (status == EXIT_SUCCESS) ? 0 : 1;
+}
+
+/**
  * Run no group at all.
  *
  * @return size_t
@@ -293,6 +306,7 @@ static const struct output_case output_cases[] = {
   {"a comparison that failed", fail_value, "[Failed] a number: it is 1, and 2 is expected.\n"},
   {"two texts that differ", fail_text, "[Failed] a text: at index 0, it is \"a\", and \"b\" is expected.\n"},
   {"a group before the one that crashes", run_groups, "[Passed] the first group: every check passed.\n"},
+  {"a run within a case, before the group that crashes", run_group_within_case, "[Failed] a row: unit_test_run_groups(): it began within a case.\n"},
   {"no group", run_no_group, "[Failed] unit_test_run_groups(): there is no group to run.\n"},
   {"two copies before the one that crashes", read_damaged_texts, "[Failed] a table: cut to a length of 0.\n[Failed] a table: cut to a length of 1.\n"},
   {"the number of the failures in all", count_damaged_texts, "[Failed] a table: byte 0 left out.\n[Failed] a table: 12 failures in all.\n"},

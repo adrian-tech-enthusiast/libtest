@@ -19,6 +19,7 @@
  */
 
 #include "../include/test.h"
+#include "case_unit_tests.h"
 #include "damaged_unit_tests.h"
 #include "error_unit_tests.h"
 #include "file_unit_tests.h"
@@ -52,6 +53,7 @@ int main(void) {
     {"the files", run_file_unit_tests, "build"},
     {"the paths and the limit", run_system_file_unit_tests, "build"},
     {"the errors", run_error_unit_tests, "build"},
+    {"the name of a case", run_case_unit_tests, "build"},
     {"the damaged texts", run_damaged_unit_tests, "build"},
     {"the open files", run_open_files_unit_tests, "build"},
     {"the output", run_output_unit_tests, "build"},

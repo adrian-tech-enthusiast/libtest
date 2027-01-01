@@ -233,6 +233,13 @@ struct group_result {
   size_t printed_count;
 
   /**
+   * Whether the group ended within a case.
+   *
+   * @var bool has_open_case.
+   */
+  bool has_open_case;
+
+  /**
    * What was in use before the group.
    *
    * @var struct resource_use before.
@@ -271,13 +278,14 @@ static size_t print_group(const struct unit_test_group *group, const struct grou
     describe_blocks(blocks, result->before.block_count, result->after.block_count);
   }
   describe_files(files, result->before.file_count, result->after.file_count);
-  bool are_checks_good = result->given_count == 0 && result->printed_count == 0;
+  bool are_checks_good = result->given_count == 0 && result->printed_count == 0 && !result->has_open_case;
   if (are_checks_good && folder[0] == '\0' && is_same_use(&result->before, &result->after)) {
     printf("[Passed] %s: %s%s%s.\n", group->name, checks, blocks, files);
     unit_test_internal_write_out();
     return 0;
   }
-  printf("[Failed] %s: %s%s%s%s.\n", group->name, checks, blocks, files, folder);
+  const char *open_case = result->has_open_case ? "; it ended within a case" : "";
+  printf("[Failed] %s: %s%s%s%s%s.\n", group->name, checks, blocks, files, folder, open_case);
   return unit_test_internal_fail();
 }
 
@@ -307,12 +315,47 @@ static size_t run_group(const struct unit_test_group *group, const struct group_
   size_t printed_before = unit_test_internal_count_failures();
   result.given_count = group->run();
   result.printed_count = unit_test_internal_count_failures() - printed_before;
+
+  // The name of its case may not stand before the line of the group, nor before the next checks.
+  result.has_open_case = unit_test_internal_is_case_open();
+  unit_test_end_case();
   result.after = measure_use(run);
   if (group->folder != NULL) {
     // The part of the line says what went wrong.
     (void)unit_test_internal_leave_folder(folder);
   }
   return print_group(group, run, &result, folder);
+}
+
+/**
+ * Look at a run before its first group, and print a line for each thing that is wrong with it.
+ * A case that is open ends here: its name would stand before the checks of every group, and the
+ * first group would fail for a case that it didn't begin.
+ *
+ * @param const struct unit_test_group *groups
+ *   The groups, or NULL.
+ * @param size_t count
+ *   The number of groups.
+ * @param const struct group_run *run
+ *   What all of them share.
+ *
+ * @return int
+ *   EXIT_SUCCESS when nothing is wrong; otherwise EXIT_FAILURE.
+ */
+static int begin_run(const struct unit_test_group *groups, size_t count, const struct group_run *run) {
+  int status = EXIT_SUCCESS;
+  if (unit_test_internal_is_case_open()) {
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s(): it began within a case.\n", start->case_name, start->case_end, run->function_name);
+    unit_test_internal_write_out(); // The first group can crash.
+    unit_test_end_case();
+    status = EXIT_FAILURE;
+  }
+  if (groups == NULL || count == 0) {
+    printf("[Failed] %s(): there is no group to run.\n", run->function_name);
+    status = EXIT_FAILURE;
+  }
+  return status;
 }
 
 /**
@@ -329,17 +372,21 @@ static size_t run_group(const struct unit_test_group *group, const struct group_
  *   EXIT_SUCCESS when every group passed; otherwise EXIT_FAILURE.
  */
 static int run_groups(const struct unit_test_group *groups, size_t count, const struct group_run *run) {
-  if (groups == NULL || count == 0) {
-    printf("[Failed] %s(): there is no group to run.\n", run->function_name);
-    (void)unit_test_internal_fail(); // It counts the line. The answer here is an exit code.
-    return EXIT_FAILURE;
-  }
-  int status = EXIT_SUCCESS;
-  for (size_t i = 0; i < count; i++) {
+  size_t printed_before = unit_test_internal_count_failures();
+  int status = begin_run(groups, count, run);
+  size_t group_count = (groups == NULL) ? 0 : count;
+  for (size_t i = 0; i < group_count; i++) {
     // The others run too, so that one run shows every group with a mistake.
     if (run_group(&groups[i], run) != 0) {
       status = EXIT_FAILURE;
     }
+  }
+
+  // A group around this run learns only the exit code, so the run counts as one failure for it.
+  size_t printed_count = unit_test_internal_count_failures() - printed_before;
+  unit_test_internal_take_back_failures(printed_count);
+  if (status != EXIT_SUCCESS) {
+    unit_test_internal_add_failure();
   }
   return status;
 }

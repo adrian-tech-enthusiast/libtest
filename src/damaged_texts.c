@@ -181,22 +181,23 @@ struct damaged_run {
  *   What is wrong with the copy.
  */
 static void print_failure(const char *name, const struct damage *damage) {
+  const struct unit_test_line_start *start = unit_test_internal_start_line();
   switch (damage->kind) {
     case DAMAGE_PREFIX:
-      printf("[Failed] %s: cut to a length of %zu.\n", name, damage->place);
+      printf("[Failed] %s%s%s: cut to a length of %zu.\n", start->case_name, start->case_end, name, damage->place);
       break;
     case DAMAGE_REPLACEMENT:
-      printf("[Failed] %s: byte %zu replaced by %s.\n", name, damage->place, damage->replacement.name);
+      printf("[Failed] %s%s%s: byte %zu replaced by %s.\n", start->case_name, start->case_end, name, damage->place, damage->replacement.name);
       break;
     case DAMAGE_OMISSION:
-      printf("[Failed] %s: byte %zu left out.\n", name, damage->place);
+      printf("[Failed] %s%s%s: byte %zu left out.\n", start->case_name, start->case_end, name, damage->place);
       break;
     case DAMAGE_DUPLICATION:
-      printf("[Failed] %s: byte %zu twice.\n", name, damage->place);
+      printf("[Failed] %s%s%s: byte %zu twice.\n", start->case_name, start->case_end, name, damage->place);
       break;
     case DAMAGE_ORIGINAL:
     default:
-      printf("[Failed] %s: the text as it is.\n", name);
+      printf("[Failed] %s%s%s: the text as it is.\n", start->case_name, start->case_end, name);
       break;
   }
 }
@@ -274,7 +275,7 @@ static void write_copy(char *copy, const struct damaged_run *run, const struct d
 static void count_failure(struct damaged_run *run, const struct damage *damage) {
   if (run->failure_count < MAX_FAILURE_LINES) {
     print_failure(run->name, damage);
-    (void)unit_test_internal_fail(); // It counts the line. The run counts the copy below.
+    unit_test_internal_add_failure(); // The run counts the copy below.
   }
   run->failure_count++;
 }
@@ -295,9 +296,8 @@ static size_t check_copy(struct damaged_run *run, const struct damage *damage) {
   size_t length = find_copy_length(run, damage);
   char *copy = malloc(length);
   if (copy == NULL) {
-    printf("[Failed] %s: no memory for a damaged copy.\n", run->name);
     run->failure_count++;
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_named(run->name, "no memory for a damaged copy");
   }
   write_copy(copy, run, damage);
   bool is_right = run->reader(copy, length, run->context);
@@ -396,8 +396,7 @@ static size_t check_every_copy(struct damaged_run *run) {
 /** {@inheritdoc} */
 size_t unit_test_damaged_texts(const char *name, const char *text, size_t length, unit_test_reader_function reader, void *context) {
   if (name == NULL || text == NULL || reader == NULL) {
-    printf("[Failed] unit_test_damaged_texts(): a pointer is NULL.\n");
-    return unit_test_internal_fail();
+    return unit_test_internal_fail_with("unit_test_damaged_texts(): a pointer is NULL");
   }
   struct damaged_run run = {.name = name, .text = text, .length = length, .reader = reader, .context = context};
 
@@ -407,7 +406,8 @@ size_t unit_test_damaged_texts(const char *name, const char *text, size_t length
     return unit_test_internal_pass(name);
   }
   if (run.failure_count > MAX_FAILURE_LINES) {
-    printf("[Failed] %s: %zu failures in all.\n", name, run.failure_count);
+    const struct unit_test_line_start *start = unit_test_internal_start_line();
+    printf("[Failed] %s%s%s: %zu failures in all.\n", start->case_name, start->case_end, name, run.failure_count);
     unit_test_internal_write_out();
   }
   return run.failure_count;
