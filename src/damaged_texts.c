@@ -400,9 +400,9 @@ size_t unit_test_damaged_texts(const char *name, const char *text, size_t length
   }
   struct damaged_run run = {.name = name, .text = text, .length = length, .reader = reader, .context = context};
 
-  // A copy without memory is counted as a failure, so the count says everything.
-  (void)check_every_copy(&run);
-  if (run.failure_count == 0) {
+  // A copy without memory is counted as a failure too.
+  size_t missing_count = check_every_copy(&run);
+  if (missing_count == 0 && run.failure_count == 0) {
     return unit_test_internal_pass(name);
   }
   if (run.failure_count > MAX_FAILURE_LINES) {

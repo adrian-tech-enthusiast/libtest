@@ -50,13 +50,10 @@ size_t unit_test_internal_enter_folder(const char *parent, char *reason);
  * It has to be empty: a folder with something in it stays.
  *
  * @param char *part
- *   Receives what went wrong, when something did: a part of the group's line that begins with
- *   "; ", in UNIT_TEST_FOLDER_TEXT_SIZE bytes.
- *
- * @return size_t
- *   0 when the folder is gone. 1 when something is left in it, it can't be removed, or there is no
- *   way back.
+ *   Receives what went wrong: something is left in the folder, it can't be removed, or there is no
+ *   way back. It is a part of the group's line that begins with "; ", in UNIT_TEST_FOLDER_TEXT_SIZE
+ *   bytes. An empty text means that the folder is gone.
  */
-size_t unit_test_internal_leave_folder(char *part);
+void unit_test_internal_leave_folder(char *part);
 
 #endif // FOLDER_H

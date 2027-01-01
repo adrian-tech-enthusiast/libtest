@@ -45,6 +45,16 @@
 /**
  * Write 0.5 as the language of the program does.
  *
+ * @param char *text
+ *   Receives the text: TEXT_SIZE bytes.
+ */
+static void write_number(char *text) {
+  (void)snprintf(text, TEXT_SIZE, "%.1f", 0.5); // It fits.
+}
+
+/**
+ * Write 0.5 as the language of the program does, for unit_test_in_language().
+ *
  * @param void *context
  *   Receives the text: TEXT_SIZE bytes.
  *
@@ -52,8 +62,7 @@
  *   Always 3, as if three checks had failed.
  */
 static size_t write_half(void *context) {
-  char *text = context;
-  (void)snprintf(text, TEXT_SIZE, "%.1f", 0.5);
+  write_number(context);
   return 3;
 }
 
@@ -73,7 +82,7 @@ static size_t check_language(const char *language, const char *half) {
   char inside[TEXT_SIZE] = "";
   size_t result = unit_test_in_language(language, half, write_half, inside);
   char outside[TEXT_SIZE];
-  (void)snprintf(outside, sizeof(outside), "%.1f", 0.5);
+  write_number(outside);
   int order = strcmp(outside, "0.5");
   size_t failure_count = unit_test_report(LANGUAGE, language, result == 3 && order == 0);
   return failure_count + unit_test_text(language, inside, half);
@@ -93,7 +102,7 @@ static size_t check_inner_language(void *context) {
   size_t result = unit_test_in_language("C", "0.5", write_half, inside);
   size_t failure_count = unit_test_size(LANGUAGE ": a language inside another one", result, 3);
   failure_count += unit_test_text("the number in the inner language", inside, "0.5");
-  (void)write_half(context); // Its answer is a planned one.
+  write_number(context);
   return failure_count;
 }
 
@@ -111,7 +120,7 @@ static size_t check_earlier_languages(void) {
   const char *spanish = setlocale(LC_NUMERIC, "es_ES.utf8");
   size_t result = unit_test_in_language("C", "0.5", write_half, number);
   failure_count += unit_test_report(LANGUAGE, "a program with another language for the numbers alone", spanish != NULL && result == 3);
-  (void)write_half(number); // Its answer is a planned one.
+  write_number(number);
   failure_count += unit_test_text("this language is back", number, "0,5");
   const char *messages = setlocale(LC_CTYPE, NULL);
   failure_count += unit_test_text("the language of the letters stays as it was", messages, "C");
