@@ -467,6 +467,7 @@ int main(void) {
   FILE *first = tmpfile();
   FILE *second = tmpfile();
   if (first == NULL || second == NULL) {
+    fprintf(stderr, "Error: there is no temporary file.\n");
     return EXIT_FAILURE;
   }
   write_numbers(first, 3);
@@ -559,8 +560,10 @@ It prints:
 
   ```c
   struct allocator_counter *counter = allocator_counter_of_program();
-  int install_status = allocator_counter_install(counter);
-  if (install_status != 0) {
+  enum allocator_status install_status = allocator_counter_install(counter);
+  if (install_status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(install_status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   return unit_test_run_counted_groups(groups, 2, allocator_counter_blocks_of_context, counter);
