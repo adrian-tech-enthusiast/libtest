@@ -73,7 +73,7 @@ struct different_pair {
  */
 static size_t refuse_arrays(const char *name, const void *first, const void *second, size_t count) {
   if (first == NULL || second == NULL) {
-    return unit_test_internal_fail_named(name, "an array is missing");
+    return unit_test_internal_fail_named(name, "an array is NULL");
   }
   if (count == 0) {
     return unit_test_internal_fail_named(name, "there is nothing to compare");

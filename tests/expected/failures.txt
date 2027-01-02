@@ -213,9 +213,9 @@ unit_test_array()
   1
 [Failed] a difference in the last number: at index 2, it is nan, and 3 is expected, within 0.75.
   1
-[Failed] nothing to check: an array is missing.
+[Failed] nothing to check: an array is NULL.
   1
-[Failed] nothing expected: an array is missing.
+[Failed] nothing expected: an array is NULL.
   1
 [Failed] no numbers: there is nothing to compare.
   1
@@ -245,9 +245,9 @@ unit_test_identical()
   1
 [Failed] not a number, with two signs: at index 1, nan has the bits 7ff8000000000000, and -nan has fff8000000000000.
   1
-[Failed] no first array: an array is missing.
+[Failed] no first array: an array is NULL.
   1
-[Failed] no second array: an array is missing.
+[Failed] no second array: an array is NULL.
   1
 [Failed] no numbers: there is nothing to compare.
   1
@@ -307,7 +307,7 @@ unit_test_stream_text()
   0
 [Passed] two empty texts.
   0
-[Failed] no text, as expected: the stream is missing.
+[Failed] no text, as expected: the stream is NULL.
   1
 [Failed] the first byte differs: at index 0, it is "Id", and "id" is expected.
   1
@@ -321,9 +321,9 @@ unit_test_stream_text()
   1
 [Failed] nothing was expected: at index 0, it is "id", and "" is expected.
   1
-[Failed] no text: the stream is missing.
+[Failed] no text: the stream is NULL.
   1
-[Failed] a text where none was expected: the expected text is missing.
+[Failed] a text where none was expected: the expected text is NULL.
   1
 [Failed] bytes that can't be printed: at index 1, it is "a<0d><0a><09><1f><7f><c3><bc> ~", and "a<0a>" is expected.
   1
@@ -407,9 +407,9 @@ unit_test_streams()
   1
 [Failed] a folder and an empty file: at index 0, the first stream can't be read.
   1
-[Failed] no first stream: the first stream is missing.
+[Failed] no first stream: the first stream is NULL.
   1
-[Failed] no second stream: the second stream is missing.
+[Failed] no second stream: the second stream is NULL.
   1
 [Failed] the same stream twice: both are the same stream, so there is nothing to compare.
   1
@@ -660,7 +660,7 @@ unit_test_in_language()
 [Failed] xx_XX.utf8: this machine has the language.
   1
   the language is "C"
-[Failed] unit_test_in_language(): the language is missing.
+[Failed] unit_test_in_language(): the language is NULL.
   1
   the language is "C"
 [Failed] C: at index 1, it is "0.5", and "0,5" is expected.
@@ -669,13 +669,13 @@ unit_test_in_language()
 [Failed] es_ES.utf8: at index 1, it is "0,5", and "0.5" is expected.
   1
   the language is "C"
-[Failed] unit_test_in_language(): the text of 0.5 is missing.
+[Failed] unit_test_in_language(): the text of 0.5 is NULL.
   1
   the language is "C"
   the checks run
   0
   the language is "C"
-[Failed] C: the function with the checks is missing.
+[Failed] C: the function with the checks is NULL.
   1
 
 unit_test_begin_case()
@@ -894,9 +894,9 @@ unit_test_array()
   1
 [Failed] a quoted cell: a difference in the last number: at index 2, it is nan, and 3 is expected, within 0.75.
   1
-[Failed] a quoted cell: nothing to check: an array is missing.
+[Failed] a quoted cell: nothing to check: an array is NULL.
   1
-[Failed] a quoted cell: nothing expected: an array is missing.
+[Failed] a quoted cell: nothing expected: an array is NULL.
   1
 [Failed] a quoted cell: no numbers: there is nothing to compare.
   1
@@ -926,9 +926,9 @@ unit_test_identical()
   1
 [Failed] a quoted cell: not a number, with two signs: at index 1, nan has the bits 7ff8000000000000, and -nan has fff8000000000000.
   1
-[Failed] a quoted cell: no first array: an array is missing.
+[Failed] a quoted cell: no first array: an array is NULL.
   1
-[Failed] a quoted cell: no second array: an array is missing.
+[Failed] a quoted cell: no second array: an array is NULL.
   1
 [Failed] a quoted cell: no numbers: there is nothing to compare.
   1
@@ -988,7 +988,7 @@ unit_test_stream_text()
   0
 [Passed] a quoted cell: two empty texts.
   0
-[Failed] a quoted cell: no text, as expected: the stream is missing.
+[Failed] a quoted cell: no text, as expected: the stream is NULL.
   1
 [Failed] a quoted cell: the first byte differs: at index 0, it is "Id", and "id" is expected.
   1
@@ -1002,9 +1002,9 @@ unit_test_stream_text()
   1
 [Failed] a quoted cell: nothing was expected: at index 0, it is "id", and "" is expected.
   1
-[Failed] a quoted cell: no text: the stream is missing.
+[Failed] a quoted cell: no text: the stream is NULL.
   1
-[Failed] a quoted cell: a text where none was expected: the expected text is missing.
+[Failed] a quoted cell: a text where none was expected: the expected text is NULL.
   1
 [Failed] a quoted cell: bytes that can't be printed: at index 1, it is "a<0d><0a><09><1f><7f><c3><bc> ~", and "a<0a>" is expected.
   1
@@ -1088,9 +1088,9 @@ unit_test_streams()
   1
 [Failed] a quoted cell: a folder and an empty file: at index 0, the first stream can't be read.
   1
-[Failed] a quoted cell: no first stream: the first stream is missing.
+[Failed] a quoted cell: no first stream: the first stream is NULL.
   1
-[Failed] a quoted cell: no second stream: the second stream is missing.
+[Failed] a quoted cell: no second stream: the second stream is NULL.
   1
 [Failed] a quoted cell: the same stream twice: both are the same stream, so there is nothing to compare.
   1
@@ -1261,7 +1261,7 @@ unit_test_in_language()
 [Failed] a quoted cell: xx_XX.utf8: this machine has the language.
   1
   the language is "C"
-[Failed] a quoted cell: unit_test_in_language(): the language is missing.
+[Failed] a quoted cell: unit_test_in_language(): the language is NULL.
   1
   the language is "C"
 [Failed] a quoted cell: C: at index 1, it is "0.5", and "0,5" is expected.
@@ -1270,13 +1270,13 @@ unit_test_in_language()
 [Failed] a quoted cell: es_ES.utf8: at index 1, it is "0,5", and "0.5" is expected.
   1
   the language is "C"
-[Failed] a quoted cell: unit_test_in_language(): the text of 0.5 is missing.
+[Failed] a quoted cell: unit_test_in_language(): the text of 0.5 is NULL.
   1
   the language is "C"
   the checks run
   0
   the language is "C"
-[Failed] a quoted cell: C: the function with the checks is missing.
+[Failed] a quoted cell: C: the function with the checks is NULL.
   1
 
 unit_test_begin_numbered_case()

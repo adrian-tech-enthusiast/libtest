@@ -68,12 +68,12 @@ Seventeen functions need more:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libtest/releases). These commands install
-version 4.0.2:
+version 4.0.3:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v4.0.2
+   VERSION=v4.0.3
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libtest/releases/download/$VERSION/libtest.so.4 -o /usr/local/lib/libtest.so.4
    sudo ln -sf libtest.so.4 /usr/local/lib/libtest.so
    for header in test test_arrays test_damaged_texts test_files test_float test_long_double test_numbers test_status_codes test_surroundings test_threads; do
@@ -467,6 +467,7 @@ int main(void) {
   FILE *first = tmpfile();
   FILE *second = tmpfile();
   if (first == NULL || second == NULL) {
+    fprintf(stderr, "Error: there is no temporary file.\n");
     return EXIT_FAILURE;
   }
   write_numbers(first, 3);
@@ -559,8 +560,10 @@ It prints:
 
   ```c
   struct allocator_counter *counter = allocator_counter_of_program();
-  int install_status = allocator_counter_install(counter);
-  if (install_status != 0) {
+  enum allocator_status install_status = allocator_counter_install(counter);
+  if (install_status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(install_status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   return unit_test_run_counted_groups(groups, 2, allocator_counter_blocks_of_context, counter);
@@ -790,6 +793,7 @@ It prints:
 | Are several numbers or arrays right, in one check? | `unit_test_is_close()` or `unit_test_are_same_numbers()` for each, and report the answer |
 | Is a text the right one? | `unit_test_text()` |
 | Did a function write the right text to a file? | `unit_test_stream_text()`, or `unit_test_file_text()` with its path |
+| Did it write the right bytes, with zero bytes among them? | `unit_test_file_bytes()` |
 | Did two runs write the same file? | `unit_test_streams()` |
 | Did a refused call write anything into my array? | `unit_test_mark_doubles()` before it, and `unit_test_count_changed_doubles()` after it. For any other type: `unit_test_mark_bytes()` and `unit_test_count_changed_bytes()` |
 | Is a refused call's pointer `NULL`? | `unit_test_null()` |

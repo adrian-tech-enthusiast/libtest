@@ -392,7 +392,7 @@ static size_t check_held_limit(void) {
 static size_t check_refusing_system(void) {
   struct file_rule before = find_rule();
   int reason = -1;
-  size_t failure_count = check_refusal("no call", NULL, SYSTEM_CALL_NONE, NULL, "[Failed] unit_test_with_file_limit(): the call is missing.\n");
+  size_t failure_count = check_refusal("no call", NULL, SYSTEM_CALL_NONE, NULL, "[Failed] unit_test_with_file_limit(): the call is NULL.\n");
   failure_count += check_refusal("the limit from before can't be found out", write_ten_bytes, SYSTEM_CALL_GETRLIMIT, &reason, "[Failed] unit_test_with_file_limit(): the limit can't be set.\n");
   failure_count += check_refusal("the system refuses the limit", write_ten_bytes, SYSTEM_CALL_SETRLIMIT, &reason, "[Failed] unit_test_with_file_limit(): the limit can't be set.\n");
   struct file_rule after = find_rule();
