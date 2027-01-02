@@ -118,8 +118,8 @@ struct refused_write {
  * The files that can't be written.
  */
 static const struct refused_write refused_writes[] = {
-  {"no path", NULL, "a", SYSTEM_CALL_NONE, "[Failed] a file for the test: the path is missing.\n"},
-  {"no text, and no file is made", PATH, NULL, SYSTEM_CALL_NONE, "[Failed] a file for the test: the text is missing.\n"},
+  {"no path", NULL, "a", SYSTEM_CALL_NONE, "[Failed] a file for the test: the path is NULL.\n"},
+  {"no text, and no file is made", PATH, NULL, SYSTEM_CALL_NONE, "[Failed] a file for the test: the text is NULL.\n"},
   {"a folder that isn't there", "no-such-folder/bytes.bin", "a", SYSTEM_CALL_NONE, "[Failed] a file for the test: \"no-such-folder/bytes.bin\" can't be written.\n"},
   {"a full disk, which only the close shows", "/dev/full", "a", SYSTEM_CALL_NONE, "[Failed] a file for the test: \"/dev/full\" can't be written.\n"},
   {"bytes that are not written whole", "/dev/null", "abc", SYSTEM_CALL_FWRITE, "[Failed] a file for the test: \"/dev/null\" can't be written.\n"},
@@ -230,8 +230,8 @@ static const struct compared_file compared_files[] = {
   {"another text", PATH, "abd", "[Failed] a file: at index 2, it is \"abc\", and \"abd\" is expected.\n"},
   {"no file", "no-such-file.bin", "", "[Failed] a file: \"no-such-file.bin\" can't be opened.\n"},
   {"a folder", "/", "", "[Failed] a file: at index 0, the stream can't be read.\n"},
-  {"no path to compare", NULL, "abc", "[Failed] a file: the path is missing.\n"},
-  {"no text to compare", PATH, NULL, "[Failed] a file: the expected text is missing.\n"},
+  {"no path to compare", NULL, "abc", "[Failed] a file: the path is NULL.\n"},
+  {"no text to compare", PATH, NULL, "[Failed] a file: the expected text is NULL.\n"},
 };
 
 /**

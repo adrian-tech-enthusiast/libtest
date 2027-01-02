@@ -71,7 +71,7 @@ size_t unit_test_internal_fail_with(const char *text);
  * @param const char *name
  *   The name of the check.
  * @param const char *text
- *   What is wrong, without the full stop, such as "the path is missing".
+ *   What is wrong, without the full stop, such as "the path is NULL".
  *
  * @return size_t
  *   1, for the caller to give back.

@@ -50,10 +50,10 @@
 static size_t refuse_language(const char *language, const char *half, unit_test_checks_function run_checks) {
   // Without a language, setlocale() only says which one is set.
   if (language == NULL || half == NULL) {
-    return unit_test_internal_fail_named("unit_test_in_language()", (language == NULL) ? "the language is missing" : "the text of 0.5 is missing");
+    return unit_test_internal_fail_named("unit_test_in_language()", (language == NULL) ? "the language is NULL" : "the text of 0.5 is NULL");
   }
   if (run_checks == NULL) {
-    return unit_test_internal_fail_named(language, "the function with the checks is missing");
+    return unit_test_internal_fail_named(language, "the function with the checks is NULL");
   }
   return 0;
 }
