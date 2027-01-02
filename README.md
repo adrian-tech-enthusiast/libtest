@@ -68,12 +68,12 @@ Seventeen functions need more:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libtest/releases). These commands install
-version 4.0.2:
+version 4.0.3:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v4.0.2
+   VERSION=v4.0.3
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libtest/releases/download/$VERSION/libtest.so.4 -o /usr/local/lib/libtest.so.4
    sudo ln -sf libtest.so.4 /usr/local/lib/libtest.so
    for header in test test_arrays test_damaged_texts test_files test_float test_long_double test_numbers test_status_codes test_surroundings test_threads; do
