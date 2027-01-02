@@ -89,7 +89,7 @@ size_t unit_test_write_text(const char *path, const char *text) {
 /** {@inheritdoc} */
 size_t unit_test_write_bytes(const char *path, const char *bytes, size_t length) {
   if (path == NULL || bytes == NULL) {
-    return unit_test_internal_fail_named("a file for the test", (path == NULL) ? "the path is missing" : "the text is missing");
+    return unit_test_internal_fail_named("a file for the test", (path == NULL) ? "the path is NULL" : "the text is NULL");
   }
   FILE *file = fopen(path, "wb");
   if (!has_taken_bytes(file, bytes, length)) {
@@ -112,7 +112,7 @@ size_t unit_test_file_bytes(const char *name, const char *path, const char *expe
     return 1;
   }
   if (path == NULL) {
-    return unit_test_internal_fail_named(name, "the path is missing");
+    return unit_test_internal_fail_named(name, "the path is NULL");
   }
   FILE *file = fopen(path, "rb");
   if (file == NULL) {

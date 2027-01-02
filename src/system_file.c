@@ -129,7 +129,7 @@ static size_t lift_limit(const struct file_rule *earlier_rule) {
 /** {@inheritdoc} */
 size_t unit_test_with_file_limit(size_t size, unit_test_call_function call, void *context) {
   if (call == NULL) {
-    return unit_test_internal_fail_with("unit_test_with_file_limit(): the call is missing");
+    return unit_test_internal_fail_with("unit_test_with_file_limit(): the call is NULL");
   }
   if (is_limit_set) {
     is_second_limit = true;

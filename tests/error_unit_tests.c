@@ -576,7 +576,7 @@ static size_t check_missing_parts(void) {
   result += unit_test_error_text("no call", "", NULL, &call_count);
   char printed[LINES_SIZE];
   kept_output_end(&output, printed, sizeof(printed));
-  size_t failure_count = unit_test_text("a name, a text and a call that are missing", printed, "[Failed] a check has no name.\n[Failed] no text: the expected text is missing.\n[Failed] no call: the call is missing.\n");
+  size_t failure_count = unit_test_text("a name, a text and a call that are missing", printed, "[Failed] a check has no name.\n[Failed] no text: the expected text is NULL.\n[Failed] no call: the call is NULL.\n");
   failure_count += unit_test_report(ERRORS, "each of them is refused, and no call is made", result == 3 && call_count == 0);
   return failure_count + end_test(real_errors, "", "nothing of a refused call reaches the standard error");
 }

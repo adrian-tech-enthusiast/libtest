@@ -793,6 +793,7 @@ It prints:
 | Are several numbers or arrays right, in one check? | `unit_test_is_close()` or `unit_test_are_same_numbers()` for each, and report the answer |
 | Is a text the right one? | `unit_test_text()` |
 | Did a function write the right text to a file? | `unit_test_stream_text()`, or `unit_test_file_text()` with its path |
+| Did it write the right bytes, with zero bytes among them? | `unit_test_file_bytes()` |
 | Did two runs write the same file? | `unit_test_streams()` |
 | Did a refused call write anything into my array? | `unit_test_mark_doubles()` before it, and `unit_test_count_changed_doubles()` after it. For any other type: `unit_test_mark_bytes()` and `unit_test_count_changed_bytes()` |
 | Is a refused call's pointer `NULL`? | `unit_test_null()` |

@@ -213,7 +213,7 @@ static size_t compare_errors(const char *name, const struct kept_errors *kept, c
  */
 static size_t refuse_call(const char *name, const char *expected, unit_test_call_function call) {
   if (expected == NULL || call == NULL) {
-    return unit_test_internal_fail_named(name, (expected == NULL) ? "the expected text is missing" : "the call is missing");
+    return unit_test_internal_fail_named(name, (expected == NULL) ? "the expected text is NULL" : "the call is NULL");
   }
   if (are_errors_kept) {
     is_second_call = true;

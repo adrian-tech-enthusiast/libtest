@@ -156,7 +156,7 @@ static size_t restart_stream(const char *name, FILE *stream, const char *subject
  */
 static size_t refuse_stream_text(const char *name, const FILE *stream, const char *expected) {
   if (stream == NULL || expected == NULL) {
-    return unit_test_internal_fail_named(name, (stream == NULL) ? "the stream is missing" : "the expected text is missing");
+    return unit_test_internal_fail_named(name, (stream == NULL) ? "the stream is NULL" : "the expected text is NULL");
   }
   return 0;
 }
@@ -241,7 +241,7 @@ size_t unit_test_stream_bytes(const char *name, FILE *stream, const char *expect
  */
 static size_t refuse_streams(const char *name, const FILE *first, const FILE *second) {
   if (first == NULL || second == NULL) {
-    return unit_test_internal_fail_named(name, (first == NULL) ? "the first stream is missing" : "the second stream is missing");
+    return unit_test_internal_fail_named(name, (first == NULL) ? "the first stream is NULL" : "the second stream is NULL");
   }
 
   // It would give its bytes in turns, and "aabb" would pass.
